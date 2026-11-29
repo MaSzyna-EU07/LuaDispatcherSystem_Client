@@ -915,7 +915,8 @@ function Station:keypressed(key)
 		if (dx ~= 0 or dy ~= 0) and not self.selectedTiles:isEmpty() then
 			self:moveTiles(self.selectedTiles, dx, dy)
 			self:markUnsaved()
-		elseif key == "p" then
+		elseif key == "p" and _Debug then
+			-- Debugging only: shows the pathfinder working step by step.
 			self:slowPathfindTest()
 		end
 	else
@@ -936,7 +937,8 @@ function Station:keypressed(key)
 				self:clearSelectedTiles()
 				self:markUnsaved()
 			end
-		elseif key == "p" then
+		elseif key == "p" and _Debug then
+			-- Debugging only.
 			self:pathfindTest()
 		end
 	end
