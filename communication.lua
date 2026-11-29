@@ -10,7 +10,7 @@ local COM_VALIDATION_KEY = {0x70, 0xA0, 0xE0, 0x07}
 ---Servers with a different major version or a newer minor version may send opcodes this client does not know,
 ---and as the opcodes do not carry their length, these cannot be skipped.
 ---@type [integer, integer]
-local COM_SUPPORTED_VERSION = {5, 1}
+local COM_SUPPORTED_VERSION = {5, 2}
 
 ---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
 ---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?}
@@ -493,7 +493,12 @@ function com.readCall(name, params, silent)
 	elseif name == "setSwitch" then
 		local switch = _Obj:getSwitch(com.ids.switches[params.switchID])
 		if switch then
-			switch:setState(_Utils.getBit(params.state, 1))
+			local state = _Utils.getBit(params.state, 1)
+			-- Before protocol 5.2, the state bit was set for the "-" position.
+			if com.version[1] == 5 and com.version[2] < 2 then
+				state = not state
+			end
+			switch:setState(state)
 			switch:setForced(_Utils.getBit(params.state, 5))
 		end
 	elseif name == "setSemaphore" then

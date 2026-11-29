@@ -1,5 +1,6 @@
 local class = require "lua.core.class"
 local Station = require("Station")
+local ProjectMigration = require("lua.core.ProjectMigration")
 
 ---@class Project : Class
 ---@overload fun(): Project
@@ -313,7 +314,7 @@ end
 ---@return table
 function Project:serialize()
 	local t = {
-		version = 5,
+		version = ProjectMigration.VERSION,
 		stations = {},
 		stationIndex = {}
 	}
@@ -331,7 +332,8 @@ end
 function Project:deserialize(t)
 	self.stationIndex = {}
 	self.stations = {}
-	if t.version == 5 then
+	ProjectMigration.migrate(t)
+	if t.version and t.version >= 5 then
 		for shortcut, station in pairs(t.stations) do
 			assert(station.shortcut == shortcut, "Shortcut mismatch in file " .. (self:getSavePath() or "<Unnamed project>"))
 			self.stations[shortcut] = Station(station)

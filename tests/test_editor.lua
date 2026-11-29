@@ -89,6 +89,19 @@ end)
 -------------------------------------------------- Projects
 local Project = require("Project")
 
+T.test("version 5 projects get the switch speeds swapped on load and are saved as version 6", function()
+	local p = setmetatable({}, {__index = Project})
+	p.updateStationLists = T.noop()
+	local tile = {id = "switchL1", switchID = "J1", maxSpeedPlus = 40}
+	p:deserialize({version = 5, stationIndex = {"S"}, stations = {S = {name = "S", shortcut = "S", w = 1, h = 1, tiles = {["1,1"] = tile}}}})
+	local loaded = p.stations.S:getTile(1, 1)
+	assert(loaded.maxSpeedMinus == 40 and loaded.maxSpeedPlus == math.huge)
+	local saved = p:serialize()
+	assert(saved.version == 6 and saved.stations.S.tiles["1,1"].maxSpeedMinus == 40)
+	p:deserialize(saved)
+	assert(p.stations.S:getTile(1, 1).maxSpeedMinus == 40, "version 6 must not be migrated again")
+end)
+
 T.test("a failed load keeps the current project name", function()
 	local p = setmetatable({name = "Current", stationIndex = {}, stations = {}}, {__index = Project})
 	T.notifications = {}
