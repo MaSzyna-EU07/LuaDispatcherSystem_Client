@@ -96,10 +96,21 @@ function love.keypressed(key)
 	-- TODO: Contextualize this cute workflow somehow so that it remains cute while not running unnecessarily.
 	if not _UI:isMouseInUI() and _Utils.isCtrlPressed() and key == "v" then
 		-- Windows clipboards use \r\n line endings.
-		local trainset = _Utils.strJoin(_Utils.strSplit(love.system.getClipboardText():gsub("\r", ""), "\n"), " ")
-		if trainset:match("%S") then
-			_Com.sendCommand("st " .. trainset)
-			_Notifications:post("Wyslano trainset", NotificationColor.GREEN)
+		local text = _Utils.strTrim(love.system.getClipboardText():gsub("\r", ""))
+		local lines = _Utils.strSplit(text, "\n")
+		if _Utils.strStartsWith(text, "trainset") then
+			-- Prepare and send a "spawn trainset" command.
+			local trainset = _Utils.strJoin(lines, " ")
+			if trainset:match("%S") then
+				_Com.sendCommand("st " .. trainset)
+				_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
+			end
+		else
+			-- Send commands as they are.
+			for i, line in ipairs(lines) do
+				_Com.sendCommand(line)
+			end
+			_Notifications:post(string.format("Wysłano %s komend", #lines), NotificationColor.GREEN)
 		end
 	end
 end
