@@ -8,7 +8,8 @@ local Switch = Class:derive("Switch")
 ---@param id string Full switch name, e.g. `"sta1_3"`.
 function Switch:new(id)
 	self.id = id
-	self.state = false
+	-- Switches stand in the "+" (normal) position until the server tells otherwise.
+	self.state = true
 	self.forced = false
 end
 
