@@ -176,6 +176,11 @@ function UIRightPane:addSemaphoreSettings()
 	self.widgets.semaphoreNext = self.ui:addInput("right", "semaphoreNext", 8, self.uiGenY, 6, 1, self, self.updateSemaphoreNext)
 	self.widgets.semaphoreNext.tip = "Wskazuje następną prędkość w km/h (puste = Vmax) lub ID następnego semafora ze znakiem ':' na początku."
 	self.uiGenY = self.uiGenY + 1
+
+	self.widgets.semaphoreRepeaters_l = self.ui:addLabel("right", nil, "Powtarzacze:", 0, self.uiGenY, 8, 1)
+	self.widgets.semaphoreRepeaters = self.ui:addInput("right", "semaphoreRepeaters", 8, self.uiGenY, 6, 1, self, self.updateSemaphoreRepeaters)
+	self.widgets.semaphoreRepeaters.tip = "ID powtarzaczy (np. tarcz ostrzegawczych) pokazujących sygnał tego semafora, rozdzielone przecinkami.\nPotrzebne tylko na sceneriach, które nie łączą ich z semaforem same."
+	self.uiGenY = self.uiGenY + 1
 end
 
 ---Adds warp settings to the property list.
@@ -236,7 +241,7 @@ end
 ---@param widget any The UI element to be changed the value for.
 ---@param tiles TileList The list of tiles to fetch the data from.
 ---@param field string Field name as it is in the tile data.
----@param fieldType "boolean"|"string"|"speed"|"shortSpeed"|"next"|"semaphoreType" The value will be handled differently depending on this type.
+---@param fieldType "boolean"|"string"|"speed"|"shortSpeed"|"next"|"semaphoreType"|"list" The value will be handled differently depending on this type.
 function UIRightPane:prependValue(widget, tiles, field, fieldType)
 	if tiles:isEmpty() then
 		return
@@ -246,7 +251,7 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 	for i = 2, tiles:size() do
 		local newValue = tiles:get(i)[field]
 		local differs
-		if fieldType == "shortSpeed" and type(value) == "table" and type(newValue) == "table" then
+		if (fieldType == "shortSpeed" or fieldType == "list") and type(value) == "table" and type(newValue) == "table" then
 			-- Each tile has its own table, so they have to be compared by content.
 			differs = not (_Utils.tableMatch(value, newValue) and _Utils.tableMatch(newValue, value))
 		else
@@ -270,6 +275,8 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 		widget.value = value and self:shortSpeedToText(value) or ""
 	elseif fieldType == "next" then
 		widget.value = value and self:nextToText(value) or ""
+	elseif fieldType == "list" then
+		widget.value = value and table.concat(value, ",") or ""
 	elseif fieldType == "semaphoreType" then
 		widget.value = value and tostring(value) or "0"
 	end
@@ -321,6 +328,7 @@ function UIRightPane:setValuesForTiles(tiles)
 		self:prependValue(self.widgets.semaphoreNoDanger, tiles, "semaphoreNoDanger", "boolean")
 		self:prependValue(self.widgets.semaphoreOwnShield, tiles, "semaphoreOwnShield", "boolean")
 		self:prependValue(self.widgets.semaphoreNext, tiles, "semaphoreNext", "next")
+		self:prependValue(self.widgets.semaphoreRepeaters, tiles, "semaphoreRepeaters", "list")
 	end
 	if tiles:hasExitPointTile() or self.ui.showAllTileProperties then
 		self:addWarpSettings()
@@ -577,6 +585,25 @@ end
 
 function UIRightPane:updateSemaphoreNext(input)
 	self:forEachTile(function(tile) tile.semaphoreNext = self:textToNext(input.value) end)
+end
+
+function UIRightPane:updateSemaphoreRepeaters(input)
+	-- Each tile gets its own list.
+	self:forEachTile(function(tile) tile.semaphoreRepeaters = self:textToList(input.value) end)
+end
+
+---Turns a comma separated list into a list of its entries without surrounding spaces, or `nil` if there are none.
+---@param text string Input text.
+---@return string[]?
+function UIRightPane:textToList(text)
+	local list = {}
+	for i, entry in ipairs(_Utils.strSplit(text, ",")) do
+		local trimmed = entry:match("^%s*(.-)%s*$")
+		if trimmed ~= "" then
+			table.insert(list, trimmed)
+		end
+	end
+	return #list > 0 and list or nil
 end
 
 function UIRightPane:updateSemaphoreFourPhase(checkbox)

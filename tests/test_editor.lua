@@ -86,6 +86,26 @@ T.test("equal short speeds are not shown as mixed, different ones are", function
 	assert(w1.value ~= "..." and w2.value == "...")
 end)
 
+T.test("repeaters are entered as a comma separated list", function()
+	local UIRightPane = require("UIRightPane")
+	local TileList = require("TileList")
+	local pane = setmetatable({}, {__index = UIRightPane})
+	assert(pane:textToList("") == nil and pane:textToList(" , ") == nil)
+	local list = pane:textToList("a, b ,c")
+	assert(#list == 3 and list[1] == "a" and list[2] == "b" and list[3] == "c")
+	local tiles = {{}, {}}
+	_Project = {getCurrentStation = function() return {forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
+	pane:updateSemaphoreRepeaters({value = "R1, R2"})
+	assert(tiles[1].semaphoreRepeaters[2] == "R2" and tiles[1].semaphoreRepeaters ~= tiles[2].semaphoreRepeaters, "each tile gets its own list")
+	local same, different = TileList(), TileList()
+	same:insert({semaphoreRepeaters = {"R1", "R2"}}); same:insert({semaphoreRepeaters = {"R1", "R2"}})
+	different:insert({semaphoreRepeaters = {"R1"}}); different:insert({semaphoreRepeaters = {"R2"}})
+	local w1, w2 = {}, {}
+	UIRightPane.prependValue(pane, w1, same, "semaphoreRepeaters", "list")
+	UIRightPane.prependValue(pane, w2, different, "semaphoreRepeaters", "list")
+	assert(w1.value == "R1,R2" and w2.value == "..." and w2.mixed)
+end)
+
 -------------------------------------------------- Projects
 local Project = require("Project")
 
