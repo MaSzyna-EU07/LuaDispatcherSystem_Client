@@ -6,6 +6,22 @@ local RailTool = require("PickerModes.RailTool")
 local Pathfinder = require("lua.core.Pathfinder.Pathfinder")
 local PathMode = require("lua.core.Enums.PathMode")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
+local TimetableStopState = require("lua.core.Enums.TimetableStopState")
+
+---Colors of the station timetable rows, depending on the state of the train's stop at that station.
+---@type table<TimetableStopState, [number, number, number]>
+local TIMETABLE_STOP_STATE_COLORS = {
+	[TimetableStopState.PENDING] = {1, 1, 1},
+	[TimetableStopState.CURRENT] = {1, 1, 0},
+	[TimetableStopState.SERVED] = {0.6, 0.6, 0.6},
+	[TimetableStopState.SKIPPED] = {1, 0.5, 0}
+}
+---Color of a time in the station timetable if the train has arrived or departed according to the plan.
+local TIMETABLE_ON_TIME_COLOR = {0, 1, 0}
+---Color of a time in the station timetable if the train has arrived or departed late.
+local TIMETABLE_LATE_COLOR = {1, 0.3, 0.3}
+---Color of a time in the station timetable if the train has arrived or departed early.
+local TIMETABLE_EARLY_COLOR = {0, 1, 1}
 
 ---@class Station : Class
 ---@overload fun(name, shortcut): Station
@@ -1194,17 +1210,58 @@ function Station:drawTimetable()
 	love.graphics.print("Peron", 930, 540)
 	local timetables = self:getTimetableList()
 	for i, timetable in ipairs(timetables) do
-		local entry = assert(timetable:getStationEntries(self.name)[1])
+		-- Find the first stop at this station. The index is needed for the stop state.
+		local index, entry
+		for j, stationEntry in ipairs(timetable.stations) do
+			if stationEntry.name == self.name then
+				index, entry = j, stationEntry
+				break
+			end
+		end
+		assert(index and entry, "Timetable " .. timetable.id .. " does not go through " .. self.name)
 		local y = 560 + (i - 1) * 15
+		-- The row color shows the state of the train's stop at this station.
+		local rowColor = TIMETABLE_STOP_STATE_COLORS[timetable:getStopState(index)]
+		love.graphics.setColor(rowColor)
 		love.graphics.print(timetable.id, 200, y)
 		love.graphics.print(timetable:getFirstStationName(), 300, y)
 		love.graphics.print(timetable:getFinalStationName(), 500, y)
-		love.graphics.print(entry.arrival and _Time.timeToStrRJ(entry.arrival) or "", 700, y)
-		love.graphics.print(entry.departure and _Time.timeToStrRJ(entry.departure) or "", 800, y)
+		local arrivalText, arrivalColor = self:getTimetableTimeDisplay(entry.arrival, entry.arrivalAct, rowColor)
+		love.graphics.setColor(arrivalColor)
+		love.graphics.print(arrivalText, 700, y)
+		local departureText, departureColor = self:getTimetableTimeDisplay(entry.departure, entry.departureAct, rowColor)
+		love.graphics.setColor(departureColor)
+		love.graphics.print(departureText, 800, y)
+		love.graphics.setColor(rowColor)
 		love.graphics.print(entry.track or "", 900, y)
 		-- TODO: Port the schematic indexer over to the client and deduce platform number from there
 		love.graphics.print("", 930, y)
 	end
+end
+
+---Returns the text and the color of a planned time in the station timetable.
+---If the actual time is known, the time is green when it matches the plan, or the difference in minutes is added,
+---for example `09:45 (+13)` for 13 minutes of delay or `09:45 (-2)` for being 2 minutes early.
+---@private
+---@param planned Time? The planned time. If absent, an empty text is returned.
+---@param actual Time? The actual time, if the train has already arrived or departed.
+---@param defaultColor [number, number, number] The color to be used if the actual time is not known.
+---@return string, [number, number, number]
+function Station:getTimetableTimeDisplay(planned, actual, defaultColor)
+	if not planned then
+		return "", defaultColor
+	end
+	local text = _Time.timeToStrRJ(planned)
+	if not actual then
+		return text, defaultColor
+	end
+	-- Count only full minutes, so that half a minute late is still on time.
+	local difference = (actual - planned):getInt()
+	local minutes = difference >= 0 and math.floor(difference / 60) or -math.floor(-difference / 60)
+	if minutes == 0 then
+		return text, TIMETABLE_ON_TIME_COLOR
+	end
+	return string.format("%s (%s%d)", text, minutes > 0 and "+" or "", minutes), minutes > 0 and TIMETABLE_LATE_COLOR or TIMETABLE_EARLY_COLOR
 end
 
 --####################################################--
