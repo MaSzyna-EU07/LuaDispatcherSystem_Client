@@ -266,10 +266,10 @@ function com.init(path, findRecent)
 	if findRecent then
 		com.path = com.findMostRecentLogFile(path)
 		if com.path then
-			_Log.write("[COMMUNICATION] Log file: " .. com.path, Severity.INFO, 1)
+			_Log.write("[COMMUNICATION] Log file: " .. com.path, Severity.INFO)
 		else
 			com.fail = true
-			_Log.write("[COMMUNICATION] Log file: " .. path .. "log.txt does not contain log file information. Are you starting the simulator right now?", Severity.ERROR, 1)
+			_Log.write("[COMMUNICATION] Log file: " .. path .. "log.txt does not contain log file information. Are you starting the simulator right now?", Severity.ERROR)
 			_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Brak pliku `" .. path .. "log.txt`")
 			return
 		end
@@ -305,7 +305,7 @@ function com.findMostRecentLogFile(path)
 	local log = _Utils.loadFile(path .. "log.txt")
 	if not log then
 		-- Possibly incorrect simulator path (or the simulator has never been started yet).
-		_Log.write("File not found: " .. path .. "log.txt", Severity.FAIL, 3)
+		_Log.write("File not found: " .. path .. "log.txt", Severity.FAIL)
 		return
 	end
 	local line = _Utils.strFindLine(log, "lua: log: LuaDispatcher -> [INFO] [COMMUNICATION] File Name:")
@@ -317,7 +317,7 @@ function com.findMostRecentLogFile(path)
 			return path .. filename
 		end
 	end
-	_Log.write("File " .. path .. "log.txt doesn't appear to have launched Lua Dispatcher!", Severity.FAIL, 3)
+	_Log.write("File " .. path .. "log.txt doesn't appear to have launched Lua Dispatcher!", Severity.FAIL)
 end
 
 function com.readBytesFromLog()
@@ -328,7 +328,7 @@ function com.readBytesFromLog()
 		if not com.file then
 			-- This is checked in every frame, so it is reported only once.
 			if not com.fileMissingReported then
-				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL, 3)
+				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL)
 				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Brak pliku `" .. com.path .. "`")
 				com.fileMissingReported = true
 			end
@@ -340,7 +340,7 @@ function com.readBytesFromLog()
 		com.readByte(bytes:sub(i, i))
 	end
 	if #bytes > 0 then
-		_Log.write("[COMMUNICATION] Read " .. #bytes .. " bytes", Severity.INFO, 1)
+		_Log.write("[COMMUNICATION] Read " .. #bytes .. " bytes", Severity.INFO)
 	end
 	-- Everything the file contained has been read: the following data is new.
 	com.caughtUp = true
@@ -356,7 +356,7 @@ function com.readByte(b)
 		-- check if the byte is correct
 		local expectedByte = COM_VALIDATION_KEY[com.readData.byteCounter]
 		if bv ~= expectedByte then
-			_Log.write("[COMMUNICATION] Verification failed! (" .. bv .. " != " .. expectedByte .. ")", Severity.ERROR, 1)
+			_Log.write("[COMMUNICATION] Verification failed! (" .. bv .. " != " .. expectedByte .. ")", Severity.ERROR)
 			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(com.path) .. "` nie jest plikiem logu serwera.")
 			-- The rest of the file would fail the same way, so it is not read until the connection is made again.
 			com.readData.step = "invalid"
@@ -364,7 +364,7 @@ function com.readByte(b)
 		end
 		-- end validation once 4 bytes were read
 		if com.readData.byteCounter == 4 then
-			_Log.write("[COMMUNICATION] Verification successful!", Severity.INFO, 1)
+			_Log.write("[COMMUNICATION] Verification successful!", Severity.INFO)
 			com.readData.step = "version"
 			com.readData.byteCounter = 0
 		end
@@ -373,9 +373,9 @@ function com.readByte(b)
 		com.version[com.readData.byteCounter] = bv
 		-- end once 4 bytes were read
 		if com.readData.byteCounter == 4 then
-			_Log.write(string.format("[COMMUNICATION] Server version: %s.%s.%s/%s", com.version[1], com.version[2], com.version[3], com.version[4]), Severity.INFO, 1)
+			_Log.write(string.format("[COMMUNICATION] Server version: %s.%s.%s/%s", com.version[1], com.version[2], com.version[3], com.version[4]), Severity.INFO)
 			if com.version[1] ~= COM_SUPPORTED_VERSION[1] or com.version[2] > COM_SUPPORTED_VERSION[2] then
-				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]), Severity.ERROR, 1)
+				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]), Severity.ERROR)
 				_UI.bottomPane:setStatus("Błąd! (Wersja)", {1, 0, 0}, string.format("Serwer używa protokołu %s.%s, a klient obsługuje najwyżej %s.%s. Zaktualizuj klienta!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]))
 				com.readData.step = "unsupported"
 				return
@@ -386,7 +386,7 @@ function com.readByte(b)
 	elseif com.readData.step == "function" then
 		local func = COM_FUNCTIONS[bv]
 		if not func then
-			_Log.write("[COMMUNICATION] Unknown function code: " .. tostring(bv) .. ", skipping to the next byte. Beware, this may break the whole program!", Severity.FAIL, 1)
+			_Log.write("[COMMUNICATION] Unknown function code: " .. tostring(bv) .. ", skipping to the next byte. Beware, this may break the whole program!", Severity.FAIL)
 			return
 		end
 
@@ -462,7 +462,7 @@ function com.readCall(name, params, silent)
 		t = t .. paramN .. "=" .. tostring(param)
 	end
 	if not silent then
-		_Log.write("[COMMUNICATION] Called function: " .. name .. "(" .. t .. ")", Severity.INFO, 3)
+		_Log.write("[COMMUNICATION] Called function: " .. name .. "(" .. t .. ")", Severity.INFO)
 	end
 
 	if name == "nextTick" then
@@ -525,7 +525,7 @@ function com.readCall(name, params, silent)
 				semaphore:setSpeed(speed)
 			else
 				-- A semaphore always has a speed, so the server never sends none here.
-				_Log.write(string.format("[COMMUNICATION] No speed received for semaphore %s, keeping the previous one", semaphore.id), Severity.ERROR, 1)
+				_Log.write(string.format("[COMMUNICATION] No speed received for semaphore %s, keeping the previous one", semaphore.id), Severity.ERROR)
 			end
 			semaphore:setNext(com.byteToSpeed(params.nextSpeed, true))
 			semaphore:setImage(COM_IMAGES[params.state])
@@ -657,7 +657,7 @@ function com.sendCommand(command)
 		--_Notifications:post("Command not sent - initialize connection first!", NotificationColor.RED)
 		return
 	end
-	_Log.write("[COMMUNICATION] Command: " .. command, Severity.INFO, 3)
+	_Log.write("[COMMUNICATION] Command: " .. command, Severity.INFO)
 	local spl = _Utils.strSplit(com.path, "/")
 	spl[#spl] = nil
 	local commandFilePath = _Utils.strJoin(spl, "/") .. "/command.txt"

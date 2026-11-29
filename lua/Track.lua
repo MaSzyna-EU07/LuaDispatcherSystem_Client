@@ -29,9 +29,8 @@ end
 ---Sends an information about this track to the log.
 ---@param text string The message.
 ---@param severity LogSeverity? Severity.
----@param weight integer? Weight.
-function Track:say(text, severity, weight)
-	_Log.write(tostring(self.id) .. ": " .. text, severity, weight)
+function Track:say(text, severity)
+	_Log.write(tostring(self.id) .. ": " .. text, severity)
 end
 
 function Track:setOccupied(occupied)

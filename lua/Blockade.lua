@@ -20,9 +20,8 @@ end
 ---Sends an information about this blockade to the log.
 ---@param text string The message.
 ---@param severity LogSeverity? Severity.
----@param weight integer? Weight.
-function Blockade:say(text, severity, weight)
-	_Log.write("Blockade(" .. tostring(self.id) .. "): " .. text, severity, weight)
+function Blockade:say(text, severity)
+	_Log.write("Blockade(" .. tostring(self.id) .. "): " .. text, severity)
 end
 
 ---Sets the direction on this blockade.

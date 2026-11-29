@@ -20,9 +20,8 @@ end
 ---Sends an information about this switch to the log.
 ---@param text string The message.
 ---@param severity LogSeverity? Severity.
----@param weight integer? Weight.
-function Switch:say(text, severity, weight)
-	_Log.write(tostring(self.id) .. ": " .. text, severity, weight)
+function Switch:say(text, severity)
+	_Log.write(tostring(self.id) .. ": " .. text, severity)
 end
 
 ---Sets the Switch state.

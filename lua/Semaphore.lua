@@ -28,9 +28,8 @@ end
 ---Sends an information about this semaphore to the log.
 ---@param text string The message.
 ---@param severity LogSeverity? Severity.
----@param weight integer? Weight.
-function Semaphore:say(text, severity, weight)
-	_Log.write(tostring(self.id) .. ": " .. text, severity, weight)
+function Semaphore:say(text, severity)
+	_Log.write(tostring(self.id) .. ": " .. text, severity)
 end
 
 ---Sets the speed on this semaphore.
