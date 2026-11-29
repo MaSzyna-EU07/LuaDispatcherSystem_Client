@@ -129,8 +129,8 @@ function love.wheelmoved(x, y)
 	_UI:wheelmoved(x, y)
 end
 
----Executed when LOVE2D is about to quit.
----@return boolean? abort If `true`, the engine will keep running.
+---Executed when the LOVE2D window gains or loses focus.
+---@param focused boolean Whether the focus was gained (`true`) or lost (`false`).
 function love.focus(focused)
 	-- Key release events do not arrive while the window is unfocused, so a held Tab would keep the tooltips on.
 	local station = not focused and _Project:getCurrentStation()
@@ -139,6 +139,8 @@ function love.focus(focused)
 	end
 end
 
+---Executed when LOVE2D is about to quit.
+---@return boolean? abort If `true`, the engine will keep running.
 function love.quit()
 	if _Project:canDisplaySaveReminder() then
 		_UI:showExitUnsavedDialog()
