@@ -1,6 +1,7 @@
 local Severity = require("lua.core.Utils.LogSeverity")
 local Time = require("lua.core.Time")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
+local Speed = require("lua.core.Enums.Speed")
 
 local com = {}
 
@@ -10,7 +11,7 @@ local COM_VALIDATION_KEY = {0x70, 0xA0, 0xE0, 0x07}
 ---Servers with a different major version or a newer minor version may send opcodes this client does not know,
 ---and as the opcodes do not carry their length, these cannot be skipped.
 ---@type [integer, integer]
-local COM_SUPPORTED_VERSION = {5, 2}
+local COM_SUPPORTED_VERSION = {5, 3}
 
 ---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
 ---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?}
@@ -224,7 +225,11 @@ com.path = nil -- Full path to the log file that is being read
 ---@type file*?
 com.file = nil -- The file handle to the current log file
 com.fail = false -- `true` if in failure state
-com.pos = 0 -- Total amount of read bytes
+---`false` while reading what the log file contained when it was opened, `true` for the data written since.
+---Notifications and highlights are displayed only for the latter, so that a reconnection does not flood the user with old ones.
+com.caughtUp = false
+---Whether the missing log file has been reported already, so that it is not reported in every frame while waiting for it.
+com.fileMissingReported = false
 
 ---Contains all byte parsing state.
 ---
@@ -234,7 +239,8 @@ com.pos = 0 -- Total amount of read bytes
 --- - `"function"` - Fetches the function byte (`COM_FUNCTIONS`)
 --- - `"param"` - Fetches the function parameters based on the list of parameters
 --- - `"unsupported"` - The server uses a newer protocol version than this client supports. All further bytes are ignored.
----@type {step: "validate"|"version"|"function"|"param"|"unsupported", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?}
+--- - `"invalid"` - The file does not start with the expected header, so it is not a log file of the server. All further bytes are ignored.
+---@type {step: "validate"|"version"|"function"|"param"|"unsupported"|"invalid", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?}
 com.readData = {step = "validate", byteCounter = 0}
 
 ---@type [integer, integer, integer, integer]
@@ -250,7 +256,8 @@ com.counters = {} -- How many objects of each type have been initialized
 ---@param findRecent boolean If `true`, `path` is the path to the main MaSzyna directory. From there, the DSL log file path is extracted from the `log.txt` file which should be the current simulator session.
 function com.init(path, findRecent)
 	_Obj:clear()
-	com.pos = 0
+	com.caughtUp = false
+	com.fileMissingReported = false
 	com.readData = {step = "validate", byteCounter = 0}
 	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
 	com.counters = {}
@@ -260,7 +267,6 @@ function com.init(path, findRecent)
 		com.path = com.findMostRecentLogFile(path)
 		if com.path then
 			_Log.write("[COMMUNICATION] Log file: " .. com.path, Severity.INFO, 1)
-			_UI.bottomPane:setStatus("Połączono!", {0, 1, 0}, "Plik: `" .. com.path .. "`")
 		else
 			com.fail = true
 			_Log.write("[COMMUNICATION] Log file: " .. path .. "log.txt does not contain log file information. Are you starting the simulator right now?", Severity.ERROR, 1)
@@ -270,6 +276,8 @@ function com.init(path, findRecent)
 	else
 		com.path = path
 	end
+	-- The connection is established once the header and the version of the file have been read.
+	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. com.path .. "`")
 	-- Close the previously opened log file.
 	if com.file then
 		com.file:close()
@@ -318,9 +326,14 @@ function com.readBytesFromLog()
 		-- Attempt to open the file.
 		com.file = io.open(com.path, "rb")
 		if not com.file then
-			_Log.write("[COMMUNICATION] Log file not found, trying again next time", Severity.FAIL, 3)
+			-- This is checked in every frame, so it is reported only once.
+			if not com.fileMissingReported then
+				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL, 3)
+				_UI.bottomPane:setStatus("Oczekiwanie na plik...", {1, 1, 0}, "Brak pliku `" .. com.path .. "`")
+				com.fileMissingReported = true
+			end
+			return
 		end
-		return
 	end
 	local bytes = com.file:read("*a")
 	for i = 1, #bytes do
@@ -329,12 +342,14 @@ function com.readBytesFromLog()
 	if #bytes > 0 then
 		_Log.write("[COMMUNICATION] Read " .. #bytes .. " bytes", Severity.INFO, 1)
 	end
+	-- Everything the file contained has been read: the following data is new.
+	com.caughtUp = true
 end
 
 function com.readByte(b)
 	local bv = string.byte(b)
 
-	if com.readData.step == "unsupported" then
+	if com.readData.step == "unsupported" or com.readData.step == "invalid" then
 		return
 	elseif com.readData.step == "validate" then
 		com.readData.byteCounter = com.readData.byteCounter + 1
@@ -342,9 +357,9 @@ function com.readByte(b)
 		local expectedByte = COM_VALIDATION_KEY[com.readData.byteCounter]
 		if bv ~= expectedByte then
 			_Log.write("[COMMUNICATION] Verification failed! (" .. bv .. " != " .. expectedByte .. ")", Severity.ERROR, 1)
-			-- Start the file over next time.
-			com.pos = 0
-			com.readData.byteCounter = 0
+			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(com.path) .. "` nie jest plikiem logu serwera.")
+			-- The rest of the file would fail the same way, so it is not read until the connection is made again.
+			com.readData.step = "invalid"
 			return
 		end
 		-- end validation once 4 bytes were read
@@ -365,6 +380,7 @@ function com.readByte(b)
 				com.readData.step = "unsupported"
 				return
 			end
+			_UI.bottomPane:setStatus("Połączono!", {0, 1, 0}, "Plik: `" .. tostring(com.path) .. "`")
 			com.readData.step = "function"
 		end
 	elseif com.readData.step == "function" then
@@ -454,7 +470,7 @@ function com.readCall(name, params, silent)
 	elseif name == "debugPrint" then
 		print("[LOG] " .. params.message)
 	elseif name == "debugNotify" then
-		if com.pos > 0 then
+		if com.caughtUp then
 			_Notifications:post(params.message, NotificationColorID[params.color])
 		else
 			-- Do not display the notification if this is the initial read, as we might read a lot
@@ -463,7 +479,7 @@ function com.readCall(name, params, silent)
 		end
 	elseif name == "debugHighlightTile" then
 		-- Do not display the highlight when this is the initial read.
-		if com.pos > 0 then
+		if com.caughtUp then
 			com.highlightTile(params.stationID, params.x, params.y, params.type)
 		end
 	elseif name == "initStation" then
@@ -504,8 +520,14 @@ function com.readCall(name, params, silent)
 	elseif name == "setSemaphore" then
 		local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
 		if semaphore then
-			semaphore:setSpeed(params.speed)
-			semaphore:setNext(params.nextSpeed)
+			local speed = com.byteToSpeed(params.speed, false)
+			if speed then
+				semaphore:setSpeed(speed)
+			else
+				-- A semaphore always has a speed, so the server never sends none here.
+				_Log.write(string.format("[COMMUNICATION] No speed received for semaphore %s, keeping the previous one", semaphore.id), Severity.ERROR, 1)
+			end
+			semaphore:setNext(com.byteToSpeed(params.nextSpeed, true))
 			semaphore:setImage(COM_IMAGES[params.state])
 		end
 	elseif name == "setBlockade" then
@@ -572,6 +594,32 @@ function com.readCall(name, params, silent)
 		end
 	end
 end
+---Turns a speed byte of the `setSemaphore` message into a speed: `math.huge` for Vmax, `Speed.DIM` for a dimmed semaphore, or `nil` for none.
+---Since protocol 5.3, both speeds are encoded the same way: `0xFD` - dimmed, `0xFE` - Vmax, `0xFF` - none.
+---Before, Vmax was `0x01` as the speed and `0xFF` as the next speed, and `0xFF` was also the dimmed speed.
+---As the next speed, `0xFF` could also mean a dimmed semaphore or none, which cannot be told apart, so it is taken as Vmax.
+---@param byte integer The byte.
+---@param isNext boolean Whether this is the next speed.
+---@return integer?
+function com.byteToSpeed(byte, isNext)
+	if com.version[1] == 5 and com.version[2] < 3 then
+		if byte == 0xFF then
+			return isNext and math.huge or Speed.DIM
+		elseif byte == 0x01 and not isNext then
+			return math.huge
+		end
+		return byte
+	end
+	if byte == 0xFF then
+		return nil
+	elseif byte == 0xFE then
+		return math.huge
+	elseif byte == 0xFD then
+		return Speed.DIM
+	end
+	return byte
+end
+
 
 ---Returns `nil` if the given string is empty, or the string itself otherwise.
 ---The server sends empty strings for absent text values.

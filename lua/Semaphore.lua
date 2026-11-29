@@ -12,7 +12,8 @@ local Semaphore = Class:derive("Semaphore")
 function Semaphore:new(id, data)
 	self.id = id
 	self.type = data.type or SemaphoreType.SEM
-	---@type Semaphore|integer
+	---The next semaphore or the speed on it, or `nil` if it is not known.
+	---@type Semaphore|integer?
 	self.next = Speed.STOP
 	self.speed = self:getStopSpeed()
 	self.image = self.speed == Speed.STOP and "s1" or "ms1"
@@ -39,7 +40,7 @@ function Semaphore:setSpeed(speed)
 end
 
 ---Sets the next semaphore, if any.
----@param next Semaphore|Speed The next semaphore or speed to be linked with.
+---@param next Semaphore|Speed|integer? The next semaphore or the speed on it, or `nil` if it is not known.
 function Semaphore:setNext(next)
 	self.next = next
 end
