@@ -871,6 +871,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Sdl_A",
 					"trackID": "Sdl_ItA"
@@ -879,6 +880,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Sdl_B",
 					"trackID": "Sdl_ItB"
@@ -901,6 +903,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_E",
 					"trackID": "Kot_ItE"
@@ -909,6 +912,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_D",
 					"trackID": "Kot_ItD"
@@ -1547,6 +1551,8 @@
 				"29,10": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Mińsk Mazowiecki",
+					"stationTrack": "9",
 					"trackID": "MMz_It9",
 					"trainTarget": true
 				},
@@ -1589,18 +1595,24 @@
 				"29,7": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Mińsk Mazowiecki",
+					"stationTrack": "3",
 					"trackID": "MMz_It3",
 					"trainTarget": true
 				},
 				"29,8": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Mińsk Mazowiecki",
+					"stationTrack": "5",
 					"trackID": "MMz_It5",
 					"trainTarget": true
 				},
 				"29,9": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Mińsk Mazowiecki",
+					"stationTrack": "7",
 					"trackID": "MMz_It7",
 					"trainTarget": true
 				},
@@ -2237,6 +2249,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Mia_Y",
 					"trackID": "Mia_ItY"
@@ -2277,6 +2290,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "MMz_Z",
 					"trackID": "MMz_ItZ"
@@ -2285,6 +2299,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "MMz_Y",
 					"trackID": "MMz_ItY"
@@ -2546,6 +2561,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Mrz_A",
 					"trackID": "Mrz_ItA"
@@ -2554,6 +2570,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Mrz_B",
 					"trackID": "Mrz_ItB"
@@ -2590,6 +2607,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Mia_Z",
 					"trackID": "Mia_ItZ"
@@ -3639,6 +3657,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_A",
 					"trackID": "Kot_ItA"
@@ -3647,6 +3666,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_B",
 					"trackID": "Kot_ItB"
@@ -3669,6 +3689,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Mrz_W",
 					"trackID": "Mrz_ItW"
@@ -3677,6 +3698,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreFourPhase": true,
 					"semaphoreID": "Mrz_U",
 					"trackID": "Mrz_ItU"
@@ -5518,6 +5540,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Ml_A",
 					"trackID": "Ml_ItA"
 				},
@@ -5525,6 +5548,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Ml_B",
 					"trackID": "Ml_ItB"
 				},
@@ -5560,6 +5584,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Rem_T",
 					"trackID": "Rem_ItT"
 				},
@@ -5567,6 +5592,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Rem_S",
 					"trackID": "Rem_ItS"
 				},
@@ -8491,6 +8517,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Ml_N",
 					"trackID": "Ml_ItN"
 				},
@@ -8498,6 +8525,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Ml_M",
 					"trackID": "Ml_ItM"
 				},
@@ -8526,6 +8554,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "MMz_A",
 					"trackID": "MMz_ItA"
 				},
@@ -8533,6 +8562,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "MMz_B",
 					"trackID": "MMz_ItB"
 				},
@@ -8627,6 +8657,7 @@
 			"tiles": {
 				"2,3": {
 					"id": "arrow7",
+					"trackID": "N2-A2@LK2.2",
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd",
@@ -8635,6 +8666,7 @@
 				"2,4": {
 					"id": "arrow3",
 					"targetW24": true,
+					"trackID": "M1-B1@LK2.1",
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd_N",
@@ -8768,6 +8800,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "WAt_F",
 					"trackID": "WWT_ItF"
 				},
@@ -8775,6 +8808,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "WAt_E",
 					"trackID": "WWT_ItE"
 				},
@@ -8820,6 +8854,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Rem_B",
 					"trackID": "Rem_ItB"
 				},
@@ -8827,6 +8862,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Rem_E",
 					"trackID": "Rem_ItE"
 				},
@@ -9224,10 +9260,12 @@
 					"trackID": "O1-J1@LK902.1"
 				},
 				"20,5": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "N2-A2@LK2.2"
 				},
 				"20,6": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "M1-B1@LK2.1"
 				},
 				"20,7": {
 					"id": "track-",
@@ -9252,10 +9290,12 @@
 					"trackID": "O1-J1@LK902.1"
 				},
 				"21,5": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "N2-A2@LK2.2"
 				},
 				"21,6": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "M1-B1@LK2.1"
 				},
 				"21,7": {
 					"id": "track-",
@@ -9278,10 +9318,12 @@
 					"trackID": "O1-J1@LK902.1"
 				},
 				"22,5": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "N2-A2@LK2.2"
 				},
 				"22,6": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "M1-B1@LK2.1"
 				},
 				"22,7": {
 					"id": "track-",
@@ -9310,6 +9352,7 @@
 				"23,5": {
 					"id": "arrow7",
 					"targetW24": true,
+					"trackID": "N2-A2@LK2.2",
 					"trainTarget": true,
 					"warp": "WAt",
 					"warpID": "WAt_N",
@@ -9317,6 +9360,7 @@
 				},
 				"23,6": {
 					"id": "arrow3",
+					"trackID": "M1-B1@LK2.1",
 					"trainTarget": true,
 					"warp": "WAt",
 					"warpID": "WAt",
@@ -9488,6 +9532,7 @@
 				},
 				"7,2": {
 					"id": "arrow-",
+					"trackID": "Y1-A1@LK902.1",
 					"trainTarget": true,
 					"warp": "WWO",
 					"warpID": "WWO_2P",
@@ -9495,6 +9540,7 @@
 				},
 				"7,3": {
 					"id": "arrow7",
+					"trackID": "X2-B2@LK2.2",
 					"trainTarget": true,
 					"warp": "WWO",
 					"warpID": "WWO_2M",
@@ -9503,6 +9549,7 @@
 				"7,4": {
 					"id": "arrow3",
 					"targetW24": true,
+					"trackID": "U1-C1@LK2.1",
 					"trainTarget": true,
 					"warp": "WWO",
 					"warpID": "WWO_1M",
@@ -9671,6 +9718,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Rem_C",
 					"trackID": "Rem_ItC"
 				},
@@ -9678,6 +9726,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "Rem_D",
 					"trackID": "Rem_ItD"
 				},
@@ -9713,6 +9762,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "WPd_L",
 					"trackID": "WPd_ItL"
 				},
@@ -9720,6 +9770,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFake": true,
 					"semaphoreID": "WPd_K",
 					"trackID": "WPd_ItK"
 				},
@@ -12638,6 +12689,7 @@
 				},
 				"46,11": {
 					"id": "arrow3",
+					"trackID": "U1-C1@LK2.1",
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd_1M",
@@ -12650,6 +12702,7 @@
 				},
 				"46,5": {
 					"id": "arrow-",
+					"trackID": "Y1-A1@LK902.1",
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd_2P",
@@ -12658,6 +12711,7 @@
 				"46,6": {
 					"id": "arrow7",
 					"targetW24": true,
+					"trackID": "X2-B2@LK2.2",
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd_2M",
@@ -13238,30 +13292,40 @@
 				"18,10": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "4",
 					"trackID": "WWT_It4",
 					"trainTarget": true
 				},
 				"18,11": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "2",
 					"trackID": "WWT_It6M",
 					"trainTarget": true
 				},
 				"18,12": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "1",
 					"trackID": "WWT_It5M",
 					"trainTarget": true
 				},
 				"18,13": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "3",
 					"trackID": "WWT_It3",
 					"trainTarget": true
 				},
 				"18,14": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "5",
 					"trackID": "WWT_It5",
 					"trainTarget": true
 				},
@@ -13290,24 +13354,32 @@
 				"18,6": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "12",
 					"trackID": "WWT_It12",
 					"trainTarget": true
 				},
 				"18,7": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "10",
 					"trackID": "WWT_It10",
 					"trainTarget": true
 				},
 				"18,8": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "8",
 					"trackID": "WWT_It8",
 					"trainTarget": true
 				},
 				"18,9": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Wschodnia Towarowa",
+					"stationTrack": "6",
 					"trackID": "WWT_It6",
 					"trainTarget": true
 				},
