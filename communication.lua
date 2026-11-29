@@ -329,7 +329,7 @@ function com.readBytesFromLog()
 			-- This is checked in every frame, so it is reported only once.
 			if not com.fileMissingReported then
 				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL, 3)
-				_UI.bottomPane:setStatus("Oczekiwanie na plik...", {1, 1, 0}, "Brak pliku `" .. com.path .. "`")
+				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Brak pliku `" .. com.path .. "`")
 				com.fileMissingReported = true
 			end
 			return
