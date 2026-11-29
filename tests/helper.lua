@@ -22,6 +22,8 @@ love = setmetatable({
 		print = function(text, x, y) table.insert(helper.printed, {text = text, x = x, y = y, color = color}) end,
 	}, {__index = function() return function() return helper.noop() end end}),
 	system = {getClipboardText = function() return "" end},
+	-- Checked by Gspot when it is loaded.
+	_version_major = 11, _version_minor = 5, _version_revision = 0,
 }, {__index = function() return helper.noop() end})
 
 _Utils = require("lua.core.utils")

@@ -163,6 +163,8 @@ function UI:addCheckbox(parent, id, text, tx, ty, tw, th, executor, onClick)
 end
 
 ---Adds an input box to the element list.
+---If the `mixed` field of the input is set, it shows "..." for values which differ between the edited objects (see `UIRightPane:prependValue()`).
+---The first typed character then replaces the "...", Backspace and Delete clear it, and Enter leaves the values untouched.
 ---@generic T
 ---@param parent string? The parent element ID.
 ---@param id string? The ID of the element. If not specified, the element will be inaccessible.
@@ -182,20 +184,49 @@ function UI:addInput(parent, id, tx, ty, tw, th, executor, onChange, onSubmit)
 	end
 	if onChange then
 		input.keypress = function(this, key)
+			local before = this.value
+			if this.mixed and (key == "backspace" or key == "delete") then
+				this.value, this.cursor = "", 0
+			end
 			gui[this.elementtype].keypress(this, key)
-			onChange(executor, this)
+			self:onInputEdited(this, before, executor, onChange)
 		end
 		input.textinput = function(this, key)
+			local before = this.value
+			if this.mixed then
+				this.value, this.cursor = "", 0
+			end
 			gui[this.elementtype].textinput(this, key)
-			onChange(executor, this)
+			self:onInputEdited(this, before, executor, onChange)
 		end
 	end
 	if onSubmit then
 		input.done = function(this)
+			if this.mixed then
+				-- Nothing has been entered, so the differing values stay as they are.
+				self:unfocus()
+				return
+			end
 			onSubmit(executor, this)
 		end
 	end
 	return input
+end
+
+---Calls the change handler of an input if its text has changed. Keys which do not change the text (e.g. arrows) are ignored,
+---so that they do not write the text to the edited objects.
+---@private
+---@generic T
+---@param input Gspot.input The input.
+---@param before string The text of the input before the key has been handled.
+---@param executor T Class instance which will execute the handler.
+---@param onChange fun(executor: T, this: Gspot.input) The change handler.
+function UI:onInputEdited(input, before, executor, onChange)
+	if input.value == before then
+		return
+	end
+	input.mixed = false
+	onChange(executor, input)
 end
 
 ---Adds a combo box to the element list.

@@ -232,6 +232,7 @@ function UIRightPane:resetValues()
 end
 
 ---Prepends a value for an input widget.
+---If the value differs between the tiles, the input shows "..." and its `mixed` field is set, see `UI:addInput()`.
 ---@param widget any The UI element to be changed the value for.
 ---@param tiles TileList The list of tiles to fetch the data from.
 ---@param field string Field name as it is in the tile data.
@@ -240,6 +241,7 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 	if tiles:isEmpty() then
 		return
 	end
+	widget.mixed = false
 	local value = tiles:get(1)[field]
 	for i = 2, tiles:size() do
 		local newValue = tiles:get(i)[field]
@@ -254,6 +256,7 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 			-- Consensus broken - prepend ... and bail out...
 			-- TODO: After switch to another UI library, the checkbox should be "half-checked"
 			widget.value = fieldType ~= "boolean" and "..." or false
+			widget.mixed = fieldType ~= "boolean"
 			return
 		end
 	end
