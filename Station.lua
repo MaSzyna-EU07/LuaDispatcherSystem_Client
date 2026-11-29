@@ -649,6 +649,7 @@ function Station:pathfindTest()
 	for i, itinerary in ipairs(itineraries) do
 		itinerary:examine()
 	end
+	self.pathTest = pathfinder:getPath(hoveredTile)
 end
 
 ---Summons a test pathfinder from the active tile to the hovered tile.
@@ -798,9 +799,9 @@ function Station:handleRightClick()
 				local blockade = tile:getBlockade()
 				if blockade then
 					if _Utils.isShiftPressed() then
-						tile:sendBlockadeDirection(blockade.direction == nil or nil)
+						tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.OFF and BlockadeDirection.BACKWARD or BlockadeDirection.OFF)
 					else
-						tile:sendBlockadeDirection(blockade.direction == false)
+						tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.FORWARD and BlockadeDirection.BACKWARD or BlockadeDirection.FORWARD)
 					end
 				end
 			elseif self.activeX and self.activeY then
