@@ -72,6 +72,16 @@ T.test("a train command is sent once per track", function()
 	assert(#sent == 2 and sent[1] == "T1:Shunt" and sent[2] == "T2:Shunt")
 end)
 
+T.test("the run-around is requested once per track", function()
+	local UITrainPane = require("UITrainPane")
+	local sent = {}
+	_Com = {sendCommand = function(command) table.insert(sent, command) end}
+	local function tile(trackID) return {trackID = trackID} end
+	_Project = {getCurrentStation = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile(nil)} end}} end}
+	UITrainPane.sendTrackCommand({}, "ob")
+	assert(#sent == 1 and sent[1] == "ob T1", table.concat(sent, ","))
+end)
+
 -------------------------------------------------- Right pane
 T.test("equal short speeds are not shown as mixed, different ones are", function()
 	local UIRightPane = require("UIRightPane")

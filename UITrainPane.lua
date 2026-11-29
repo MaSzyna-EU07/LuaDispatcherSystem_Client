@@ -9,7 +9,7 @@ local UITrainPane = Class:derive("UITrainPane")
 function UITrainPane:new(ui)
     self.ui = ui
 
-	self.ui:addPane(nil, "train", nil, 56, 33, 10, 12)
+	self.ui:addPane(nil, "train", nil, 56, 32, 10, 12)
 	self.ui:addLabel("train", nil, "Komendy pociągów", 0, 0, 10, 1)
 
 	self.ui:addButton("train", "horn", "Zatrąb", 0, 1, 5, 1, nil, function() self:sendToCurrentTrain("Warning_signal", 1, 1) end)
@@ -48,6 +48,9 @@ function UITrainPane:new(ui)
 
 	self.ui:addButton("train", "shunt_stop", "Stój", 0, 10, 5, 1, nil, function() self:sendToCurrentTrain("ShuntVelocity", 0, 0) end)
 	self.ui:addButton("train", "change_dir", "Zmień kierun.", 5, 10, 5, 1, nil, function() self:sendToCurrentTrain("Change_direction", 0, 0) end)
+
+	self.ui:addButton("train", "run_around", "Oblot", 0, 11, 5, 1, nil, function() self:sendTrackCommand("ob") end)
+	self.ui:addButton("train", "run_around_stop", "Przerwij oblot", 5, 11, 5, 1, nil, function() self:sendTrackCommand("obx") end)
 end
 
 ---Sends a command to all trains on all selected tiles.
@@ -66,6 +69,24 @@ function UITrainPane:sendToCurrentTrain(str, num1, num2)
 		if tile.trackID and not sentTracks[tile.trackID] then
 			sentTracks[tile.trackID] = true
 			tile:sendTrainCommand(str, num1, num2)
+		end
+	end
+end
+
+---Sends a server command with the track of each selected tile as its parameter, once per track.
+---Used for the commands which the server carries out for the train on a track, like the run-around of its locomotive.
+---@private
+---@param command string The command name.
+function UITrainPane:sendTrackCommand(command)
+	local station = _Project:getCurrentStation()
+	if not station then
+		return
+	end
+	local sentTracks = {}
+	for i, tile in ipairs(station.selectedTiles:getItems()) do
+		if tile.trackID and not sentTracks[tile.trackID] then
+			sentTracks[tile.trackID] = true
+			_Com.sendCommand(command .. " " .. tile.trackID)
 		end
 	end
 end
