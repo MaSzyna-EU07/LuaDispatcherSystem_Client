@@ -1,0 +1,118 @@
+-- Editor and UI: station editing, projects, panes and notifications.
+local T = dofile("tests/helper.lua")
+local Station = require("Station")
+package.loaded["Station"] = Station
+local Objects = require("Objects")
+_Obj = Objects()
+
+-------------------------------------------------- Objects and tracks
+T.test("object getters accept nil and vehicle IDs are case-insensitive", function()
+	assert(_Obj:getTrack(nil) == nil and _Obj:getSwitch(nil) == nil and _Obj:getSemaphore(nil) == nil and _Obj:getVehicle(nil) == nil)
+	_Obj:addVehicle("EN76-049a")
+	assert(_Obj:getVehicle("EN76-049a") and _Obj:getVehicle("EN76-049a").id == "EN76-049a")
+end)
+
+T.test("track vehicle counts", function()
+	local t = require("lua.Track")("T9")
+	assert(pcall(t.decVehicle, t, "v1"), "removing an unknown vehicle must not throw")
+	t:incVehicle("v1"); t:incVehicle("v1"); t:decVehicle("v1")
+	assert(t.vehicles.v1 == 1)
+	t:decVehicle("v1")
+	assert(t.vehicles.v1 == nil)
+end)
+
+-------------------------------------------------- Station
+T.test("a warp without a target ID does not match tile (1,1)", function()
+	assert(Station("Test", "T"):getTileWithWarpID(nil) == nil)
+end)
+
+T.test("the pending route start is cleared when the size changes or tiles move", function()
+	local st = Station("Test", "T")
+	st.activeX, st.activeY = st.w, 1
+	st:deleteColumn(1)
+	assert(st.activeX == nil and st.activeY == nil)
+	st.activeX, st.activeY = 1, 1
+	st:moveTiles(st.selectedTiles, 1, 0)
+	assert(st.activeX == nil)
+end)
+
+T.test("the hover line for adding rows and columns is computed", function()
+	local st = Station("Test", "T")
+	_UI.isMouseInUI = function() return false end
+	st.posToCoords = function() return 2, 3 end
+	st.posToPartCoords = function() return 0.7, 0.2 end
+	st.railTool = T.noop()
+	st:update(0)
+	assert(st.hoverLineX == 3 and st.hoverLineY == 3, tostring(st.hoverLineX) .. "," .. tostring(st.hoverLineY))
+end)
+
+T.test("no unsaved changes for no-ops", function()
+	local st = Station("Test", "T")
+	local marked = 0
+	st.markUnsaved = function() marked = marked + 1 end
+	st:keypressed("delete")
+	assert(marked == 0)
+end)
+
+-------------------------------------------------- Notifications and the train pane
+T.test("expired notifications are removed", function()
+	local n = require("Notifications")()
+	n.font = setmetatable({getWidth = function() return 10 end}, {__index = function() return function() end end})
+	_T = 0; n:post("a"); n:post("b"); _T = 10; n:post("c")
+	n:draw()
+	assert(#n.notifications == 1 and n.notifications[1].text == "c")
+end)
+
+T.test("a train command is sent once per track", function()
+	local UITrainPane = require("UITrainPane")
+	local sent = {}
+	local function tile(trackID) return {trackID = trackID, sendTrainCommand = function(_, s) table.insert(sent, trackID .. ":" .. s) end} end
+	_Project = {getCurrentStation = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile("T2"), tile(nil)} end}} end}
+	UITrainPane.sendToCurrentTrain({}, "Shunt", 1, 2)
+	assert(#sent == 2 and sent[1] == "T1:Shunt" and sent[2] == "T2:Shunt")
+end)
+
+-------------------------------------------------- Right pane
+T.test("equal short speeds are not shown as mixed, different ones are", function()
+	local UIRightPane = require("UIRightPane")
+	local TileList = require("TileList")
+	local pane = setmetatable({}, {__index = UIRightPane})
+	local same, different = TileList(), TileList()
+	same:insert({semaphoreShortSpeed = {[0] = 40}}); same:insert({semaphoreShortSpeed = {[0] = 40}})
+	different:insert({semaphoreShortSpeed = {[0] = 40}}); different:insert({semaphoreShortSpeed = {[0] = 60}})
+	local w1, w2 = {}, {}
+	UIRightPane.prependValue(pane, w1, same, "semaphoreShortSpeed", "shortSpeed")
+	UIRightPane.prependValue(pane, w2, different, "semaphoreShortSpeed", "shortSpeed")
+	assert(w1.value ~= "..." and w2.value == "...")
+end)
+
+-------------------------------------------------- Projects
+local Project = require("Project")
+
+T.test("a failed load keeps the current project name", function()
+	local p = setmetatable({name = "Current", stationIndex = {}, stations = {}}, {__index = Project})
+	T.notifications = {}
+	p:load("does-not-exist")
+	assert(p.name == "Current" and #T.notifications == 1)
+end)
+
+T.test("an unnamed project shows a notification instead of crashing on export and save", function()
+	local q = setmetatable({stationIndex = {}, stations = {}}, {__index = Project})
+	_Notifications.post = function(_, text) table.insert(T.notifications, text) end
+	T.notifications = {}
+	assert(pcall(q.export, q) and #T.notifications == 1)
+	assert(pcall(require("Commands").saveProject, {}, q) and #T.notifications == 2)
+end)
+
+T.test("renaming keeps the shortcut; a no-op rename does not mark unsaved", function()
+	local station = {name = "Old", shortcut = "S1"}
+	local r = setmetatable({stationIndex = {station}, stations = {S1 = station}, currentStationID = "S1"}, {__index = Project})
+	local marked = 0
+	r.markUnsaved = function() marked = marked + 1 end
+	r:renameStation("S1", "New name", "S1")
+	assert(station.name == "New name" and marked == 1)
+	r:renameStation("S1", "New name", "S1")
+	assert(marked == 1)
+end)
+
+T.finish()

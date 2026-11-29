@@ -1,0 +1,97 @@
+-- Protocol parser: header and version, value decoding and the object messages, on hand-made byte streams.
+local T = dofile("tests/helper.lua")
+package.loaded["Station"] = require("lua.core.class"):derive("Station") -- The real one is tested elsewhere.
+local Objects = require("Objects")
+local Time = require("lua.core.Time")
+_Obj = Objects()
+local com = dofile("communication.lua")
+
+local function str(s) return s .. "\0" end
+local function bytes(...) return string.char(...) end
+local function u16(n) return string.char(math.floor(n / 256), n % 256) end
+local function time(t) if not t then return bytes(0xFF, 0xFF, 0xFF) end local n = t:getInt() return string.char(math.floor(n / 65536), math.floor(n / 256) % 256, n % 256) end
+local HEADER = bytes(0x70, 0xA0, 0xE0, 0x07)
+---Starts a new stream with the given version and feeds the given bytes.
+local function session(version, ...)
+	_Obj:clear()
+	com.readData = {step = "validate", byteCounter = 0}
+	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
+	com.counters = {}
+	local data = HEADER .. version .. table.concat({...})
+	for i = 1, #data do com.readByte(data:sub(i, i)) end
+end
+local function feed(...)
+	local data = table.concat({...})
+	for i = 1, #data do com.readByte(data:sub(i, i)) end
+end
+local V51 = bytes(0x05, 0x01, 0x00, 0xFF)
+
+T.test("supported versions are read, newer ones are rejected and ignored", function()
+	session(V51)
+	assert(com.readData.step == "function")
+	session(bytes(0x05, 0x00, 0x00, 0xFF))
+	assert(com.readData.step == "function", "5.0 must be accepted")
+	session(bytes(0x05, 0x02, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.2 must be rejected")
+	session(bytes(0x06, 0x00, 0x00, 0xFF))
+	assert(com.readData.step == "unsupported", "6.0 must be rejected")
+end)
+
+T.test("track reservation is set and cleared (semaphore ID 0)", function()
+	session(V51, bytes(0xF2), str("T1"), bytes(0xF4), str("A"), bytes(0x00))
+	_Obj:addTrack("T1"); _Obj:addSemaphore("A", {})
+	feed(bytes(0x21), u16(1), u16(1))
+	assert(_Obj:getTrack("T1").semaphore == _Obj:getSemaphore("A"))
+	feed(bytes(0x21), u16(1), u16(0))
+	assert(_Obj:getTrack("T1").semaphore == nil)
+end)
+
+T.test("unknown object IDs do not break the parser", function()
+	session(V51)
+	assert(pcall(feed, bytes(0x12), u16(7), bytes(0x01), bytes(0x13), u16(9), bytes(0x01), bytes(0x21), u16(5), u16(5)))
+	assert(com.readData.step == "function")
+end)
+
+T.test("timetable messages build a core Timetable", function()
+	session(V51,
+		bytes(0xF7), str("ROJ1"),
+		bytes(0x30), u16(1), str("ROJ"), str(""), str("L1"), bytes(2),
+		bytes(0x31), u16(1), bytes(1), str("Siedlce"), str("1"), time(Time.hm(10, 30)), time(Time.hm(10, 31)), bytes(0), str(""), bytes(0),
+		bytes(0x31), u16(1), bytes(2), str("Kotuń"), str(""), time(Time.dhms(1, 0, 5, 0)), time(nil), bytes(100), str("12.345"), bytes(1),
+		bytes(0x32), u16(1), bytes(1), time(nil), time(Time.hm(10, 32)),
+		bytes(0x33), u16(1), bytes(2))
+	local t = assert(_Obj:getTimetable("ROJ1"))
+	assert(t.category == "ROJ" and t.name == nil and t.line == "L1")
+	local s1, s2 = t.stations[1], t.stations[2]
+	assert(s1.name == "Siedlce" and s1.track == "1" and s1.arrival == Time.hm(10, 30) and s1.speed == nil and s1.km == nil and s1.tracks == nil)
+	assert(s2.name == "Kotuń" and s2.track == nil and s2.arrival == Time.dhms(1, 0, 5, 0) and s2.departure == nil)
+	assert(s2.speed == 100 and s2.km == 12.345 and s2.tracks == 1)
+	assert(s1.departureAct == Time.hm(10, 32) and s1.arrivalAct == nil and t.currentStation == 2)
+	assert(#_Obj:getTimetablesForStation("Kotuń") == 1)
+end)
+
+T.test("vehicle timetable is set, changed and cleared", function()
+	session(V51, bytes(0xF6), str("Veh-A"), bytes(0xF7), str("ROJ1"), bytes(0xF7), str("SCN7"))
+	_Obj:addVehicle("Veh-A")
+	feed(bytes(0x34), u16(1), u16(1))
+	assert(_Obj:getVehicle("Veh-A").timetableID == "ROJ1")
+	feed(bytes(0x34), u16(1), u16(2))
+	assert(_Obj:getVehicle("Veh-A").timetableID == "SCN7" and not _Obj:getVehicle("Veh-A"):getTimetable():hasStations())
+	feed(bytes(0x34), u16(1), u16(0))
+	assert(_Obj:getVehicle("Veh-A").timetableID == nil)
+end)
+
+T.test("log file name with spaces in the scenario name", function()
+	local dir = os.tmpname()
+	os.remove(dir)
+	os.execute(package.config:sub(1, 1) == "\\" and ('mkdir "' .. dir .. '"') or ("mkdir -p '" .. dir .. "'"))
+	local f = assert(io.open(dir .. "/log.txt", "w"))
+	f:write("x\r\nlua: log: LuaDispatcher -> [INFO] [COMMUNICATION] File Name: logs/my scenario@2026-11-29_10-00-00.dsl\r\ny\r\n")
+	f:close()
+	local found = com.findMostRecentLogFile(dir .. "/")
+	os.remove(dir .. "/log.txt")
+	os.remove(dir)
+	assert(found == dir .. "/logs/my scenario@2026-11-29_10-00-00.dsl", tostring(found))
+end)
+
+T.finish()

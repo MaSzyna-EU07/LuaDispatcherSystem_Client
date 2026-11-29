@@ -19,6 +19,16 @@ It is wise to make a `.bat` or `.sh` script to launch it. I am not providing it 
 
 Find more information here: https://love2d.org/wiki/Getting_Started#Running_Games
 
+# Tests
+
+The tests run in plain LuaJIT, without LOVE2D: the parts of LOVE2D they need are replaced with stand-ins. Run them from the repository root:
+
+```
+luajit tests/run.lua
+```
+
+The end-to-end test of the server and the client lives in the server repository (`tests/test_e2e.lua`).
+
 # Quick primer
 
 The interface is something I will not really describe. It's really complicated, barebones and buggy.
