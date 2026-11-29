@@ -50,12 +50,6 @@ function Semaphore:setImage(image)
 	self.image = image
 end
 
----Dims the semaphore so that no signal is displayed on it at all.
-function Semaphore:dim()
-	self.w24 = false
-	self:setSpeed(Speed.DIM)
-end
-
 ---Ustawia czy następne wywołanie `Semaphore:setSpeed()` wyświetli wskaźnik W24.
 ---Wskaźniki są kasowane po wywołaniu `Semaphore:stop()`.
 ---@param w24 boolean Czy ma być wyświetlony wskaźnik W24.

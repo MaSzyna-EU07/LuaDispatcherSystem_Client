@@ -47,7 +47,11 @@ function Track:incVehicle(vehicle)
 end
 
 function Track:decVehicle(vehicle)
-	self.vehicles[vehicle] = self.vehicles[vehicle] ~= 1 and self.vehicles[vehicle] - 1 or nil
+	if not self.vehicles[vehicle] then
+		-- The server and the client counts have diverged. Nothing to remove.
+		return
+	end
+	self.vehicles[vehicle] = self.vehicles[vehicle] > 1 and self.vehicles[vehicle] - 1 or nil
 end
 
 ---Assigns or unassigns this Track from a semaphore.

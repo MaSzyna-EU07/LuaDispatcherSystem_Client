@@ -102,8 +102,8 @@ end
 ---@param id string The vehicle ID.
 ---@return Vehicle
 function Objects:addVehicle(id)
-    self.vehicles[id] = Vehicle(id)
-    return self.vehicles[id]
+    self.vehicles[string.lower(id)] = Vehicle(id)
+    return self.vehicles[string.lower(id)]
 end
 
 ---Returns a Blockade based on its simulation name, or `nil` if it's not found.
@@ -168,10 +168,10 @@ function Objects:getTimetablesForStation(station)
 end
 
 ---Returns a Track based on its simulation name, or `nil` if it is not found.
----@param name string For example: `"Eb_It2"`. Case-insensitive.
+---@param name string? For example: `"Eb_It2"`. Case-insensitive. If `nil`, returns `nil`.
 ---@return Track?
 function Objects:getTrack(name)
-	return self.tracks[string.lower(name)]
+	return name and self.tracks[string.lower(name)]
 end
 
 ---Returns a Track based on its simulation name, or throws an error if it is not found.
@@ -183,10 +183,10 @@ function Objects:assertGetTrack(name)
 end
 
 ---Returns a Switch based on its simulation name, or `nil` if it is not found.
----@param name string For example: `"Eb_39"`. Case-insensitive.
+---@param name string? For example: `"Eb_39"`. Case-insensitive. If `nil`, returns `nil`.
 ---@return Switch?
 function Objects:getSwitch(name)
-	return self.switches[string.lower(name)]
+	return name and self.switches[string.lower(name)]
 end
 
 ---Returns a Switch based on its simulation name, or throws an error if it is not found.
@@ -198,10 +198,10 @@ function Objects:assertGetSwitch(name)
 end
 
 ---Returns a Semaphore based on its simulation name, or `nil` if it is not found.
----@param name string For example: `"Eb_A"`. Case-insensitive.
+---@param name string? For example: `"Eb_A"`. Case-insensitive. If `nil`, returns `nil`.
 ---@return Semaphore?
 function Objects:getSemaphore(name)
-	return self.semaphores[string.lower(name)]
+	return name and self.semaphores[string.lower(name)]
 end
 
 ---Returns a Semaphore based on its simulation name, or throws an error if it is not found.
@@ -213,10 +213,10 @@ function Objects:assertGetSemaphore(name)
 end
 
 ---Returns a Vehicle based on its simulation name, or `nil` if it is not found.
----@param name string For example: `"EN76-049a"`.
+---@param name string? For example: `"EN76-049a"`. Case-insensitive. If `nil`, returns `nil`.
 ---@return Vehicle?
 function Objects:getVehicle(name)
-	return self.vehicles[string.lower(name)]
+	return name and self.vehicles[string.lower(name)]
 end
 
 ---Returns a Vehicle based on its simulation name, or throws an error if it is not found.

@@ -12,6 +12,10 @@ end
 ---Saves the specified project.
 ---@param project Project The project to be saved.
 function Commands:saveProject(project)
+	if not project.name then
+		_Notifications:post("Projekt nie ma nazwy, więc nie można go zapisać!", NotificationColor.RED)
+		return
+	end
 	project:save()
 	project:sync()
 end

@@ -37,10 +37,6 @@ end
 ---@param color [number, number, number]? Header's background color, accent color by default.
 function UIRightPane:addHeader(name, color)
 	local text = "  " .. name
-	local chars = _Utils.strSplitChars(name)
-	for i, char in ipairs(chars) do
-		--text = text .. " " .. char
-	end
 	local header = self.ui:addPane("right", nil, nil, 0, self.uiGenY, 14, 1)
 	local headerLabel = self.ui:addLabel("right", nil, text, 0, self.uiGenY, 14, 1)
 	header.style.bg = color or self.ui.accentColor
@@ -247,7 +243,14 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 	local value = tiles:get(1)[field]
 	for i = 2, tiles:size() do
 		local newValue = tiles:get(i)[field]
-		if newValue ~= value then
+		local differs
+		if fieldType == "shortSpeed" and type(value) == "table" and type(newValue) == "table" then
+			-- Each tile has its own table, so they have to be compared by content.
+			differs = not (_Utils.tableMatch(value, newValue) and _Utils.tableMatch(newValue, value))
+		else
+			differs = newValue ~= value
+		end
+		if differs then
 			-- Consensus broken - prepend ... and bail out...
 			-- TODO: After switch to another UI library, the checkbox should be "half-checked"
 			widget.value = fieldType ~= "boolean" and "..." or false

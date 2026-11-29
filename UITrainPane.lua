@@ -4,7 +4,7 @@ local Class = require("lua.core.class")
 ---@overload fun(ui): UITrainPane
 local UITrainPane = Class:derive("UITrainPane")
 
----Constructs the UI bottom pane.
+---Constructs the UI train pane.
 ---@param ui UI UI which owns this pane.
 function UITrainPane:new(ui)
     self.ui = ui
@@ -16,7 +16,13 @@ function UITrainPane:new(ui)
 	self.ui:addButton("train", "radiostop", "RADIOSTOP!", 5, 1, 5, 1, nil, function() self:sendToCurrentTrain("Emergency_brake", 0, 0) end)
 
 	self.timetableID = self.ui:addInput("train", "timetable_id", 0, 2, 5, 1, nil)
-	self.ui:addButton("train", "timetable", "Nadaj rozkład", 5, 2, 5, 1, nil, function() self:sendToCurrentTrain("Timetable:luascript/" .. self.timetableID.value, 0, 0) end)
+	self.ui:addButton("train", "timetable", "Nadaj rozkład", 5, 2, 5, 1, nil, function()
+		if not self.timetableID.value:match("^%S+$") then
+			_Notifications:post("Podaj nazwę rozkładu (bez spacji)!", NotificationColor.RED)
+			return
+		end
+		self:sendToCurrentTrain("Timetable:luascript/" .. self.timetableID.value, 0, 0)
+	end)
 
 	self.ui:addButton("train", "on", "Włącz pojazd", 0, 3, 5, 1, nil, function() self:sendToCurrentTrain("Prepare_engine", 1, 0) end)
 	self.ui:addButton("train", "off", "Wyłącz pojazd", 5, 3, 5, 1, nil, function() self:sendToCurrentTrain("Prepare_engine", 0, 0) end)
@@ -54,8 +60,13 @@ function UITrainPane:sendToCurrentTrain(str, num1, num2)
 	if not station then
 		return
 	end
+	-- Several selected tiles can belong to the same track. Send the command to each train only once.
+	local sentTracks = {}
 	for i, tile in ipairs(station.selectedTiles:getItems()) do
-		tile:sendTrainCommand(str, num1, num2)
+		if tile.trackID and not sentTracks[tile.trackID] then
+			sentTracks[tile.trackID] = true
+			tile:sendTrainCommand(str, num1, num2)
+		end
 	end
 end
 

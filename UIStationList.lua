@@ -70,11 +70,13 @@ end
 
 ---Saves the changes made in the station list to the currently selected station.
 function UIStationList:saveStation()
-	if _Project:getStation(self.id.value) then
-		-- This check exists so that pressing Enter straight away does not display this message.
-		if self.stations.value ~= self.id.value then
-			_Notifications:post(string.format("Skrót stacji `%s` jest już zajęty!", self.id.value), NotificationColor.RED)
-		end
+	if self.id.value == "" then
+		_Notifications:post("Skrót stacji nie może być pusty!", NotificationColor.RED)
+		return
+	end
+	-- The shortcut can stay the same if only the name changes.
+	if self.id.value ~= self.stations.value and _Project:getStation(self.id.value) then
+		_Notifications:post(string.format("Skrót stacji `%s` jest już zajęty!", self.id.value), NotificationColor.RED)
 		return
 	end
 	_Project:renameStation(self.stations.value, self.name.value, self.id.value)

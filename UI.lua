@@ -251,6 +251,11 @@ end
 ---@param element Gspot.element The element to be removed.
 function UI:removeElement(element)
 	gui:rem(element)
+	for id, e in pairs(self.elements) do
+		if e == element then
+			self.elements[id] = nil
+		end
+	end
 end
 
 ---Removes all UI elements which are children of the specified element by its ID.
@@ -272,7 +277,8 @@ end
 
 ---Unfocuses any currently focused Gspot element, for example an input box.
 function UI:unfocus()
-	gui.focus = nil
+	-- Not `gui.focus = nil`: Gspot's own `unfocus` also restores the key repeat setting changed by input boxes.
+	gui:unfocus()
 end
 
 ---Returns the whole GUI class. This is a temporary function as all GUI interactions should happen through this class.

@@ -24,6 +24,12 @@ end
 
 ---Draws the notifications on the screen.
 function Notifications:draw()
+    -- Remove the notifications which have already disappeared.
+    for i = #self.notifications, 1, -1 do
+        if _T - self.notifications[i].time > self.duration then
+            table.remove(self.notifications, i)
+        end
+    end
     local y = 50
     for i, notification in ipairs(self.notifications) do
         local time = _T - notification.time

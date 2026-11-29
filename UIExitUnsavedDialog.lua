@@ -1,12 +1,12 @@
 local Class = require("lua.core.class")
 
----@class UIExitUnsavdDialog : Class
----@overload fun(ui): UIExitUnsavdDialog
-local UIExitUnsavdDialog = Class:derive("UIExitUnsavdDialog")
+---@class UIExitUnsavedDialog : Class
+---@overload fun(ui): UIExitUnsavedDialog
+local UIExitUnsavedDialog = Class:derive("UIExitUnsavedDialog")
 
 ---Constructs the UI exit confirmation dialog.
 ---@param ui UI UI which owns this window.
-function UIExitUnsavdDialog:new(ui)
+function UIExitUnsavedDialog:new(ui)
     self.ui = ui
 
     self.window = self.ui:createCenteredWindow("eud", "Wyjście", 18, 6)
@@ -18,26 +18,26 @@ function UIExitUnsavdDialog:new(ui)
 end
 
 ---Shows this window.
-function UIExitUnsavdDialog:show()
+function UIExitUnsavedDialog:show()
 	self.window:show()
 	self.window:setlevel()
 end
 
 ---Hides this window.
-function UIExitUnsavdDialog:hide()
+function UIExitUnsavedDialog:hide()
     self.window:hide()
 end
 
-function UIExitUnsavdDialog:saveAndExit()
+function UIExitUnsavedDialog:saveAndExit()
 	_Commands:exitUnsavedSave()
 end
 
-function UIExitUnsavdDialog:dontSaveAndExit()
+function UIExitUnsavedDialog:dontSaveAndExit()
 	_Commands:exitUnsavedDontSave()
 end
 
-function UIExitUnsavdDialog:cancel()
+function UIExitUnsavedDialog:cancel()
 	self:hide()
 end
 
-return UIExitUnsavdDialog
+return UIExitUnsavedDialog

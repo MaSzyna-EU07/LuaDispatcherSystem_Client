@@ -293,7 +293,7 @@ function Picker:draw()
 			love.graphics.rectangle("line", tx, ty, size, size)
 		else
 			local image = category.display and category.display.image
-			_Draw.drawTile(x + self.tileMargin, y + self.tileMargin, categoryTile, _Picker.electrified, false, false, false, 0, image, BlockadeDirection.FORWARD, self.tileScale)
+			_Draw.drawTile(x + self.tileMargin, y + self.tileMargin, categoryTile, self.electrified, false, false, false, 0, image, BlockadeDirection.FORWARD, self.tileScale)
 		end
 	end
 
@@ -320,15 +320,6 @@ end
 function Picker:keypressed(key)
 	if _UI:getFocus() then
 		return
-	end
-	if key == "a" then
-		--self.mode = PickerMode.ADD_ROW
-	elseif key == "s" then
-		--self.mode = PickerMode.ADD_COLUMN
-	elseif key == "z" then
-		--self.mode = PickerMode.DEL_ROW
-	elseif key == "x" then
-		--self.mode = PickerMode.DEL_COLUMN
 	end
 	if self.highlightActionKeybinds[key] then
 		self:setOrUnsetHighlightMode(self.highlightActionKeybinds[key])

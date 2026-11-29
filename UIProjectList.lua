@@ -47,6 +47,9 @@ function UIProjectList:select(name)
 end
 
 function UIProjectList:loadProject()
+    if not self.projects.value then
+        return
+    end
     _Project:load(self.projects.value)
     self:hide()
 end

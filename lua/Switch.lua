@@ -34,9 +34,4 @@ function Switch:setForced(forced)
 	self.forced = forced
 end
 
-function Switch:forceState(state)
-	self.state = state
-	self:setForced(true)
-end
-
 return Switch

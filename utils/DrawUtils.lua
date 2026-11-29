@@ -33,9 +33,9 @@ function DrawUtils.getBlockadeColor(blockadeState)
 		return BlockadeColor.BACKWARD
 	elseif blockadeState == BlockadeDirection.FORWARD then
 		return BlockadeColor.FORWARD
-	elseif blockadeState.direction == BlockadeDirection.BACKWARD then
+	elseif type(blockadeState) == "table" and blockadeState.direction == BlockadeDirection.BACKWARD then
 		return BlockadeColor.BACKWARD
-	elseif blockadeState.direction == BlockadeDirection.FORWARD then
+	elseif type(blockadeState) == "table" and blockadeState.direction == BlockadeDirection.FORWARD then
 		return BlockadeColor.FORWARD
 	end
 	return BlockadeColor.OFF

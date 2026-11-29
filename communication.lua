@@ -219,19 +219,12 @@ local COM_BLOCKADES = {
 	[0xFF] = BlockadeDirection.OFF
 }
 
-local COM_BLOCKADES_TO_HEX = {
-	[BlockadeDirection.FORWARD] = 0x00,
-	[BlockadeDirection.BACKWARD] = 0x01,
-	[BlockadeDirection.OFF] = 0xFF
-}
-
 ---@type string?
 com.path = nil -- Full path to the log file that is being read
 ---@type file*?
 com.file = nil -- The file handle to the current log file
 com.fail = false -- `true` if in failure state
 com.pos = 0 -- Total amount of read bytes
-com.timeTicks = 0 -- How many ticks have elapsed since the beginning of the log file
 
 ---Contains all byte parsing state.
 ---
@@ -261,7 +254,7 @@ function com.init(path, findRecent)
 	com.readData = {step = "validate", byteCounter = 0}
 	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
 	com.counters = {}
-	com.timeTicks = 0
+	com.version = {0, 0, 0, 0}
 	com.fail = false
 	if findRecent then
 		com.path = com.findMostRecentLogFile(path)
@@ -309,13 +302,12 @@ function com.findMostRecentLogFile(path)
 	end
 	local line = _Utils.strFindLine(log, "lua: log: LuaDispatcher -> [INFO] [COMMUNICATION] File Name:")
 	if line then
-		local s = _Utils.strSplit(line, " ")
-		local filename = s[#s]
-		-- The last character is a 0x0d, because log.txt contains Windows-esque \r\n line endings. But only sometimes.
-		if string.sub(filename, #filename) == string.char(0x0d) then
-			filename = filename:sub(1, #filename - 1)
+		-- Take everything after the label, as the file name contains the scenario name, which can contain spaces.
+		-- Trailing whitespace is dropped too: log.txt contains Windows-esque \r\n line endings. But only sometimes.
+		local filename = line:match("File Name: (.-)%s*$")
+		if filename and filename ~= "" then
+			return path .. filename
 		end
-		return path .. filename
 	end
 	_Log.write("File " .. path .. "log.txt doesn't appear to have launched Lua Dispatcher!", Severity.FAIL, 3)
 end
@@ -325,7 +317,9 @@ function com.readBytesFromLog()
 	if not com.file then
 		-- Attempt to open the file.
 		com.file = io.open(com.path, "rb")
-		_Log.write("[COMMUNICATION] Log file not found, trying again next time", Severity.FAIL, 3)
+		if not com.file then
+			_Log.write("[COMMUNICATION] Log file not found, trying again next time", Severity.FAIL, 3)
+		end
 		return
 	end
 	local bytes = com.file:read("*a")
@@ -456,7 +450,7 @@ function com.readCall(name, params, silent)
 	end
 
 	if name == "nextTick" then
-		com.nextTimeTick()
+		-- Nothing to do yet. The server sends this once per second.
 	elseif name == "debugPrint" then
 		print("[LOG] " .. params.message)
 	elseif name == "debugNotify" then
@@ -516,8 +510,9 @@ function com.readCall(name, params, silent)
 		end
 	elseif name == "setTrackReservation" then
 		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
-		local semaphore = params.semaphoreID and com.ids.semaphores[params.semaphoreID] and _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
-		if track and semaphore then
+		-- Semaphore ID 0 means that the reservation has been cancelled.
+		local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
+		if track then
 			track:setSemaphore(semaphore)
 		end
 	elseif name == "incTrackVehicle" then
@@ -573,10 +568,6 @@ function com.readCall(name, params, silent)
 	end
 end
 
-function com.nextTimeTick()
-	com.timeTicks = com.timeTicks + 1
-end
-
 ---Returns `nil` if the given string is empty, or the string itself otherwise.
 ---The server sends empty strings for absent text values.
 ---@param str string The string to be checked.
@@ -595,13 +586,6 @@ end
 ---@return BlockadeDirection
 function com.blockadeDirFromHex(direction)
 	return COM_BLOCKADES[direction]
-end
-
----Returns the blockade hex code from its direction.
----@param direction BlockadeDirection The blockade direction.
----@return integer
-function com.blockadeDirToHex(direction)
-	return COM_BLOCKADES_TO_HEX[direction]
 end
 
 function com.highlightTile(stationID, x, y, type)

@@ -4,7 +4,7 @@ local Class = require("lua.core.class")
 ---@overload fun(): Tooltip
 local Tooltip = Class:derive("Tooltip")
 
----Creates a global tooltip.
+---Creates a tooltip. It is used both as the global mouse tooltip and for tile tooltips.
 function Tooltip:new()
     self.text = nil
     self.x, self.y = nil, nil
@@ -60,7 +60,8 @@ function Tooltip:draw()
     -- Reposition to the anchor
     x, y = math.floor(x - w * self.anchorX), math.floor(y - h * self.anchorY)
     -- Don't draw outside the screen
-    x, y = _Utils.clamp(x, 0, _WWIDTH - w), _Utils.clamp(y, 0, _WHEIGHT - h)
+    local windowW, windowH = love.graphics.getDimensions()
+    x, y = _Utils.clamp(x, 0, windowW - w), _Utils.clamp(y, 0, windowH - h)
     -- Background
     love.graphics.setColor(0.2, 0.2, 0.2, 0.8)
     love.graphics.rectangle("fill", x, y, w, h)

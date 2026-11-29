@@ -95,8 +95,12 @@ function love.keypressed(key)
 	-- Spawn a trainset contained in the clipboard when Ctrl+V is pressed.
 	-- TODO: Contextualize this cute workflow somehow so that it remains cute while not running unnecessarily.
 	if not _UI:isMouseInUI() and _Utils.isCtrlPressed() and key == "v" then
-		_Com.sendCommand("st " .. _Utils.strJoin(_Utils.strSplit(love.system.getClipboardText(), "\n"), " "))
-		_Notifications:post("Wyslano trainset", NotificationColor.GREEN)
+		-- Windows clipboards use \r\n line endings.
+		local trainset = _Utils.strJoin(_Utils.strSplit(love.system.getClipboardText():gsub("\r", ""), "\n"), " ")
+		if trainset:match("%S") then
+			_Com.sendCommand("st " .. trainset)
+			_Notifications:post("Wyslano trainset", NotificationColor.GREEN)
+		end
 	end
 end
 
@@ -127,6 +131,14 @@ end
 
 ---Executed when LOVE2D is about to quit.
 ---@return boolean? abort If `true`, the engine will keep running.
+function love.focus(focused)
+	-- Key release events do not arrive while the window is unfocused, so a held Tab would keep the tooltips on.
+	local station = not focused and _Project:getCurrentStation()
+	if station then
+		station.tileTooltipsEnabled = false
+	end
+end
+
 function love.quit()
 	if _Project:canDisplaySaveReminder() then
 		_UI:showExitUnsavedDialog()
@@ -135,10 +147,4 @@ function love.quit()
 	_Settings.project = _Project.name
 	_Settings.station = _Project.currentStationID
 	_Settings:save()
-end
-
-function _GetMaxLessThan(l, v)
-	table.sort(l)
-	for i, n in ipairs(l) do if n > v then return l[i-1] end end
-	return l[#l]
 end

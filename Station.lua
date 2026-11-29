@@ -94,6 +94,10 @@ function Station:update(dt)
 	if not _UI:isMouseInUI() then
 		self.hoverX, self.hoverY = self:posToCoords(_MouseX, _MouseY)
 		self.hoverPartX, self.hoverPartY = self:posToPartCoords(_MouseX, _MouseY)
+		if self.hoverX and self.hoverY and self.hoverPartX and self.hoverPartY then
+			-- The grid line closest to the mouse cursor, used when adding rows and columns.
+			self.hoverLineX, self.hoverLineY = self.hoverX + math.floor(self.hoverPartX * 2), self.hoverY + math.floor(self.hoverPartY * 2)
+		end
 	end
 	self.railTool:update(dt)
 
@@ -416,10 +420,12 @@ local TILE_SORT_FUNCTIONS = {
 ---If tiles are moving onto another tile, that tile is destroyed.
 ---If any of the moving tiles move outside of the schematic, they are destroyed.
 ---All empty spaces are replaced with empty tiles.
----@param tiles TileList The list of tiles to be moved up.
+---@param tiles TileList The list of tiles to be moved.
 ---@param dx integer Amount of tiles to move horizontally.
 ---@param dy integer Amount of tiles to move vertically.
 function Station:moveTiles(tiles, dx, dy)
+	-- The tiles are moving, so the pending route start could point to a different tile.
+	self.activeX, self.activeY = nil, nil
 	-- Copy and sort the list.
 	tiles = tiles:copy()
 	tiles:sort(TILE_SORT_FUNCTIONS[dx > 0 and "xDec" or (dx < 0 and "xInc" or (dy > 0 and "yDec" or "yInc"))])
@@ -467,7 +473,7 @@ function Station:addColumn(x)
 end
 
 ---Adds a new row at the specified position and fills it with empty tiles.
----@param y integer? The row index at which the new row will be placed. If not specified, a new column will be created at the bottom.
+---@param y integer? The row index at which the new row will be placed. If not specified, a new row will be created at the bottom.
 function Station:addRow(y)
 	self.h = self.h + 1
 	y = y or self.h
@@ -512,6 +518,8 @@ end
 ---Does stuff after changing the station size to make sure internally cached values are right.
 ---@private
 function Station:afterSizeChange()
+	-- The tiles have moved, so the pending route start would point to a different tile.
+	self.activeX, self.activeY = nil, nil
 	self:recalculateTilePositions()
 	self:generateCanvas()
 end
@@ -525,9 +533,12 @@ end
 ---Returns the first found tile with the specified warp ID on this schematic.
 ---If none of the tiles have this ID, returns `nil`.
 ---TODO: When schematics are brought over here from the server, use the index from there.
----@param warpID string The warp ID to be looked for.
+---@param warpID string? The warp ID to be looked for. If `nil`, returns `nil`.
 ---@return Tile?
 function Station:getTileWithWarpID(warpID)
+	if not warpID then
+		return
+	end
 	for x = 1, self.w do
 		for y = 1, self.h do
 			local tile = self:assertGetTile(x, y)
@@ -614,15 +625,6 @@ function Station:getTileTooltip(tile)
 		end
 	end
 	if _Debug then
-		--table.insert(lines, string.format("DEBUG: %s, %s (%s)", tile.x, tile.y, tile.id))
-		local speed = tile:getSpeed()
-		if speed then
-			--table.insert(lines, "Current Speed: " .. tostring(speed))
-		end
-		local semaphoreDirection = tile:getSemaphoreDirection()
-		if semaphoreDirection then
-			--table.insert(lines, "Semaphore Direction: " .. tostring(semaphoreDirection))
-		end
 		local warpExitDirection = tile:getWarpExitDirection()
 		if warpExitDirection then
 			table.insert(lines, string.format("Warp Exit: %s", warpExitDirection))
@@ -694,28 +696,34 @@ function Station:handleLeftClick()
 	-- Left click: action dependant on the current mode
 	if self.hoverX and self.hoverY then
 		if _Picker.mode == PickerMode.TILE then
-			-- Replace the tile (erases all properties)
-			--local tile = Tile(self, self.hoverX, self.hoverY)
-			--_Picker:augmentTile(tile)
-			--self:setTile(self.hoverX, self.hoverY, tile)
-			-- Keep the properties
+			-- Change the tile, keeping its properties.
 			local tile = self:getTile(self.hoverX, self.hoverY)
 			if tile then
 				_Picker:augmentTile(tile)
 				self:markUnsaved()
 			end
 		elseif _Picker.mode == PickerMode.ADD_COLUMN then
-			self:addColumn(self.hoverLineX)
-			self:markUnsaved()
+			if self.hoverLineX then
+				self:addColumn(self.hoverLineX)
+				self:markUnsaved()
+			end
 		elseif _Picker.mode == PickerMode.ADD_ROW then
-			self:addRow(self.hoverLineY)
-			self:markUnsaved()
+			if self.hoverLineY then
+				self:addRow(self.hoverLineY)
+				self:markUnsaved()
+			end
 		elseif _Picker.mode == PickerMode.DEL_COLUMN then
-			self:deleteColumn(self.hoverX)
-			self:markUnsaved()
+			-- A station cannot have zero columns.
+			if self.w > 1 then
+				self:deleteColumn(self.hoverX)
+				self:markUnsaved()
+			end
 		elseif _Picker.mode == PickerMode.DEL_ROW then
-			self:deleteRow(self.hoverY)
-			self:markUnsaved()
+			-- A station cannot have zero rows.
+			if self.h > 1 then
+				self:deleteRow(self.hoverY)
+				self:markUnsaved()
+			end
 		elseif _Picker.mode == PickerMode.PROPERTIES then
 			if not _Utils.isShiftPressed() and not _Utils.isCtrlPressed() then
 				self:unselectAllTiles()
@@ -797,8 +805,9 @@ function Station:handleRightClick()
 					end
 					local switch = tile:getSwitch(suffix)
 					if switch then
-						tile:sendSwitchState(not switch.state, suffix)
+						-- Sync first, so that the server knows about a switch ID which has just been edited.
 						self:sync()
+						tile:sendSwitchState(not switch.state, suffix)
 					end
 				end
 			elseif tile:isSemaphore() then
@@ -893,17 +902,18 @@ function Station:keypressed(key)
 		return
 	end
 	if _Utils.isShiftPressed() then
+		local dx, dy = 0, 0
 		if key == "left" then
-			self:moveTiles(self.selectedTiles, -1, 0)
-			self:markUnsaved()
+			dx = -1
 		elseif key == "right" then
-			self:moveTiles(self.selectedTiles, 1, 0)
-			self:markUnsaved()
+			dx = 1
 		elseif key == "up" then
-			self:moveTiles(self.selectedTiles, 0, -1)
-			self:markUnsaved()
+			dy = -1
 		elseif key == "down" then
-			self:moveTiles(self.selectedTiles, 0, 1)
+			dy = 1
+		end
+		if (dx ~= 0 or dy ~= 0) and not self.selectedTiles:isEmpty() then
+			self:moveTiles(self.selectedTiles, dx, dy)
 			self:markUnsaved()
 		elseif key == "p" then
 			self:slowPathfindTest()
@@ -922,8 +932,10 @@ function Station:keypressed(key)
 		elseif key == "kp-" then
 			self:zoom(-1)
 		elseif key == "delete" then
-			self:clearSelectedTiles()
-			self:markUnsaved()
+			if not self.selectedTiles:isEmpty() then
+				self:clearSelectedTiles()
+				self:markUnsaved()
+			end
 		elseif key == "p" then
 			self:pathfindTest()
 		end
@@ -977,14 +989,6 @@ function Station:wheelmoved(x, y)
 	if _Utils.isCtrlPressed() then
 		self:zoom(y)
 	end
-end
-
----Executed when the mouse cursor is moved.
----@param x integer The X coordinate of mouse position.
----@param y integer The Y coordinate of mouse position.
----@param dx integer The X movement, in pixels.
----@param dy integer The Y movement, in pixels.
-function Station:mousemoved(x, y, dx, dy)
 end
 
 --##########################################--
@@ -1083,7 +1087,7 @@ end
 ---Draws hover helpers when adding/removing rows.
 ---@private
 function Station:drawSizeToolHover()
-	if not self.hoverX or not self.hoverY then
+	if not self.hoverX or not self.hoverY or not self.hoverLineX or not self.hoverLineY then
 		return
 	end
 	if _Picker.mode == PickerMode.ADD_COLUMN then
@@ -1355,16 +1359,6 @@ function Station:drawFrameClickable()
 			for j, tile in ipairs(column) do
 				if tile:isTargetForMode(self.activeMode) then
 					self:setTileFrameColor(tile, TileFrameColor.CLICKABLE)
-				end
-			end
-		end
-	else
-		if _Picker.mode == PickerMode.PROPERTIES then
-			for i, column in ipairs(self.tiles) do
-				for j, tile in ipairs(column) do
-					if tile:isSemaphore() then
-						--self:setTileFrameColor(tile, TileFrameColor.CLICKABLE)
-					end
 				end
 			end
 		end

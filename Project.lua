@@ -69,8 +69,18 @@ end
 ---Sets a new current station by shortcut.
 ---@param shortcut string? The new station shortcut, or `nil` if not station should be selected.
 function Project:setCurrentStation(shortcut)
+	local oldStation = self:getCurrentStation()
+	if oldStation then
+		-- The key release event goes to the new station, so the old one would keep its tooltips on.
+		oldStation.tileTooltipsEnabled = false
+	end
 	self.currentStationID = shortcut
 	_UI.rightPane:update()
+	-- Show the values of the new station's selected tiles, so that editing them does not use the old station's values.
+	local newStation = self:getCurrentStation()
+	if newStation then
+		_UI:onSelectedTilesChanged(newStation.selectedTiles)
+	end
 end
 
 ---Moves the specified station up on the station list.
@@ -83,6 +93,7 @@ function Project:moveStationUp(shortcut)
 	end
 	table.remove(self.stationIndex, n)
 	table.insert(self.stationIndex, n - 1, station)
+	self:markUnsaved()
 end
 
 ---Moves the specified station down on the station list.
@@ -95,6 +106,7 @@ function Project:moveStationDown(shortcut)
 	end
 	table.remove(self.stationIndex, n)
 	table.insert(self.stationIndex, n + 1, station)
+	self:markUnsaved()
 end
 
 ---Returns a list of stations in their display order.
@@ -115,6 +127,7 @@ function Project:addStation()
 	table.insert(self.stationIndex, station)
 	-- Update the reference lists.
 	self:updateStationLists()
+	self:markUnsaved()
 end
 
 ---Renames a station.
@@ -126,13 +139,17 @@ function Project:renameStation(shortcut, newName, newShortcut)
 	if not station then
 		return
 	end
-	assert(not self:getStation(newShortcut), string.format("Attempt to rename station ID `%s` to an already taken ID `%s`", shortcut, newShortcut))
+	if newName == station.name and newShortcut == shortcut then
+		return
+	end
+	assert(newShortcut == shortcut or not self:getStation(newShortcut), string.format("Attempt to rename station ID `%s` to an already taken ID `%s`", shortcut, newShortcut))
 	station.name = newName
 	station.shortcut = newShortcut
 	if self.currentStationID == shortcut then
 		self.currentStationID = newShortcut
 	end
 	self:updateStationLists()
+	self:markUnsaved()
 end
 
 ---Removes the station with the specified shortcut.
@@ -148,9 +165,10 @@ function Project:deleteStation(shortcut)
 	end
 	table.remove(self.stationIndex, n)
 	self.stations[shortcut] = nil
+	self:markUnsaved()
 end
 
----Updates the `stationsByID` field with correct data.
+---Updates the `stations` field (stations by their shortcuts) with correct data.
 ---@private
 function Project:updateStationLists()
 	self.stations = {}
@@ -263,17 +281,26 @@ function Project:export()
 	if not _Settings.simPath then
 		return
 	end
+	local path = self:getServerSavePath()
+	if not path then
+		_Notifications:post("Nie można wyeksportować projektu bez nazwy!", NotificationColor.RED)
+		return
+	end
 	self.synced = true
-	_Utils.saveJson(assert(self:getServerSavePath()), self:serialize())
+	_Utils.saveJson(path, self:serialize())
 	_Notifications:post("Wyeksportowano projekt!")
 end
 
 ---Loads a project from the specified name.
 ---@param name string The project name to be loaded from.
 function Project:load(name)
+	local previousName = self.name
 	self.name = name
-	local data = _Utils.loadJson(assert(self:getSavePath()))
-	if not data then
+	-- `loadJson` throws on malformed JSON.
+	local success, data = pcall(_Utils.loadJson, self:getSavePath())
+	if not success or not data then
+		-- Keep the current name, so that saving does not overwrite the project which failed to load.
+		self.name = previousName
 		_Notifications:post("Nie można załadować projektu...", NotificationColor.RED)
 		return
 	end
