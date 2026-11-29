@@ -45,7 +45,7 @@ T.test("a missing file is reported once while waiting for it", function()
 	reset()
 	com.init(path, false)
 	for _ = 1, 5 do com.update(0) end
-	assert(count(logged, "Log file not found") == 1 and count(statuses, "Oczekiwanie na plik") == 1)
+	assert(count(logged, "Log file not found") == 1 and count(statuses, "Oczekiwanie") == 1)
 	write(HEADER)
 	com.update(0)
 	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
