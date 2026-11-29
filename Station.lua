@@ -615,6 +615,14 @@ function Station:getTileTooltip(tile)
 	return #lines > 0 and _Utils.strJoin(lines, "\n") or nil
 end
 
+---Returns a list of trains going through this station.
+---@return Train[]
+function Station:getTrainList()
+	-- TODO: Rework this so that stations and schematics are separate; stations can have different names to schematics
+	-- and there can be multiple stations on a single schematic.
+	return _Trains:getTrainList(self.name)
+end
+
 ---Marks this Station as unsynced.
 function Station:markUnsaved()
 	self.synced = false
@@ -992,6 +1000,7 @@ function Station:draw()
 	love.graphics.draw(self.canvas, self.x, self.y, 0, _Settings.scale)
 	self:updateTileTooltips()
 	self:drawTileTabTooltips()
+	self:drawTimetable()
 end
 
 ---Draws the Station's background.
@@ -1167,6 +1176,34 @@ end
 function Station:drawTileTabTooltips()
 	for tile, tooltip in pairs(self.tileTooltips) do
 		tooltip:draw()
+	end
+end
+
+---Draws timetable text for this station.
+---@private
+function Station:drawTimetable()
+	love.graphics.setFont(_Font)
+	love.graphics.setColor(1, 1, 1)
+	love.graphics.print("Rozkład jazdy dla stacji " .. self.name, 200, 520)
+	love.graphics.print("Pociąg", 200, 540)
+	love.graphics.print("Ze stacji", 300, 540)
+	love.graphics.print("Do stacji", 500, 540)
+	love.graphics.print("Przyj.", 700, 540)
+	love.graphics.print("Odj.", 800, 540)
+	love.graphics.print("Tor", 900, 540)
+	love.graphics.print("Peron", 930, 540)
+	local trains = self:getTrainList()
+	for i, train in ipairs(trains) do
+		local entry = assert(train:getStationTimetableEntries(self.name)[1])
+		local y = 560 + (i - 1) * 15
+		love.graphics.print(train.id, 200, y)
+		love.graphics.print(train:getFirstStation(), 300, y)
+		love.graphics.print(train:getFinalStation(), 500, y)
+		love.graphics.print(entry.arrival and _Time.timeToStrRJ(entry.arrival) or "", 700, y)
+		love.graphics.print(entry.departure and _Time.timeToStrRJ(entry.departure) or "", 800, y)
+		love.graphics.print(entry.track or "", 900, y)
+		-- TODO: Port the schematic indexer over to the client and deduce platform number from there
+		love.graphics.print("", 930, y)
 	end
 end
 

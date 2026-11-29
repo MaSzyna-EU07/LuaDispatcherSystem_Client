@@ -1,12 +1,18 @@
 local Severity = require("lua.core.Utils.LogSeverity")
+local Time = require("lua.core.Time")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 
 local com = {}
 
 ---@type [integer, integer, integer, integer]
 local COM_VALIDATION_KEY = {0x70, 0xA0, 0xE0, 0x07}
+---The newest protocol version this client can read: major, minor.
+---Servers with a different major version or a newer minor version may send opcodes this client does not know,
+---and as the opcodes do not carry their length, these cannot be skipped.
+---@type [integer, integer]
+local COM_SUPPORTED_VERSION = {5, 1}
 
----@alias ComFunctionParam {name: string, type: "string"|"int", bytes: integer?}
+---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
 ---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?}
 ---@type table<integer, ComFunction>
 local COM_FUNCTIONS = {
@@ -83,6 +89,53 @@ local COM_FUNCTIONS = {
 			{name = "vehicleID", type = "int", bytes = 2}
 		}
 	},
+	[0x30] = {
+		name = "setTimetable",
+		params = {
+			{name = "timetableID", type = "int", bytes = 2},
+			{name = "category", type = "string"},
+			{name = "name", type = "string"},
+			{name = "line", type = "string"},
+			{name = "stopCount", type = "int", bytes = 1}
+		}
+	},
+	[0x31] = {
+		name = "setTimetableStop",
+		params = {
+			{name = "timetableID", type = "int", bytes = 2},
+			{name = "index", type = "int", bytes = 1},
+			{name = "name", type = "string"},
+			{name = "track", type = "string"},
+			{name = "arrival", type = "time"},
+			{name = "departure", type = "time"},
+			{name = "speed", type = "int", bytes = 1},
+			{name = "km", type = "string"},
+			{name = "tracks", type = "int", bytes = 1}
+		}
+	},
+	[0x32] = {
+		name = "setTimetableStopProgress",
+		params = {
+			{name = "timetableID", type = "int", bytes = 2},
+			{name = "index", type = "int", bytes = 1},
+			{name = "arrivalAct", type = "time"},
+			{name = "departureAct", type = "time"}
+		}
+	},
+	[0x33] = {
+		name = "setTimetableCurrentStop",
+		params = {
+			{name = "timetableID", type = "int", bytes = 2},
+			{name = "index", type = "int", bytes = 1}
+		}
+	},
+	[0x34] = {
+		name = "setVehicleTimetable",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "timetableID", type = "int", bytes = 2}
+		}
+	},
 	[0xF0] = {
 		name = "initStation",
 		params = {
@@ -118,6 +171,12 @@ local COM_FUNCTIONS = {
 		name = "initVehicle",
 		params = {
 			{name = "vehicleN", type = "string"}
+		}
+	},
+	[0xF7] = {
+		name = "initTimetable",
+		params = {
+			{name = "timetableN", type = "string"}
 		}
 	},
 	[0xFF] = {
@@ -181,14 +240,15 @@ com.timeTicks = 0 -- How many ticks have elapsed since the beginning of the log 
 --- - `"version"` - Fetches the version (bytes 5-8) and puts them into `com.version`
 --- - `"function"` - Fetches the function byte (`COM_FUNCTIONS`)
 --- - `"param"` - Fetches the function parameters based on the list of parameters
----@type {step: "validate"|"version"|"function"|"param", byteCounter: integer, funcID: integer?, params: integer[]|string[]?, paramCounter: integer?}
+--- - `"unsupported"` - The server uses a newer protocol version than this client supports. All further bytes are ignored.
+---@type {step: "validate"|"version"|"function"|"param"|"unsupported", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?}
 com.readData = {step = "validate", byteCounter = 0}
 
 ---@type [integer, integer, integer, integer]
 com.version = {0, 0, 0, 0} -- Version data as read from the log file
 ---@alias ComIDToName table<integer, string>
----@type {stations: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName}
-com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}} -- Maps IDs to object names
+---@type {stations: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
+com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}} -- Maps IDs to object names
 ---@type {stations: integer, tracks: integer, switches: integer, semaphores: integer, blockades: integer, vehicles: integer}
 com.counters = {} -- How many objects of each type have been initialized
 
@@ -197,9 +257,10 @@ com.counters = {} -- How many objects of each type have been initialized
 ---@param findRecent boolean If `true`, `path` is the path to the main MaSzyna directory. From there, the DSL log file path is extracted from the `log.txt` file which should be the current simulator session.
 function com.init(path, findRecent)
 	_Obj:clear()
+	_Trains:clear()
 	com.pos = 0
 	com.readData = {step = "validate", byteCounter = 0}
-	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}}
+	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
 	com.counters = {}
 	com.timeTicks = 0
 	com.fail = false
@@ -280,7 +341,9 @@ end
 function com.readByte(b)
 	local bv = string.byte(b)
 
-	if com.readData.step == "validate" then
+	if com.readData.step == "unsupported" then
+		return
+	elseif com.readData.step == "validate" then
 		com.readData.byteCounter = com.readData.byteCounter + 1
 		-- check if the byte is correct
 		local expectedByte = COM_VALIDATION_KEY[com.readData.byteCounter]
@@ -303,6 +366,12 @@ function com.readByte(b)
 		-- end once 4 bytes were read
 		if com.readData.byteCounter == 4 then
 			_Log.write(string.format("[COMMUNICATION] Server version: %s.%s.%s/%s", com.version[1], com.version[2], com.version[3], com.version[4]), Severity.INFO, 1)
+			if com.version[1] ~= COM_SUPPORTED_VERSION[1] or com.version[2] > COM_SUPPORTED_VERSION[2] then
+				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]), Severity.ERROR, 1)
+				_UI.bottomPane:setStatus("Błąd! (Wersja)", {1, 0, 0}, string.format("Serwer używa protokołu %s.%s, a klient obsługuje najwyżej %s.%s. Zaktualizuj klienta!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]))
+				com.readData.step = "unsupported"
+				return
+			end
 			com.readData.step = "function"
 		end
 	elseif com.readData.step == "function" then
@@ -334,6 +403,17 @@ function com.readByte(b)
 			com.readData.params[com.readData.paramCounter] = com.readData.params[com.readData.paramCounter] + (bv * (256 ^ (param.bytes - com.readData.byteCounter)))
 			if com.readData.byteCounter == param.bytes then
 				paramFinish = true -- if read all the bytes, finish
+			end
+
+		elseif param.type == "time" then
+			-- Time is always sent as 3 bytes: the number of seconds since 00:00 of day 0, or FF FF FF if there is no time.
+			com.readData.byteCounter = com.readData.byteCounter + 1
+			local seconds = (com.readData.params[com.readData.paramCounter] or 0) * 256 + bv
+			com.readData.params[com.readData.paramCounter] = seconds
+			if com.readData.byteCounter == 3 then
+				-- `Time` normalizes the seconds into days, hours, minutes and seconds.
+				com.readData.params[com.readData.paramCounter] = seconds ~= 0xFFFFFF and Time({s = seconds}) or nil
+				paramFinish = true
 			end
 
 		elseif param.type == "string" then
@@ -453,11 +533,56 @@ function com.readCall(name, params, silent)
 		if track and vehicleN then
 			track:decVehicle(vehicleN)
 		end
+	elseif name == "initTimetable" then
+		com.initObject(com.ids.timetables, "timetable", params.timetableN)
+		_Trains:addTrain(params.timetableN)
+	elseif name == "setTimetable" then
+		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
+		if train then
+			train:setHeader(com.emptyToNil(params.category), com.emptyToNil(params.name), com.emptyToNil(params.line), params.stopCount)
+		end
+	elseif name == "setTimetableStop" then
+		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
+		if train then
+			train:setStop(params.index, {
+				name = params.name,
+				track = com.emptyToNil(params.track),
+				arrival = params.arrival,
+				departure = params.departure,
+				speed = params.speed ~= 0 and params.speed or nil,
+				km = tonumber(params.km),
+				tracks = params.tracks ~= 0 and params.tracks or nil
+			})
+		end
+	elseif name == "setTimetableStopProgress" then
+		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
+		if train then
+			train:setStopProgress(params.index, params.arrivalAct, params.departureAct)
+		end
+	elseif name == "setTimetableCurrentStop" then
+		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
+		if train then
+			train:setCurrentStop(params.index)
+		end
+	elseif name == "setVehicleTimetable" then
+		local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
+		if vehicle then
+			-- ID 0 means no timetable, and it is never registered.
+			vehicle:setTimetable(com.ids.timetables[params.timetableID])
+		end
 	end
 end
 
 function com.nextTimeTick()
 	com.timeTicks = com.timeTicks + 1
+end
+
+---Returns `nil` if the given string is empty, or the string itself otherwise.
+---The server sends empty strings for absent text values.
+---@param str string The string to be checked.
+---@return string?
+function com.emptyToNil(str)
+	return str ~= "" and str or nil
 end
 
 function com.initObject(idTable, counter, name)
