@@ -257,7 +257,6 @@ com.counters = {} -- How many objects of each type have been initialized
 ---@param findRecent boolean If `true`, `path` is the path to the main MaSzyna directory. From there, the DSL log file path is extracted from the `log.txt` file which should be the current simulator session.
 function com.init(path, findRecent)
 	_Obj:clear()
-	_Trains:clear()
 	com.pos = 0
 	com.readData = {step = "validate", byteCounter = 0}
 	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
@@ -535,16 +534,17 @@ function com.readCall(name, params, silent)
 		end
 	elseif name == "initTimetable" then
 		com.initObject(com.ids.timetables, "timetable", params.timetableN)
-		_Trains:addTrain(params.timetableN)
+		_Obj:addTimetable(params.timetableN)
 	elseif name == "setTimetable" then
-		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
-		if train then
-			train:setHeader(com.emptyToNil(params.category), com.emptyToNil(params.name), com.emptyToNil(params.line), params.stopCount)
+		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+		if timetable then
+			-- The stop count is not needed, as the stops are sent one by one afterwards.
+			timetable:setHeader(com.emptyToNil(params.category), com.emptyToNil(params.name), com.emptyToNil(params.line))
 		end
 	elseif name == "setTimetableStop" then
-		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
-		if train then
-			train:setStop(params.index, {
+		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+		if timetable then
+			timetable:setStop(params.index, {
 				name = params.name,
 				track = com.emptyToNil(params.track),
 				arrival = params.arrival,
@@ -555,14 +555,14 @@ function com.readCall(name, params, silent)
 			})
 		end
 	elseif name == "setTimetableStopProgress" then
-		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
-		if train then
-			train:setStopProgress(params.index, params.arrivalAct, params.departureAct)
+		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+		if timetable then
+			timetable:setStopProgress(params.index, params.arrivalAct, params.departureAct)
 		end
 	elseif name == "setTimetableCurrentStop" then
-		local train = _Trains:getTrain(com.ids.timetables[params.timetableID])
-		if train then
-			train:setCurrentStop(params.index)
+		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+		if timetable then
+			timetable:setCurrentStation(params.index)
 		end
 	elseif name == "setVehicleTimetable" then
 		local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])

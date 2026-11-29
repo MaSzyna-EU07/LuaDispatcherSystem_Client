@@ -1,7 +1,7 @@
 local Class = require("lua.core.class")
 local Blockade = require("lua.Blockade")
 local Station = require("Station") -- TODO: Rename stations to schematics in the client
-local Timetable = require("lua.Timetable")
+local Timetable = require("lua.core.Timetable")
 local Track = require("lua.Track")
 local Switch = require("lua.Switch")
 local Semaphore = require("lua.Semaphore")
@@ -60,14 +60,12 @@ function Objects:addStation(id)
     return self.stations[id]
 end
 
----Adds a timetable to the timetable list. The index is the timetable name, e.g. "ROJ55101".
----Returns the created object.
+---Adds an empty timetable to the timetable list, unless it already exists. The index is the timetable name, e.g. "ROJ55101".
+---Returns the created or already existing object. The timetable data is filled in by the server.
 ---@param id string The timetable ID (its full name).
----@param data table The timetable data.
----@param startTime string The starting timetable time, e.g. `"10:30"`. Fractions are allowed, like `"10:30.5"`.
 ---@return Timetable
-function Objects:addTimetable(id, data, startTime)
-    self.timetables[id] = Timetable(id, data, startTime)
+function Objects:addTimetable(id)
+    self.timetables[id] = self.timetables[id] or Timetable(id)
     return self.timetables[id]
 end
 
@@ -138,11 +136,11 @@ function Objects:assertGetStation(name)
     return station
 end
 
----Returns a Timetable based on its name (number), or `nil` if it's not found.
----@param name string Timetable shortcut.
+---Returns a Timetable based on its name (number), or `nil` if it's not found or no name is given.
+---@param name string? Timetable shortcut.
 ---@return Timetable?
 function Objects:getTimetable(name)
-	return self.timetables[name]
+	return name and self.timetables[name]
 end
 
 ---Returns a Timetable based on its name (number), or throws an error if it's not found.
@@ -151,6 +149,22 @@ end
 function Objects:assertGetTimetable(name)
     local timetable = assert(self:getTimetable(name), "Tried to access a nonexistent timetable: " .. tostring(name))
     return timetable
+end
+
+---Returns a list of timetables of trains going through the specified station.
+---@param station string The station name.
+---@return Timetable[]
+function Objects:getTimetablesForStation(station)
+    local timetables = {}
+    for i, id in ipairs(self:getTimetableList()) do
+        local timetable = self.timetables[id]
+        if timetable:hasStation(station) then
+            table.insert(timetables, timetable)
+        end
+    end
+    -- TODO: Sort in order of their departure time.
+    -- TODO: A train should be able to appear several times on this list if it has multiple stops on the same station.
+    return timetables
 end
 
 ---Returns a Track based on its simulation name, or `nil` if it is not found.

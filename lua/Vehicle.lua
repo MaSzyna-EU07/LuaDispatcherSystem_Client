@@ -18,10 +18,10 @@ function Vehicle:setTimetable(timetableID)
     self.timetableID = timetableID
 end
 
----Returns the train this vehicle belongs to, according to its timetable, or `nil` if it has no timetable.
----@return Train?
-function Vehicle:getTrain()
-    return _Trains:getTrain(self.timetableID)
+---Returns the timetable of this vehicle, or `nil` if it has no timetable.
+---@return Timetable?
+function Vehicle:getTimetable()
+    return _Obj:getTimetable(self.timetableID)
 end
 
 return Vehicle

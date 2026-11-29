@@ -615,12 +615,12 @@ function Station:getTileTooltip(tile)
 	return #lines > 0 and _Utils.strJoin(lines, "\n") or nil
 end
 
----Returns a list of trains going through this station.
----@return Train[]
-function Station:getTrainList()
+---Returns a list of timetables of trains going through this station.
+---@return Timetable[]
+function Station:getTimetableList()
 	-- TODO: Rework this so that stations and schematics are separate; stations can have different names to schematics
 	-- and there can be multiple stations on a single schematic.
-	return _Trains:getTrainList(self.name)
+	return _Obj:getTimetablesForStation(self.name)
 end
 
 ---Marks this Station as unsynced.
@@ -1192,13 +1192,13 @@ function Station:drawTimetable()
 	love.graphics.print("Odj.", 800, 540)
 	love.graphics.print("Tor", 900, 540)
 	love.graphics.print("Peron", 930, 540)
-	local trains = self:getTrainList()
-	for i, train in ipairs(trains) do
-		local entry = assert(train:getStationTimetableEntries(self.name)[1])
+	local timetables = self:getTimetableList()
+	for i, timetable in ipairs(timetables) do
+		local entry = assert(timetable:getStationEntries(self.name)[1])
 		local y = 560 + (i - 1) * 15
-		love.graphics.print(train.id, 200, y)
-		love.graphics.print(train:getFirstStation(), 300, y)
-		love.graphics.print(train:getFinalStation(), 500, y)
+		love.graphics.print(timetable.id, 200, y)
+		love.graphics.print(timetable:getFirstStationName(), 300, y)
+		love.graphics.print(timetable:getFinalStationName(), 500, y)
 		love.graphics.print(entry.arrival and _Time.timeToStrRJ(entry.arrival) or "", 700, y)
 		love.graphics.print(entry.departure and _Time.timeToStrRJ(entry.departure) or "", 800, y)
 		love.graphics.print(entry.track or "", 900, y)
