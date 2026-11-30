@@ -270,7 +270,6 @@ function com.init(path, findRecent)
 		else
 			com.fail = true
 			_Log.write("[COMMUNICATION] Log file: " .. path .. "log.txt does not contain log file information. Are you starting the simulator right now?", Severity.ERROR)
-			_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Brak pliku `" .. path .. "log.txt`")
 			return
 		end
 	else
@@ -302,10 +301,12 @@ end
 ---@param path string Path to the main simulator directory.
 ---@return string?
 function com.findMostRecentLogFile(path)
-	local log = _Utils.loadFile(path .. "log.txt")
+	local logPath = path .. "log.txt"
+	local log = _Utils.loadFile(logPath)
 	if not log then
 		-- Possibly incorrect simulator path (or the simulator has never been started yet).
-		_Log.write("File not found: " .. path .. "log.txt", Severity.FAIL)
+		_Log.write("File not found: " .. logPath, Severity.FAIL)
+		_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Brak pliku `" .. logPath .. "`")
 		return
 	end
 	local line = _Utils.strFindLine(log, "lua: log: LuaDispatcher -> [INFO] [COMMUNICATION] File Name:")
@@ -317,7 +318,8 @@ function com.findMostRecentLogFile(path)
 			return path .. filename
 		end
 	end
-	_Log.write("File " .. path .. "log.txt doesn't appear to have launched Lua Dispatcher!", Severity.FAIL)
+	_Log.write("File " .. logPath .. " doesn't appear to have launched Lua Dispatcher!", Severity.FAIL)
+	_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Plik `" .. logPath .. "` nie zawiera informacji o uruchomieniu Lua Dispatchera.")
 end
 
 function com.readBytesFromLog()
@@ -329,7 +331,7 @@ function com.readBytesFromLog()
 			-- This is checked in every frame, so it is reported only once.
 			if not com.fileMissingReported then
 				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL)
-				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Brak pliku `" .. com.path .. "`")
+				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Oczekiwanie na start serwera, log: `" .. com.path .. "`")
 				com.fileMissingReported = true
 			end
 			return
