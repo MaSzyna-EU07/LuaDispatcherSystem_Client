@@ -118,7 +118,7 @@ end
 ---@param ty number Y coordinate of the top left corner of the element.
 ---@param tw number Width of the element in tiles.
 ---@param th number Height of the element in tiles.
----@param executor T Class instance which will execute the subsequent functions.
+---@param executor T? Class instance which will execute the subsequent functions.
 ---@param onClick fun(executor: T, this: Gspot.button)? If specified, this function will be executed when the button is clicked.
 ---@return Gspot.button
 function UI:addButton(parent, id, text, tx, ty, tw, th, executor, onClick)
@@ -144,7 +144,7 @@ end
 ---@param ty number Y coordinate of the top left corner of the element.
 ---@param tw number Width of the element in tiles. This should be always 1.
 ---@param th number Height of the element in tiles. This should be always 1.
----@param executor T Class instance which will execute the subsequent functions.
+---@param executor T? Class instance which will execute the subsequent functions.
 ---@param onClick fun(executor: T, this: Gspot.checkbox)? If specified, this function will be executed when the checkbox is clicked.
 ---@return Gspot.checkbox
 function UI:addCheckbox(parent, id, text, tx, ty, tw, th, executor, onClick)
@@ -172,7 +172,7 @@ end
 ---@param ty number Y coordinate of the top left corner of the element.
 ---@param tw number Width of the element in tiles.
 ---@param th number Height of the element in tiles.
----@param executor T Class instance which will execute the subsequent functions.
+---@param executor T? Class instance which will execute the subsequent functions.
 ---@param onChange fun(executor: T, this: Gspot.input)? If specified, this function will be executed when the text has changed.
 ---@param onSubmit fun(executor: T, this: Gspot.input)? If specified, this function will be executed when Enter is pressed while typing in this text box.
 ---@return Gspot.input
@@ -219,7 +219,7 @@ end
 ---@generic T
 ---@param input Gspot.input The input.
 ---@param before string The text of the input before the key has been handled.
----@param executor T Class instance which will execute the handler.
+---@param executor T? Class instance which will execute the handler.
 ---@param onChange fun(executor: T, this: Gspot.input) The change handler.
 function UI:onInputEdited(input, before, executor, onChange)
 	if input.value == before then
@@ -256,7 +256,7 @@ end
 ---@param ty number Y coordinate of the top left corner of the element.
 ---@param tw number Width of the element in tiles.
 ---@param th number Height of the element in tiles.
----@param executor T Class instance which will execute the subsequent functions.
+---@param executor T? Class instance which will execute the subsequent functions.
 ---@param onClick fun(executor: T, this: Gspot.option)? If specified, this function will be executed when the entry is clicked.
 ---@param onDoubleClick fun(executor: T, this: Gspot.option)? If specified, this function will be executed when the entry is double clicked.
 ---@return Gspot.option

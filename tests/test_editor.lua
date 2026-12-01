@@ -105,7 +105,7 @@ T.test("repeaters are entered as a comma separated list", function()
 	assert(#list == 3 and list[1] == "a" and list[2] == "b" and list[3] == "c")
 	local tiles = {{}, {}}
 	_Project = {getCurrentStation = function() return {forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
-	pane:updateSemaphoreRepeaters({value = "R1, R2"})
+	pane:writeField("semaphoreRepeaters", "list", {value = "R1, R2"})
 	assert(tiles[1].semaphoreRepeaters[2] == "R2" and tiles[1].semaphoreRepeaters ~= tiles[2].semaphoreRepeaters, "each tile gets its own list")
 	local same, different = TileList(), TileList()
 	same:insert({semaphoreRepeaters = {"R1", "R2"}}); same:insert({semaphoreRepeaters = {"R1", "R2"}})
@@ -114,6 +114,49 @@ T.test("repeaters are entered as a comma separated list", function()
 	UIRightPane.prependValue(pane, w1, same, "semaphoreRepeaters", "list")
 	UIRightPane.prependValue(pane, w2, different, "semaphoreRepeaters", "list")
 	assert(w1.value == "R1,R2" and w2.value == "..." and w2.mixed)
+end)
+
+T.test("each type of a field is written to the selected tiles and shown back the same", function()
+	local UIRightPane = require("UIRightPane")
+	local TileList = require("TileList")
+	local unfocused = false
+	local pane = setmetatable({stationAutofill = {value = false}, ui = {unfocus = function() unfocused = true end}}, {__index = UIRightPane})
+	local tiles = {{}, {}}
+	_Project = {getCurrentStation = function() return {shortcut = "ST", forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
+	local list = TileList()
+	list:insert(tiles[1]); list:insert(tiles[2])
+	local cases = {{"string", "abc"}, {"id", "ST_A"}, {"semaphoreID", "ST_B"}, {"speed", "80"}, {"speed", ""}, {"semaphoreType", "1"},
+		{"shortSpeed", "0:40,40:100"}, {"next", ":ST_X"}, {"next", "60"}, {"list", "R1,R2"}, {"boolean", true}, {"boolean", false}}
+	for _, case in ipairs(cases) do
+		pane:writeField("f", case[1], {value = case[2]})
+		local widget = {}
+		pane:prependValue(widget, list, "f", case[1])
+		assert(widget.value == case[2] and not widget.mixed, case[1] .. ": " .. tostring(widget.value))
+	end
+	-- Enter puts the ID as it has been written back into the input.
+	pane.stationAutofill.value = true
+	local input = {value = "C"}
+	pane:confirmField("trackID", "id", input)
+	assert(input.value == "ST_C" and tiles[1].trackID == "ST_C" and tiles[2].trackID == "ST_C" and unfocused)
+end)
+
+T.test("all sections of the right pane are built, with the inputs named after the tile fields", function()
+	local UIRightPane = require("UIRightPane")
+	local TileList = require("TileList")
+	local element = function() return {style = {}} end
+	local ui = setmetatable({U = 20, showAllTileProperties = true}, {__index = function() return element end})
+	_Project = {getCurrentStation = function() return nil end}
+	local pane = UIRightPane(ui)
+	local list = TileList()
+	local no = function() return false end
+	list:insert({x = 1, y = 1, id = "track-", isTrack = no, isSwitch = no, isSemaphore = no, isExitPoint = no, isBlockadeGenerator = no})
+	pane:setValuesForTiles(list)
+	for _, field in ipairs({"trackID", "electrified", "maxSpeed", "switchID", "maxSpeedPlus", "maxSpeedMinus", "semaphoreID", "semaphoreRepeaters", "warpTargetID", "blockadeID", "command"}) do
+		assert(pane.widgets[field], field)
+	end
+	assert(pane.widgets.trackID.value == "" and pane.widgets.semaphoreType.value == "0")
+	pane:removeAllSettings()
+	assert(next(pane.widgets) == nil and #pane.headers == 0)
 end)
 
 -------------------------------------------------- Projects
