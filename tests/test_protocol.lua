@@ -14,9 +14,7 @@ local HEADER = string.char(unpack(Protocol.HEADER))
 ---Starts a new stream with the given version and feeds the given bytes.
 local function session(version, ...)
 	_Obj:clear()
-	com.readData = {step = "validate", byteCounter = 0}
-	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
-	com.counters = {}
+	com.reset()
 	local data = HEADER .. version .. table.concat({...})
 	for i = 1, #data do com.readByte(data:sub(i, i)) end
 end
@@ -122,6 +120,33 @@ T.test("vehicle timetable is set, changed and cleared", function()
 	assert(_Obj:getVehicle("Veh-A").timetableID == "SCN7" and not _Obj:getVehicle("Veh-A"):getTimetable():hasStations())
 	feed(bytes(0x34), u16(1), u16(0))
 	assert(_Obj:getVehicle("Veh-A").timetableID == nil)
+end)
+
+T.test("the messages no log has covered: schematics and highlights, blockades, vehicles on tracks, prints and ticks", function()
+	local Op = Protocol.Op
+	local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
+	local highlighted, printed = nil, {}
+	_Project = {getStation = function(_, id) return {highlightTile = function(_, x, y, type) highlighted = {id, x, y, type} end} end}
+	local realPrint = print
+	print = function(text) table.insert(printed, text) end
+	session(V53,
+		bytes(Op.INIT_SCHEMATIC), str("ST"), bytes(Op.INIT_BLOCKADE), str("B"), bytes(Op.INIT_TRACK), str("T1"), bytes(Op.INIT_VEHICLE), str("V1"),
+		bytes(Op.SET_BLOCKADE), u16(1), bytes(BlockadeDirection.BACKWARD),
+		bytes(Op.INC_TRACK_VEHICLE), u16(1), u16(1), bytes(Op.INC_TRACK_VEHICLE), u16(1), u16(1), bytes(Op.DEC_TRACK_VEHICLE), u16(1), u16(1),
+		bytes(Op.PRINT), str("hello"),
+		bytes(Op.NEXT_TICK))
+	-- Highlights are shown only for the data written after the log file has been read up to its end.
+	feed(bytes(Op.HIGHLIGHT_TILE), u16(1), bytes(4, 5, 6))
+	assert(highlighted == nil)
+	com.caughtUp = true
+	feed(bytes(Op.HIGHLIGHT_TILE), u16(1), bytes(4, 5, 6))
+	print = realPrint
+	assert(com.readData.step == "function")
+	assert(com.ids.stations[1] == "ST")
+	assert(_Obj:getBlockade("B").direction == BlockadeDirection.BACKWARD)
+	assert(_Obj:getTrack("T1").vehicles["V1"] == 1, "two vehicle axles in, one out")
+	assert(printed[1] == "[LOG] hello", tostring(printed[1]))
+	assert(highlighted and highlighted[1] == "ST" and highlighted[2] == 4 and highlighted[3] == 5 and highlighted[4] == 6)
 end)
 
 T.test("log file name with spaces in the scenario name", function()

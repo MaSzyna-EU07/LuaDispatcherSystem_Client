@@ -3,24 +3,42 @@ local Protocol = require("lua.core.Protocol")
 
 local com = {}
 
+---The sprites shown for the images which have none of their own (see `Protocol.IMAGE_NAMES`).
+-- TODO: Shape signals should have their own sprites
+local IMAGE_SPRITES = {sr1 = "s1", sr2 = "s2", sr3 = "s10"}
+
 ---A parameter of a message. An `"int"` takes `bytes` bytes, a `"time"` takes 3 bytes (see `Protocol.encodeTime()`),
 ---and a `"string"` ends with a `0x00` byte.
 ---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
----@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?}
+---A message: its name (for the log), its parameters, whether its calls are left out of the log, and its handler,
+---which gets the parameters keyed by their names.
+---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?, handle: fun(params: table<string, any>)}
 ---@type table<integer, ComFunction>
 local COM_FUNCTIONS = {
 	[Protocol.Op.PRINT] = {
 		name = "debugPrint",
 		params = {
 			{name = "message", type = "string"}
-		}
+		},
+		handle = function(params)
+			print("[LOG] " .. params.message)
+		end,
 	},
 	[Protocol.Op.NOTIFY] = {
 		name = "debugNotify",
 		params = {
 			{name = "color", type = "int", bytes = 1},
 			{name = "message", type = "string"}
-		}
+		},
+		handle = function(params)
+			if com.caughtUp then
+				_Notifications:post(params.message, Protocol.decodeNotificationColor(params.color))
+			else
+				-- Do not display the notification if this is the initial read, as we might read a lot
+				-- and we don't want to flood the user each time with trash content. This is not TikTok.
+				print("[NOTIFICATION] " .. params.message)
+			end
+		end,
 	},
 	[Protocol.Op.HIGHLIGHT_TILE] = {
 		name = "debugHighlightTile",
@@ -29,21 +47,43 @@ local COM_FUNCTIONS = {
 			{name = "x", type = "int", bytes = 1},
 			{name = "y", type = "int", bytes = 1},
 			{name = "type", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			-- Do not display the highlight when this is the initial read.
+			if com.caughtUp then
+				com.highlightTile(params.stationID, params.x, params.y, params.type)
+			end
+		end,
 	},
 	[Protocol.Op.SET_TRACK] = {
 		name = "setTrack",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "state", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
+			if track then
+				local occupied, reserved = Protocol.decodeTrackState(params.state)
+				track:setOccupied(occupied)
+				track:setReserved(reserved)
+			end
+		end,
 	},
 	[Protocol.Op.SET_SWITCH] = {
 		name = "setSwitch",
 		params = {
 			{name = "switchID", type = "int", bytes = 2},
 			{name = "state", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local switch = _Obj:getSwitch(com.ids.switches[params.switchID])
+			if switch then
+				local state, forced = Protocol.decodeSwitchState(params.state, com.version)
+				switch:setState(state)
+				switch:setForced(forced)
+			end
+		end,
 	},
 	[Protocol.Op.SET_SEMAPHORE] = {
 		name = "setSemaphore",
@@ -52,35 +92,79 @@ local COM_FUNCTIONS = {
 			{name = "speed", type = "int", bytes = 1},
 			{name = "nextSpeed", type = "int", bytes = 1},
 			{name = "state", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
+			if semaphore then
+				local speed = Protocol.decodeSpeed(params.speed, false, com.version)
+				if speed then
+					semaphore:setSpeed(speed)
+				else
+					-- A semaphore always has a speed, so the server never sends none here.
+					_Log.write(string.format("[COMMUNICATION] No speed received for semaphore %s, keeping the previous one", semaphore.id), Severity.ERROR)
+				end
+				semaphore:setNext(Protocol.decodeSpeed(params.nextSpeed, true, com.version))
+				local image = Protocol.IMAGE_NAMES[params.state]
+				semaphore:setImage(IMAGE_SPRITES[image] or image)
+			end
+		end,
 	},
 	[Protocol.Op.SET_BLOCKADE] = {
 		name = "setBlockade",
 		params = {
 			{name = "blockadeID", type = "int", bytes = 2},
 			{name = "direction", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
+			if blockade then
+				-- The byte is the value of `BlockadeDirection`.
+				blockade:setDirection(params.direction)
+			end
+		end,
 	},
 	[Protocol.Op.SET_TRACK_RESERVATION] = {
 		name = "setTrackReservation",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "semaphoreID", type = "int", bytes = 2}
-		}
+		},
+		handle = function(params)
+			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
+			-- Semaphore ID 0 means that the reservation has been cancelled.
+			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
+			if track then
+				track:setSemaphore(semaphore)
+			end
+		end,
 	},
 	[Protocol.Op.INC_TRACK_VEHICLE] = {
 		name = "incTrackVehicle",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "vehicleID", type = "int", bytes = 2}
-		}
+		},
+		handle = function(params)
+			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
+			local vehicleN = params.vehicleID and com.ids.vehicles[params.vehicleID]
+			if track and vehicleN then
+				track:incVehicle(vehicleN)
+			end
+		end,
 	},
 	[Protocol.Op.DEC_TRACK_VEHICLE] = {
 		name = "decTrackVehicle",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "vehicleID", type = "int", bytes = 2}
-		}
+		},
+		handle = function(params)
+			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
+			local vehicleN = params.vehicleID and com.ids.vehicles[params.vehicleID]
+			if track and vehicleN then
+				track:decVehicle(vehicleN)
+			end
+		end,
 	},
 	[Protocol.Op.SET_TIMETABLE] = {
 		name = "setTimetable",
@@ -90,7 +174,14 @@ local COM_FUNCTIONS = {
 			{name = "name", type = "string"},
 			{name = "line", type = "string"},
 			{name = "stopCount", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+			if timetable then
+				-- The stop count is not needed, as the stops are sent one by one afterwards.
+				timetable:setHeader(Protocol.decodeOptionalText(params.category), Protocol.decodeOptionalText(params.name), Protocol.decodeOptionalText(params.line))
+			end
+		end,
 	},
 	[Protocol.Op.SET_TIMETABLE_STOP] = {
 		name = "setTimetableStop",
@@ -104,7 +195,21 @@ local COM_FUNCTIONS = {
 			{name = "speed", type = "int", bytes = 1},
 			{name = "km", type = "string"},
 			{name = "tracks", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+			if timetable then
+				timetable:setStop(params.index, {
+					name = params.name,
+					track = Protocol.decodeOptionalText(params.track),
+					arrival = params.arrival,
+					departure = params.departure,
+					speed = Protocol.decodeOptionalByte(params.speed),
+					km = tonumber(params.km),
+					tracks = Protocol.decodeOptionalByte(params.tracks)
+				})
+			end
+		end,
 	},
 	[Protocol.Op.SET_TIMETABLE_STOP_PROGRESS] = {
 		name = "setTimetableStopProgress",
@@ -113,85 +218,140 @@ local COM_FUNCTIONS = {
 			{name = "index", type = "int", bytes = 1},
 			{name = "arrivalAct", type = "time"},
 			{name = "departureAct", type = "time"}
-		}
+		},
+		handle = function(params)
+			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+			if timetable then
+				timetable:setStopProgress(params.index, params.arrivalAct, params.departureAct)
+			end
+		end,
 	},
 	[Protocol.Op.SET_TIMETABLE_CURRENT_STOP] = {
 		name = "setTimetableCurrentStop",
 		params = {
 			{name = "timetableID", type = "int", bytes = 2},
 			{name = "index", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
+			if timetable then
+				timetable:setCurrentStation(params.index)
+			end
+		end,
 	},
 	[Protocol.Op.SET_VEHICLE_TIMETABLE] = {
 		name = "setVehicleTimetable",
 		params = {
 			{name = "vehicleID", type = "int", bytes = 2},
 			{name = "timetableID", type = "int", bytes = 2}
-		}
+		},
+		handle = function(params)
+			local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
+			if vehicle then
+				-- ID 0 means no timetable, and it is never registered.
+				vehicle:setTimetable(com.ids.timetables[params.timetableID])
+			end
+		end,
 	},
 	[Protocol.Op.INIT_SCHEMATIC] = {
 		name = "initStation",
 		params = {
 			{name = "stationN", type = "string"}
-		}
+		},
+		handle = function(params)
+			-- Only the ID is needed, e.g. to highlight a tile. The schematics themselves come from the project.
+			-- TODO: Rename stations to schematics in the client
+			com.initObject(com.ids.stations, params.stationN)
+		end,
 	},
 	[Protocol.Op.INIT_TRACK] = {
 		name = "initTrack",
 		params = {
 			{name = "trackN", type = "string"}
-		}
+		},
+		handle = function(params)
+			com.initObject(com.ids.tracks, params.trackN)
+			_Obj:addTrack(params.trackN)
+		end,
 	},
 	[Protocol.Op.INIT_SWITCH] = {
 		name = "initSwitch",
 		params = {
 			{name = "switchN", type = "string"}
-		}
+		},
+		handle = function(params)
+			com.initObject(com.ids.switches, params.switchN)
+			_Obj:addSwitch(params.switchN)
+		end,
 	},
 	[Protocol.Op.INIT_SEMAPHORE] = {
 		name = "initSemaphore",
 		params = {
 			{name = "semaphoreN", type = "string"},
 			{name = "type", type = "int", bytes = 1}
-		}
+		},
+		handle = function(params)
+			com.initObject(com.ids.semaphores, params.semaphoreN)
+			_Obj:addSemaphore(params.semaphoreN, {type = params.type})
+		end,
 	},
 	[Protocol.Op.INIT_BLOCKADE] = {
 		name = "initBlockade",
 		params = {
 			{name = "blockadeN", type = "string"}
-		}
+		},
+		handle = function(params)
+			com.initObject(com.ids.blockades, params.blockadeN)
+			_Obj:addBlockade(params.blockadeN, {}) -- TODO: Fill in the blockade data?
+		end,
 	},
 	[Protocol.Op.INIT_VEHICLE] = {
 		name = "initVehicle",
 		params = {
 			{name = "vehicleN", type = "string"}
-		}
+		},
+		handle = function(params)
+			com.initObject(com.ids.vehicles, params.vehicleN)
+			_Obj:addVehicle(params.vehicleN)
+		end,
 	},
 	[Protocol.Op.INIT_TIMETABLE] = {
 		name = "initTimetable",
 		params = {
 			{name = "timetableN", type = "string"}
-		}
+		},
+		handle = function(params)
+			com.initObject(com.ids.timetables, params.timetableN)
+			_Obj:addTimetable(params.timetableN)
+		end,
 	},
 	[Protocol.Op.NEXT_TICK] = {
 		name = "nextTick",
 		params = {},
-		silent = true
+		silent = true,
+		handle = function(params)
+			-- Nothing to do yet. The server sends this once per second.
+		end,
 	}
 }
----The sprites shown for the images which have none of their own (see `Protocol.IMAGE_NAMES`).
--- TODO: Shape signals should have their own sprites
-local IMAGE_SPRITES = {sr1 = "s1", sr2 = "s2", sr3 = "s10"}
 
 ---@type string?
 com.path = nil -- Full path to the log file that is being read
 ---@type file*?
 com.file = nil -- The file handle to the current log file
-com.fail = false -- `true` if in failure state
+
+-- The state of reading the log file, set by `com.reset()`.
+
+---`true` if in failure state.
+---@type boolean
+com.fail = nil
 ---`false` while reading what the log file contained when it was opened, `true` for the data written since.
 ---Notifications and highlights are displayed only for the latter, so that a reconnection does not flood the user with old ones.
-com.caughtUp = false
+---@type boolean
+com.caughtUp = nil
 ---Whether the missing log file has been reported already, so that it is not reported in every frame while waiting for it.
-com.fileMissingReported = false
+---@type boolean
+com.fileMissingReported = nil
 
 ---Contains all byte parsing state.
 ---
@@ -203,28 +363,33 @@ com.fileMissingReported = false
 --- - `"unsupported"` - The server uses a newer protocol version than this client supports. All further bytes are ignored.
 --- - `"invalid"` - The file does not start with the expected header, so it is not a log file of the server. All further bytes are ignored.
 ---@type {step: "validate"|"version"|"function"|"param"|"unsupported"|"invalid", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?}
-com.readData = {step = "validate", byteCounter = 0}
+com.readData = nil
 
+---Version data as read from the log file.
 ---@type [integer, integer, integer, integer]
-com.version = {0, 0, 0, 0} -- Version data as read from the log file
+com.version = nil
+---Maps the IDs of the objects to their names. The IDs of each type of objects go from 1 up, in the order the objects are registered.
 ---@alias ComIDToName table<integer, string>
 ---@type {stations: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
-com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}} -- Maps IDs to object names
----@type {stations: integer, tracks: integer, switches: integer, semaphores: integer, blockades: integer, vehicles: integer}
-com.counters = {} -- How many objects of each type have been initialized
+com.ids = nil
+
+---Resets the state of reading the log file, so that a log file can be read from its start.
+function com.reset()
+	com.fail = false
+	com.caughtUp = false
+	com.fileMissingReported = false
+	com.readData = {step = "validate", byteCounter = 0}
+	com.version = {0, 0, 0, 0}
+	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
+end
+com.reset()
 
 ---Initializes the communication with the server.
 ---@param path string Path to the MaSzyna's main directory where the server runs. if `findRecent` is true. Must have a trailing slash if `findRecent` is `true`. If `findRecent` is `false`, specifies the path to the `.dsl` log file.
 ---@param findRecent boolean If `true`, `path` is the path to the main MaSzyna directory. From there, the DSL log file path is extracted from the `log.txt` file which should be the current simulator session.
 function com.init(path, findRecent)
 	_Obj:clear()
-	com.caughtUp = false
-	com.fileMissingReported = false
-	com.readData = {step = "validate", byteCounter = 0}
-	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
-	com.counters = {}
-	com.version = {0, 0, 0, 0}
-	com.fail = false
+	com.reset()
 	if findRecent then
 		com.path = com.findMostRecentLogFile(path)
 		if com.path then
@@ -361,7 +526,7 @@ function com.readByte(b)
 			com.readData.paramCounter = 1
 			com.readData.byteCounter = 0
 		else
-			com.readCall(func.name, {}, func.silent)
+			com.readCall(func, {})
 		end
 	elseif com.readData.step == "param" then
 		local func = COM_FUNCTIONS[com.readData.funcID]
@@ -399,7 +564,7 @@ function com.readByte(b)
 				for i, param in ipairs(func.params) do
 					params[param.name] = com.readData.params[i]
 				end
-				com.readCall(func.name, params, func.silent)
+				com.readCall(func, params)
 			else
 				com.readData.paramCounter = com.readData.paramCounter + 1
 				com.readData.byteCounter = 0
@@ -408,150 +573,25 @@ function com.readByte(b)
 	end
 end
 
-function com.readCall(name, params, silent)
-	local t = ""
-	for paramN, param in pairs(params) do
-		if t ~= "" then
-			t = t .. ", "
+---Writes the call of a message to the log, unless the message is silent, and handles it.
+---@param func ComFunction The message.
+---@param params table<string, integer|string|Time> The parameters of the message, keyed by their names.
+function com.readCall(func, params)
+	if not func.silent then
+		local t = {}
+		for i, param in ipairs(func.params) do
+			table.insert(t, param.name .. "=" .. tostring(params[param.name]))
 		end
-		t = t .. paramN .. "=" .. tostring(param)
+		_Log.write("[COMMUNICATION] Called function: " .. func.name .. "(" .. table.concat(t, ", ") .. ")", Severity.INFO)
 	end
-	if not silent then
-		_Log.write("[COMMUNICATION] Called function: " .. name .. "(" .. t .. ")", Severity.INFO)
-	end
-
-	if name == "nextTick" then
-		-- Nothing to do yet. The server sends this once per second.
-	elseif name == "debugPrint" then
-		print("[LOG] " .. params.message)
-	elseif name == "debugNotify" then
-		if com.caughtUp then
-			_Notifications:post(params.message, Protocol.decodeNotificationColor(params.color))
-		else
-			-- Do not display the notification if this is the initial read, as we might read a lot
-			-- and we don't want to flood the user each time with trash content. This is not TikTok.
-			print("[NOTIFICATION] " .. params.message)
-		end
-	elseif name == "debugHighlightTile" then
-		-- Do not display the highlight when this is the initial read.
-		if com.caughtUp then
-			com.highlightTile(params.stationID, params.x, params.y, params.type)
-		end
-	elseif name == "initStation" then
-		-- Only the ID is needed, e.g. to highlight a tile. The schematics themselves come from the project.
-		-- TODO: Rename stations to schematics in the client
-		com.initObject(com.ids.stations, "station", params.stationN)
-	elseif name == "initTrack" then
-		com.initObject(com.ids.tracks, "track", params.trackN)
-		_Obj:addTrack(params.trackN)
-	elseif name == "initSwitch" then
-		com.initObject(com.ids.switches, "switch", params.switchN)
-		_Obj:addSwitch(params.switchN)
-	elseif name == "initSemaphore" then
-		com.initObject(com.ids.semaphores, "semaphore", params.semaphoreN)
-		_Obj:addSemaphore(params.semaphoreN, {type = params.type})
-	elseif name == "initBlockade" then
-		com.initObject(com.ids.blockades, "blockade", params.blockadeN)
-		_Obj:addBlockade(params.blockadeN, {}) -- TODO: Fill in the blockade data?
-	elseif name == "initVehicle" then
-		com.initObject(com.ids.vehicles, "vehicle", params.vehicleN)
-		_Obj:addVehicle(params.vehicleN)
-	elseif name == "setTrack" then
-		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
-		if track then
-			local occupied, reserved = Protocol.decodeTrackState(params.state)
-			track:setOccupied(occupied)
-			track:setReserved(reserved)
-		end
-	elseif name == "setSwitch" then
-		local switch = _Obj:getSwitch(com.ids.switches[params.switchID])
-		if switch then
-			local state, forced = Protocol.decodeSwitchState(params.state, com.version)
-			switch:setState(state)
-			switch:setForced(forced)
-		end
-	elseif name == "setSemaphore" then
-		local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
-		if semaphore then
-			local speed = Protocol.decodeSpeed(params.speed, false, com.version)
-			if speed then
-				semaphore:setSpeed(speed)
-			else
-				-- A semaphore always has a speed, so the server never sends none here.
-				_Log.write(string.format("[COMMUNICATION] No speed received for semaphore %s, keeping the previous one", semaphore.id), Severity.ERROR)
-			end
-			semaphore:setNext(Protocol.decodeSpeed(params.nextSpeed, true, com.version))
-			local image = Protocol.IMAGE_NAMES[params.state]
-			semaphore:setImage(IMAGE_SPRITES[image] or image)
-		end
-	elseif name == "setBlockade" then
-		local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
-		if blockade then
-			-- The byte is the value of `BlockadeDirection`.
-			blockade:setDirection(params.direction)
-		end
-	elseif name == "setTrackReservation" then
-		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
-		-- Semaphore ID 0 means that the reservation has been cancelled.
-		local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
-		if track then
-			track:setSemaphore(semaphore)
-		end
-	elseif name == "incTrackVehicle" then
-		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
-		local vehicleN = params.vehicleID and com.ids.vehicles[params.vehicleID]
-		if track and vehicleN then
-			track:incVehicle(vehicleN)
-		end
-	elseif name == "decTrackVehicle" then
-		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
-		local vehicleN = params.vehicleID and com.ids.vehicles[params.vehicleID]
-		if track and vehicleN then
-			track:decVehicle(vehicleN)
-		end
-	elseif name == "initTimetable" then
-		com.initObject(com.ids.timetables, "timetable", params.timetableN)
-		_Obj:addTimetable(params.timetableN)
-	elseif name == "setTimetable" then
-		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
-		if timetable then
-			-- The stop count is not needed, as the stops are sent one by one afterwards.
-			timetable:setHeader(Protocol.decodeOptionalText(params.category), Protocol.decodeOptionalText(params.name), Protocol.decodeOptionalText(params.line))
-		end
-	elseif name == "setTimetableStop" then
-		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
-		if timetable then
-			timetable:setStop(params.index, {
-				name = params.name,
-				track = Protocol.decodeOptionalText(params.track),
-				arrival = params.arrival,
-				departure = params.departure,
-				speed = Protocol.decodeOptionalByte(params.speed),
-				km = tonumber(params.km),
-				tracks = Protocol.decodeOptionalByte(params.tracks)
-			})
-		end
-	elseif name == "setTimetableStopProgress" then
-		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
-		if timetable then
-			timetable:setStopProgress(params.index, params.arrivalAct, params.departureAct)
-		end
-	elseif name == "setTimetableCurrentStop" then
-		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
-		if timetable then
-			timetable:setCurrentStation(params.index)
-		end
-	elseif name == "setVehicleTimetable" then
-		local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
-		if vehicle then
-			-- ID 0 means no timetable, and it is never registered.
-			vehicle:setTimetable(com.ids.timetables[params.timetableID])
-		end
-	end
+	func.handle(params)
 end
-function com.initObject(idTable, counter, name)
-	com.counters[counter] = (com.counters[counter] or 0) + 1
-	idTable[com.counters[counter]] = name
+
+---Registers an object of the server under the next ID of its type.
+---@param idTable ComIDToName The IDs of that type of objects.
+---@param name string The name of the object.
+function com.initObject(idTable, name)
+	table.insert(idTable, name)
 end
 
 function com.highlightTile(stationID, x, y, type)
