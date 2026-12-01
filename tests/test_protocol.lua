@@ -3,14 +3,15 @@ local T = dofile("tests/helper.lua")
 package.loaded["Station"] = require("lua.core.class"):derive("Station") -- The real one is tested elsewhere.
 local Objects = require("Objects")
 local Time = require("lua.core.Time")
+local Protocol = require("lua.core.Protocol")
 _Obj = Objects()
 local com = dofile("communication.lua")
 
 local function str(s) return s .. "\0" end
 local function bytes(...) return string.char(...) end
-local function u16(n) return string.char(math.floor(n / 256), n % 256) end
-local function time(t) if not t then return bytes(0xFF, 0xFF, 0xFF) end local n = t:getInt() return string.char(math.floor(n / 65536), math.floor(n / 256) % 256, n % 256) end
-local HEADER = bytes(0x70, 0xA0, 0xE0, 0x07)
+local function u16(n) return string.char(unpack(Protocol.intToBytes(n, 2))) end
+local function time(t) return string.char(unpack(Protocol.intToBytes(Protocol.encodeTime(t), 3))) end
+local HEADER = string.char(unpack(Protocol.HEADER))
 ---Starts a new stream with the given version and feeds the given bytes.
 local function session(version, ...)
 	_Obj:clear()

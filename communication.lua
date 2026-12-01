@@ -1,36 +1,28 @@
 local Severity = require("lua.core.Utils.LogSeverity")
-local Time = require("lua.core.Time")
-local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
-local Speed = require("lua.core.Enums.Speed")
+local Protocol = require("lua.core.Protocol")
 
 local com = {}
 
----@type [integer, integer, integer, integer]
-local COM_VALIDATION_KEY = {0x70, 0xA0, 0xE0, 0x07}
----The newest protocol version this client can read: major, minor.
----Servers with a different major version or a newer minor version may send opcodes this client does not know,
----and as the opcodes do not carry their length, these cannot be skipped.
----@type [integer, integer]
-local COM_SUPPORTED_VERSION = {5, 3}
-
+---A parameter of a message. An `"int"` takes `bytes` bytes, a `"time"` takes 3 bytes (see `Protocol.encodeTime()`),
+---and a `"string"` ends with a `0x00` byte.
 ---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
 ---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?}
 ---@type table<integer, ComFunction>
 local COM_FUNCTIONS = {
-	[0x01] = {
+	[Protocol.Op.PRINT] = {
 		name = "debugPrint",
 		params = {
 			{name = "message", type = "string"}
 		}
 	},
-	[0x02] = {
+	[Protocol.Op.NOTIFY] = {
 		name = "debugNotify",
 		params = {
 			{name = "color", type = "int", bytes = 1},
 			{name = "message", type = "string"}
 		}
 	},
-	[0x03] = {
+	[Protocol.Op.HIGHLIGHT_TILE] = {
 		name = "debugHighlightTile",
 		params = {
 			{name = "stationID", type = "int", bytes = 2},
@@ -39,21 +31,21 @@ local COM_FUNCTIONS = {
 			{name = "type", type = "int", bytes = 1}
 		}
 	},
-	[0x12] = {
+	[Protocol.Op.SET_TRACK] = {
 		name = "setTrack",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "state", type = "int", bytes = 1}
 		}
 	},
-	[0x13] = {
+	[Protocol.Op.SET_SWITCH] = {
 		name = "setSwitch",
 		params = {
 			{name = "switchID", type = "int", bytes = 2},
 			{name = "state", type = "int", bytes = 1}
 		}
 	},
-	[0x14] = {
+	[Protocol.Op.SET_SEMAPHORE] = {
 		name = "setSemaphore",
 		params = {
 			{name = "semaphoreID", type = "int", bytes = 2},
@@ -62,35 +54,35 @@ local COM_FUNCTIONS = {
 			{name = "state", type = "int", bytes = 1}
 		}
 	},
-	[0x15] = {
+	[Protocol.Op.SET_BLOCKADE] = {
 		name = "setBlockade",
 		params = {
 			{name = "blockadeID", type = "int", bytes = 2},
 			{name = "direction", type = "int", bytes = 1}
 		}
 	},
-	[0x21] = {
+	[Protocol.Op.SET_TRACK_RESERVATION] = {
 		name = "setTrackReservation",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "semaphoreID", type = "int", bytes = 2}
 		}
 	},
-	[0x24] = {
+	[Protocol.Op.INC_TRACK_VEHICLE] = {
 		name = "incTrackVehicle",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "vehicleID", type = "int", bytes = 2}
 		}
 	},
-	[0x25] = {
+	[Protocol.Op.DEC_TRACK_VEHICLE] = {
 		name = "decTrackVehicle",
 		params = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "vehicleID", type = "int", bytes = 2}
 		}
 	},
-	[0x30] = {
+	[Protocol.Op.SET_TIMETABLE] = {
 		name = "setTimetable",
 		params = {
 			{name = "timetableID", type = "int", bytes = 2},
@@ -100,7 +92,7 @@ local COM_FUNCTIONS = {
 			{name = "stopCount", type = "int", bytes = 1}
 		}
 	},
-	[0x31] = {
+	[Protocol.Op.SET_TIMETABLE_STOP] = {
 		name = "setTimetableStop",
 		params = {
 			{name = "timetableID", type = "int", bytes = 2},
@@ -114,7 +106,7 @@ local COM_FUNCTIONS = {
 			{name = "tracks", type = "int", bytes = 1}
 		}
 	},
-	[0x32] = {
+	[Protocol.Op.SET_TIMETABLE_STOP_PROGRESS] = {
 		name = "setTimetableStopProgress",
 		params = {
 			{name = "timetableID", type = "int", bytes = 2},
@@ -123,102 +115,72 @@ local COM_FUNCTIONS = {
 			{name = "departureAct", type = "time"}
 		}
 	},
-	[0x33] = {
+	[Protocol.Op.SET_TIMETABLE_CURRENT_STOP] = {
 		name = "setTimetableCurrentStop",
 		params = {
 			{name = "timetableID", type = "int", bytes = 2},
 			{name = "index", type = "int", bytes = 1}
 		}
 	},
-	[0x34] = {
+	[Protocol.Op.SET_VEHICLE_TIMETABLE] = {
 		name = "setVehicleTimetable",
 		params = {
 			{name = "vehicleID", type = "int", bytes = 2},
 			{name = "timetableID", type = "int", bytes = 2}
 		}
 	},
-	[0xF0] = {
+	[Protocol.Op.INIT_SCHEMATIC] = {
 		name = "initStation",
 		params = {
 			{name = "stationN", type = "string"}
 		}
 	},
-	[0xF2] = {
+	[Protocol.Op.INIT_TRACK] = {
 		name = "initTrack",
 		params = {
 			{name = "trackN", type = "string"}
 		}
 	},
-	[0xF3] = {
+	[Protocol.Op.INIT_SWITCH] = {
 		name = "initSwitch",
 		params = {
 			{name = "switchN", type = "string"}
 		}
 	},
-	[0xF4] = {
+	[Protocol.Op.INIT_SEMAPHORE] = {
 		name = "initSemaphore",
 		params = {
 			{name = "semaphoreN", type = "string"},
 			{name = "type", type = "int", bytes = 1}
 		}
 	},
-	[0xF5] = {
+	[Protocol.Op.INIT_BLOCKADE] = {
 		name = "initBlockade",
 		params = {
 			{name = "blockadeN", type = "string"}
 		}
 	},
-	[0xF6] = {
+	[Protocol.Op.INIT_VEHICLE] = {
 		name = "initVehicle",
 		params = {
 			{name = "vehicleN", type = "string"}
 		}
 	},
-	[0xF7] = {
+	[Protocol.Op.INIT_TIMETABLE] = {
 		name = "initTimetable",
 		params = {
 			{name = "timetableN", type = "string"}
 		}
 	},
-	[0xFF] = {
+	[Protocol.Op.NEXT_TICK] = {
 		name = "nextTick",
 		params = {},
 		silent = true
 	}
 }
-local COM_IMAGES = {
-	[0x00] = "uszk",
-	[0x01] = "s1",
-	[0x02] = "s2",
-	[0x03] = "s3",
-	[0x04] = "s4",
-	[0x05] = "s5",
-	[0x06] = "s6",
-	[0x07] = "s7",
-	[0x08] = "s8",
-	[0x09] = "s9",
-	[0x0A] = "s10",
-	[0x0B] = "s11",
-	[0x0C] = "s12",
-	[0x0D] = "s13",
-	[0x21] = "s1a",
-	[0x2A] = "s10a",
-	[0x2B] = "s11a",
-	[0x2C] = "s12a",
-	[0x2D] = "s13a",
-	[0x41] = "s1", -- TODO: Shape signals should have their own sprites
-	[0x42] = "s2",
-	[0x43] = "s10",
-	[0x80] = "ms1",
-	[0x81] = "ms2",
-	[0xFF] = "sz"
-}
-
-local COM_BLOCKADES = {
-	[0x00] = BlockadeDirection.FORWARD,
-	[0x01] = BlockadeDirection.BACKWARD,
-	[0xFF] = BlockadeDirection.OFF
-}
+---The sprites shown for the images which have none of their own (see `Protocol.IMAGE_NAMES`).
+-- TODO: Shape signals should have their own sprites
+local IMAGE_SPRITES = {sr1 = "s1", sr2 = "s2", sr3 = "s10"}
 
 ---@type string?
 com.path = nil -- Full path to the log file that is being read
@@ -356,7 +318,7 @@ function com.readByte(b)
 	elseif com.readData.step == "validate" then
 		com.readData.byteCounter = com.readData.byteCounter + 1
 		-- check if the byte is correct
-		local expectedByte = COM_VALIDATION_KEY[com.readData.byteCounter]
+		local expectedByte = Protocol.HEADER[com.readData.byteCounter]
 		if bv ~= expectedByte then
 			_Log.write("[COMMUNICATION] Verification failed! (" .. bv .. " != " .. expectedByte .. ")", Severity.ERROR)
 			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(com.path) .. "` nie jest plikiem logu serwera.")
@@ -376,9 +338,9 @@ function com.readByte(b)
 		-- end once 4 bytes were read
 		if com.readData.byteCounter == 4 then
 			_Log.write(string.format("[COMMUNICATION] Server version: %s.%s.%s/%s", com.version[1], com.version[2], com.version[3], com.version[4]), Severity.INFO)
-			if com.version[1] ~= COM_SUPPORTED_VERSION[1] or com.version[2] > COM_SUPPORTED_VERSION[2] then
-				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]), Severity.ERROR)
-				_UI.bottomPane:setStatus("Błąd! (Wersja)", {1, 0, 0}, string.format("Serwer używa protokołu %s.%s, a klient obsługuje najwyżej %s.%s. Zaktualizuj klienta!", com.version[1], com.version[2], COM_SUPPORTED_VERSION[1], COM_SUPPORTED_VERSION[2]))
+			if not Protocol.canRead(com.version) then
+				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", com.version[1], com.version[2], Protocol.VERSION[1], Protocol.VERSION[2]), Severity.ERROR)
+				_UI.bottomPane:setStatus("Błąd! (Wersja)", {1, 0, 0}, string.format("Serwer używa protokołu %s.%s, a klient obsługuje najwyżej %s.%s. Zaktualizuj klienta!", com.version[1], com.version[2], Protocol.VERSION[1], Protocol.VERSION[2]))
 				com.readData.step = "unsupported"
 				return
 			end
@@ -406,24 +368,15 @@ function com.readByte(b)
 		local param = func.params[com.readData.paramCounter]
 		local paramFinish = false
 
-		if param.type == "int" then
+		if param.type == "int" or param.type == "time" then
+			-- Integers come the highest byte first.
 			com.readData.byteCounter = com.readData.byteCounter + 1
-			if not com.readData.params[com.readData.paramCounter] then
-				com.readData.params[com.readData.paramCounter] = 0
-			end
-			com.readData.params[com.readData.paramCounter] = com.readData.params[com.readData.paramCounter] + (bv * (256 ^ (param.bytes - com.readData.byteCounter)))
-			if com.readData.byteCounter == param.bytes then
-				paramFinish = true -- if read all the bytes, finish
-			end
-
-		elseif param.type == "time" then
-			-- Time is always sent as 3 bytes: the number of seconds since 00:00 of day 0, or FF FF FF if there is no time.
-			com.readData.byteCounter = com.readData.byteCounter + 1
-			local seconds = (com.readData.params[com.readData.paramCounter] or 0) * 256 + bv
-			com.readData.params[com.readData.paramCounter] = seconds
-			if com.readData.byteCounter == 3 then
-				-- `Time` normalizes the seconds into days, hours, minutes and seconds.
-				com.readData.params[com.readData.paramCounter] = seconds ~= 0xFFFFFF and Time({s = seconds}) or nil
+			local n = (com.readData.params[com.readData.paramCounter] or 0) * 256 + bv
+			com.readData.params[com.readData.paramCounter] = n
+			if com.readData.byteCounter == (param.type == "time" and 3 or param.bytes) then
+				if param.type == "time" then
+					com.readData.params[com.readData.paramCounter] = Protocol.decodeTime(n)
+				end
 				paramFinish = true
 			end
 
@@ -505,37 +458,36 @@ function com.readCall(name, params, silent)
 	elseif name == "setTrack" then
 		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
 		if track then
-			track:setOccupied(_Utils.getBit(params.state, 1))
-			track:setReserved(_Utils.getBit(params.state, 2))
+			local occupied, reserved = Protocol.decodeTrackState(params.state)
+			track:setOccupied(occupied)
+			track:setReserved(reserved)
 		end
 	elseif name == "setSwitch" then
 		local switch = _Obj:getSwitch(com.ids.switches[params.switchID])
 		if switch then
-			local state = _Utils.getBit(params.state, 1)
-			-- Before protocol 5.2, the state bit was set for the "-" position.
-			if com.version[1] == 5 and com.version[2] < 2 then
-				state = not state
-			end
+			local state, forced = Protocol.decodeSwitchState(params.state, com.version)
 			switch:setState(state)
-			switch:setForced(_Utils.getBit(params.state, 5))
+			switch:setForced(forced)
 		end
 	elseif name == "setSemaphore" then
 		local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
 		if semaphore then
-			local speed = com.byteToSpeed(params.speed, false)
+			local speed = Protocol.decodeSpeed(params.speed, false, com.version)
 			if speed then
 				semaphore:setSpeed(speed)
 			else
 				-- A semaphore always has a speed, so the server never sends none here.
 				_Log.write(string.format("[COMMUNICATION] No speed received for semaphore %s, keeping the previous one", semaphore.id), Severity.ERROR)
 			end
-			semaphore:setNext(com.byteToSpeed(params.nextSpeed, true))
-			semaphore:setImage(COM_IMAGES[params.state])
+			semaphore:setNext(Protocol.decodeSpeed(params.nextSpeed, true, com.version))
+			local image = Protocol.IMAGE_NAMES[params.state]
+			semaphore:setImage(IMAGE_SPRITES[image] or image)
 		end
 	elseif name == "setBlockade" then
 		local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
 		if blockade then
-			blockade:setDirection(com.blockadeDirFromHex(params.direction))
+			-- The byte is the value of `BlockadeDirection`.
+			blockade:setDirection(params.direction)
 		end
 	elseif name == "setTrackReservation" then
 		local track = _Obj:getTrack(com.ids.tracks[params.trackID])
@@ -563,19 +515,19 @@ function com.readCall(name, params, silent)
 		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
 		if timetable then
 			-- The stop count is not needed, as the stops are sent one by one afterwards.
-			timetable:setHeader(com.emptyToNil(params.category), com.emptyToNil(params.name), com.emptyToNil(params.line))
+			timetable:setHeader(Protocol.decodeOptionalText(params.category), Protocol.decodeOptionalText(params.name), Protocol.decodeOptionalText(params.line))
 		end
 	elseif name == "setTimetableStop" then
 		local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
 		if timetable then
 			timetable:setStop(params.index, {
 				name = params.name,
-				track = com.emptyToNil(params.track),
+				track = Protocol.decodeOptionalText(params.track),
 				arrival = params.arrival,
 				departure = params.departure,
-				speed = params.speed ~= 0 and params.speed or nil,
+				speed = Protocol.decodeOptionalByte(params.speed),
 				km = tonumber(params.km),
-				tracks = params.tracks ~= 0 and params.tracks or nil
+				tracks = Protocol.decodeOptionalByte(params.tracks)
 			})
 		end
 	elseif name == "setTimetableStopProgress" then
@@ -596,51 +548,9 @@ function com.readCall(name, params, silent)
 		end
 	end
 end
----Turns a speed byte of the `setSemaphore` message into a speed: `math.huge` for Vmax, `Speed.DIM` for a dimmed semaphore, or `nil` for none.
----Since protocol 5.3, both speeds are encoded the same way: `0xFD` - dimmed, `0xFE` - Vmax, `0xFF` - none.
----Before, Vmax was `0x01` as the speed and `0xFF` as the next speed, and `0xFF` was also the dimmed speed.
----As the next speed, `0xFF` could also mean a dimmed semaphore or none, which cannot be told apart, so it is taken as Vmax.
----@param byte integer The byte.
----@param isNext boolean Whether this is the next speed.
----@return integer?
-function com.byteToSpeed(byte, isNext)
-	if com.version[1] == 5 and com.version[2] < 3 then
-		if byte == 0xFF then
-			return isNext and math.huge or Speed.DIM
-		elseif byte == 0x01 and not isNext then
-			return math.huge
-		end
-		return byte
-	end
-	if byte == 0xFF then
-		return nil
-	elseif byte == 0xFE then
-		return math.huge
-	elseif byte == 0xFD then
-		return Speed.DIM
-	end
-	return byte
-end
-
-
----Returns `nil` if the given string is empty, or the string itself otherwise.
----The server sends empty strings for absent text values.
----@param str string The string to be checked.
----@return string?
-function com.emptyToNil(str)
-	return str ~= "" and str or nil
-end
-
 function com.initObject(idTable, counter, name)
 	com.counters[counter] = (com.counters[counter] or 0) + 1
 	idTable[com.counters[counter]] = name
-end
-
----Returns the blockade direction from its hex code.
----@param direction integer The direction code.
----@return BlockadeDirection
-function com.blockadeDirFromHex(direction)
-	return COM_BLOCKADES[direction]
 end
 
 function com.highlightTile(stationID, x, y, type)
