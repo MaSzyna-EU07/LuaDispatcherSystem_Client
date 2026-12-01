@@ -155,6 +155,7 @@ T.test("all sections of the right pane are built, with the inputs named after th
 		assert(pane.widgets[field], field)
 	end
 	assert(pane.widgets.trackID.value == "" and pane.widgets.semaphoreType.value == "0")
+	assert(pane.widgets.maxSpeed.value == "", "a speed which is not set is shown like Vmax: " .. tostring(pane.widgets.maxSpeed.value))
 	pane:removeAllSettings()
 	assert(next(pane.widgets) == nil and #pane.headers == 0)
 end)

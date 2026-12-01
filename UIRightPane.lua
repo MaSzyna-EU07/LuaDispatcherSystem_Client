@@ -25,7 +25,7 @@ local FIELD_TYPES = {
 	},
 	speed = {
 		read = function(pane, text) return tonumber(text) or math.huge end,
-		show = function(pane, value) return value ~= math.huge and tostring(value) or "" end,
+		show = function(pane, value) return value and value ~= math.huge and tostring(value) or "" end,
 	},
 	semaphoreType = {
 		read = function(pane, text) return tonumber(text) or 0 end,
