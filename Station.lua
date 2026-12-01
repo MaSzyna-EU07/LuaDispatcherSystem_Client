@@ -7,6 +7,7 @@ local Pathfinder = require("lua.core.Pathfinder.Pathfinder")
 local PathMode = require("lua.core.Enums.PathMode")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 local TimetableStopState = require("lua.core.Enums.TimetableStopState")
+local Protocol = require("lua.core.Protocol")
 
 ---Colors of the station timetable rows, depending on the state of the train's stop at that station.
 ---@type table<TimetableStopState, [number, number, number]>
@@ -844,10 +845,10 @@ function Station:handleRightClick()
 					self:sync()
 					if track1 and track2 then
 						-- Pathfind by two tracks. Fancy!
-						_Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. (self.activeMode == PathMode.TRAIN and "t" or "s"))
+						_Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 					else
 						-- Pathfind the old way, by coordinates.
-						_Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. (self.activeMode == PathMode.TRAIN and "t" or "s"))
+						_Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 					end
 					_Notifications:post("Sent pathfinding request.", NotificationColor.GRAY)
 				end

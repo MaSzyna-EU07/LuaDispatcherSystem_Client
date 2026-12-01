@@ -426,7 +426,7 @@ function com.readCall(name, params, silent)
 		print("[LOG] " .. params.message)
 	elseif name == "debugNotify" then
 		if com.caughtUp then
-			_Notifications:post(params.message, NotificationColorID[params.color])
+			_Notifications:post(params.message, Protocol.decodeNotificationColor(params.color))
 		else
 			-- Do not display the notification if this is the initial read, as we might read a lot
 			-- and we don't want to flood the user each time with trash content. This is not TikTok.
