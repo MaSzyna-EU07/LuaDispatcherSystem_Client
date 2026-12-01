@@ -1,6 +1,5 @@
 -- Protocol parser: header and version, value decoding and the object messages, on hand-made byte streams.
 local T = dofile("tests/helper.lua")
-package.loaded["Station"] = require("lua.core.class"):derive("Station") -- The real one is tested elsewhere.
 local Objects = require("Objects")
 local Time = require("lua.core.Time")
 local Protocol = require("lua.core.Protocol")

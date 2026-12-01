@@ -1,6 +1,5 @@
 local Class = require("lua.core.class")
 local Blockade = require("lua.Blockade")
-local Station = require("Station") -- TODO: Rename stations to schematics in the client
 local Timetable = require("lua.core.Timetable")
 local Track = require("lua.Track")
 local Switch = require("lua.Switch")
@@ -15,8 +14,6 @@ local Objects = Class:derive("Objects")
 function Objects:new()
     ---@type table<string, Blockade>
     self.blockades = {}
-    ---@type table<string, Station>
-    self.stations = {}
     ---@type table<string, Timetable>
     self.timetables = {}
     -- Keys for `tracks`, `switches` and `semaphores` are guaranteed to be lowercase.
@@ -33,7 +30,6 @@ end
 ---Removes all data from the simulation.
 function Objects:clear()
 	_Utils.emptyTable(self.blockades)
-	_Utils.emptyTable(self.stations)
 	_Utils.emptyTable(self.timetables)
 	_Utils.emptyTable(self.tracks)
 	_Utils.emptyTable(self.switches)
@@ -49,15 +45,6 @@ end
 function Objects:addBlockade(id, data)
     self.blockades[id] = Blockade(id, data)
     return self.blockades[id]
-end
-
----Adds a station to the station list. The index is the station name, e.g. "Sulejówek Miłosna".
----Returns the created object.
----@param id string The station ID (its full name).
----@return Station
-function Objects:addStation(id)
-    self.stations[id] = Station(id)
-    return self.stations[id]
 end
 
 ---Adds an empty timetable to the timetable list, unless it already exists. The index is the timetable name, e.g. "ROJ55101".
@@ -119,21 +106,6 @@ end
 function Objects:assertGetBlockade(name)
 	local blockade = assert(self:getBlockade(name), "Tried to access a nonexistent blockade: " .. tostring(name))
     return blockade
-end
-
----Returns a Station based on its simulation name, or `nil` if it's not found.
----@param name string Station ID.
----@return Station?
-function Objects:getStation(name)
-	return self.stations[name]
-end
-
----Returns a Station based on its simulation name, or throws an error if it's not found.
----@param name string Station ID.
----@return Station
-function Objects:assertGetStation(name)
-	local station = assert(self:getStation(name), "Tried to access a nonexistent station: " .. tostring(name))
-    return station
 end
 
 ---Returns a Timetable based on its name (number), or `nil` if it's not found or no name is given.
@@ -231,12 +203,6 @@ end
 ---@return string[]
 function Objects:getBlockadeList()
 	return _Utils.tableGetSortedKeys(self.blockades)
-end
-
----Returns a list of station IDs, sorted alphabetically.
----@return string[]
-function Objects:getStationList()
-	return _Utils.tableGetSortedKeys(self.stations)
 end
 
 ---Returns a list of timetable IDs, sorted alphabetically.

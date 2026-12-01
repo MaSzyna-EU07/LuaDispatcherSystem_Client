@@ -1,6 +1,5 @@
 -- Connection to the server's log file: the status shown to the user, reading errors and notifications.
 local T = dofile("tests/helper.lua")
-package.loaded["Station"] = require("lua.core.class"):derive("Station") -- The real one is tested elsewhere.
 local Objects = require("Objects")
 _Obj = Objects()
 local com = dofile("communication.lua")

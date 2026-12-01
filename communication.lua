@@ -438,8 +438,9 @@ function com.readCall(name, params, silent)
 			com.highlightTile(params.stationID, params.x, params.y, params.type)
 		end
 	elseif name == "initStation" then
+		-- Only the ID is needed, e.g. to highlight a tile. The schematics themselves come from the project.
+		-- TODO: Rename stations to schematics in the client
 		com.initObject(com.ids.stations, "station", params.stationN)
-		_Obj:addStation(params.stationN)
 	elseif name == "initTrack" then
 		com.initObject(com.ids.tracks, "track", params.trackN)
 		_Obj:addTrack(params.trackN)
