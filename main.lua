@@ -98,19 +98,25 @@ function love.keypressed(key)
 		-- Windows clipboards use \r\n line endings.
 		local text = _Utils.strTrim(love.system.getClipboardText():gsub("\r", ""))
 		local lines = _Utils.strSplit(text, "\n")
-		if _Utils.strStartsWith(text, "trainset") then
-			-- Prepare and send a "spawn trainset" command.
-			local trainset = _Utils.strJoin(lines, " ")
-			if trainset:match("%S") then
-				_Com.sendCommand("st " .. trainset)
-				_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
+		local trainset = nil
+		for i, line in ipairs(lines) do
+			line = _Utils.strTrim(line)
+			if _Utils.strStartsWith(line, "trainset") then
+				trainset = line
+			elseif line == "endtrainset" then
+				if trainset and trainset:match("%S") then
+					_Com.sendCommand("st " .. trainset .. " endtrainset")
+					_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
+					trainset = nil
+				end
+			elseif line ~= "" and not _Utils.strStartsWith(line, "#") then
+				if trainset then
+					trainset = trainset .. " " .. line
+				else
+					_Com.sendCommand(line)
+					_Notifications:post("Wysłano komendę: `" .. line .. "`")
+				end
 			end
-		else
-			-- Send commands as they are.
-			for i, line in ipairs(lines) do
-				_Com.sendCommand(line)
-			end
-			_Notifications:post(string.format("Wysłano %s komend", #lines), NotificationColor.GREEN)
 		end
 	end
 end
