@@ -29,6 +29,26 @@ luajit tests/run.lua
 
 The end-to-end test of the server and the client lives in the server repository (`tests/test_e2e.lua`).
 
+# Tools
+
+The `tools` folder holds snapshots, which print what the client has computed always in the same order, to compare the behavior before and after a change which the tests do not cover. Run them from the repository root:
+
+- `luajit tools/snapshot_log.lua <file.dsl>` reads a log file of the server with the parser of the client and prints the objects, the IDs, the notifications and the log it has produced.
+- `luajit tools/snapshot_rightpane.lua` records what the right pane builds, shows and writes to the tiles for one tile, two same tiles and two different ones. Its stand-in for the UI only records the widgets, so it has to follow the calls the right pane makes to the UI.
+
+Take a snapshot before the change, make the change, take it again and compare:
+
+```
+luajit tools/snapshot_log.lua logs/lk2dev.dsl > before.txt
+# ...the change...
+luajit tools/snapshot_log.lua logs/lk2dev.dsl > after.txt
+diff before.txt after.txt
+```
+
+A refactor should give no difference at all. It is worth making sure that a snapshot sees the change at all: break the changed code on purpose once and check that the snapshot differs.
+
+The server has snapshots of the indexes and of the run-arounds of a project, a way to replay a moment of a session, and a check of the types with the Lua language server, which can check this repository too (see "Tools" in its README).
+
 # Quick primer
 
 The interface is something I will not really describe. It's really complicated, barebones and buggy.
