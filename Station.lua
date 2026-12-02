@@ -24,6 +24,9 @@ local TIMETABLE_LATE_COLOR = {1, 0.3, 0.3}
 ---Color of a time in the station timetable if the train has arrived or departed early.
 local TIMETABLE_EARLY_COLOR = {0, 1, 1}
 
+---CORE's `Tile` calls the schematic it is on `Schematic`, after the class of the server. In the client, that is the editor's `Station`.
+---@alias Schematic Station
+
 ---@class Station : Class
 ---@overload fun(name, shortcut): Station
 local Station = class:derive("Station")
@@ -125,7 +128,7 @@ function Station:update(dt)
 	-- Update the pathfinder test.
 	if self.pathfinderTest then
 		local tile = self.pathfinderTest:getNextUnexploredTile()
-		self.pathTest = self.pathfinderTest:getPath(tile)
+		self.pathTest = tile and self.pathfinderTest:getPath(tile)
 		local result = self.pathfinderTest:findPathStep()
 		if result ~= nil then
 			if result then
