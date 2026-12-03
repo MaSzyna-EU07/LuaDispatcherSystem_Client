@@ -26,6 +26,7 @@ local V51 = bytes(0x05, 0x01, 0x00, 0xFF)
 local V52 = bytes(0x05, 0x02, 0x00, 0xFF)
 local V53 = bytes(0x05, 0x03, 0x00, 0xFF)
 local V54 = bytes(0x05, 0x04, 0x00, 0xFF)
+local V55 = bytes(0x05, 0x05, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -36,24 +37,26 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V54)
 	assert(com.readData.step == "function")
+	session(V55)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x05, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.5 must be rejected")
+	session(bytes(0x05, 0x06, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.6 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
 
-T.test("5.4: the time and the seed are read, the messages for replaying a session are read and skipped", function()
+T.test("5.4 and 5.5: the time and the seed are read, the messages for replaying a session are read and skipped", function()
 	local shown = {}
 	local setTime = _UI.bottomPane.setTime
 	_UI.bottomPane.setTime = function(_, time) table.insert(shown, time and time:str() or "-") end
-	session(V54, bytes(0x04), str("12345"), bytes(0x05, 0x00, 0x8C, 0xA0))
+	session(V55, bytes(0x04), str("12345"), bytes(0x05, 0x00, 0x8C, 0xA0))
 	assert(com.randomSeed == "12345")
 	assert(com.time and com.time:str() == "10:00" and shown[#shown] == "10:00", tostring(shown[#shown]))
-	-- INIT_SIM_EVENT, INIT_VEHICLE, SIM_EVENT, SCENERY_SCRIPT_RESUMED, CLIENT_COMMAND, SIM_VEHICLE_NAME, SIM_MEMCELL_VALUE, SIM_EVENT_EXISTS, DISPATCH_SIM_EVENT, SEND_VEHICLE_COMMAND,
+	-- INIT_SIM_EVENT, INIT_VEHICLE, SIM_EVENT, SIM_EVENT_END, SCENERY_SCRIPT_RESUMED, CLIENT_COMMAND, SIM_VEHICLE_NAME, SIM_MEMCELL_VALUE, SIM_EVENT_EXISTS, DISPATCH_SIM_EVENT, SEND_VEHICLE_COMMAND,
 	-- UPDATE_SIM_MEMCELL and SPAWN_TRAINSET, and then a message the client needs, which must still be read right.
-	feed(bytes(0xF8), str("loop"), bytes(0xF6), str("v1"), bytes(0x40), u16(1), u16(1), bytes(0x00), bytes(0x41),
+	feed(bytes(0xF8), str("loop"), bytes(0xF6), str("v1"), bytes(0x40), u16(1), u16(1), bytes(0x00), bytes(0x46), bytes(0x41),
 		bytes(0x42), str("s A 1"), bytes(0x43), u16(1), str("ROJ1"), bytes(0x44), str("cell"), str("x"), str("1"), str(""),
 		bytes(0x45), str("ev"), bytes(0x01), bytes(0x50), u16(1), u16(0), str("0"), bytes(0x51), u16(1), str("Shunt"), str("0"), str("0"),
 		bytes(0x52), str("cell"), str(""), str("2"), str(""), bytes(0x53), str("trainset ..."), bytes(0xF7), str("B"))

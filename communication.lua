@@ -285,6 +285,12 @@ local COM_FUNCTIONS = {
 		silent = true,
 		handle = function(params) end,
 	},
+	[Protocol.Op.SIM_EVENT_END] = {
+		name = "simEventEnd",
+		params = {},
+		silent = true,
+		handle = function(params) end,
+	},
 	[Protocol.Op.SCENERY_SCRIPT_RESUMED] = {
 		name = "sceneryScriptResumed",
 		params = {},
