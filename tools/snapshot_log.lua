@@ -20,6 +20,8 @@ _Obj = Objects()
 local com = dofile("communication.lua")
 _Com = com
 
+-- The whole file at once, not in portions as in the interface.
+com.FRAME_BUDGET = math.huge
 com.init(arg[1], false)
 -- A second read, as the client does each frame: the data written since is new, so notifications are posted.
 com.update(0)

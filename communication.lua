@@ -3,6 +3,16 @@ local Protocol = require("lua.core.Protocol")
 
 local com = {}
 
+---How long the reading of the log file may take in one frame, in seconds. What is left is read in the next frames,
+---so that a big log file (e.g. on connecting) does not stop the interface.
+com.FRAME_BUDGET = 0.008
+---How many bytes are read between the checks of the time taken.
+com.CHUNK_SIZE = 4096
+---How many bytes left to read are shown as catching up, e.g. after the simulator has stood while spawning a trainset.
+local BACKLOG_SHOWN = 64 * 1024
+---After how many seconds without a tick of the server it is shown. The server sends one each second of the simulation time.
+local TICK_TIMEOUT = 3
+
 ---The sprites shown for the images which have none of their own (see `Protocol.IMAGE_NAMES`).
 -- TODO: Shape signals should have their own sprites
 local IMAGE_SPRITES = {sr1 = "s1", sr2 = "s2", sr3 = "s10"}
@@ -459,7 +469,8 @@ local COM_FUNCTIONS = {
 		params = {},
 		silent = true,
 		handle = function(params)
-			-- Nothing to do yet. The server sends this once per second.
+			-- The server sends this once per second of the simulation time.
+			com.lastTickAt = com.now()
 		end,
 	}
 }
@@ -481,6 +492,24 @@ com.caughtUp = nil
 ---Whether the missing log file has been reported already, so that it is not reported in every frame while waiting for it.
 ---@type boolean
 com.fileMissingReported = nil
+---The bytes read from the log file and not handled yet, from `pendingPos` on. See `com.FRAME_BUDGET`.
+---@type string
+com.pending = nil
+---@type integer
+com.pendingPos = nil
+---How many bytes of the log file have been handled.
+---@type integer
+com.handled = nil
+---How many bytes the log file had when it was first read. Until they are handled, the data is old, see `com.caughtUp`.
+---@type integer?
+com.initialSize = nil
+---When the last tick of the server (or the connection) has been read, see `com.now()`.
+---@type number?
+com.lastTickAt = nil
+---The status last shown on the bottom pane by `com.updateStatus()`, so that it is not set again in every frame.
+---The texts are short, as the label is narrow; the tooltips tell more.
+---@type string?
+com.shownStatus = nil
 
 ---Contains all byte parsing state.
 ---
@@ -518,8 +547,21 @@ function com.reset()
 	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
 	com.time = nil
 	com.randomSeed = nil
+	com.pending = ""
+	com.pendingPos = 1
+	com.handled = 0
+	com.initialSize = nil
+	com.lastTickAt = nil
+	com.shownStatus = nil
 end
 com.reset()
+
+---Returns the real time in seconds, for the time since the last tick of the server.
+---@return number
+function com.now()
+	local time = love and love.timer and love.timer.getTime and love.timer.getTime()
+	return type(time) == "number" and time or os.time()
+end
 
 ---Initializes the communication with the server.
 ---@param path string Path to the MaSzyna's main directory where the server runs. if `findRecent` is true. Must have a trailing slash if `findRecent` is `true`. If `findRecent` is `false`, specifies the path to the `.dsl` log file.
@@ -603,14 +645,57 @@ function com.readBytesFromLog()
 		end
 	end
 	local bytes = com.file:read("*a")
-	for i = 1, #bytes do
-		com.readByte(bytes:sub(i, i))
-	end
 	if #bytes > 0 then
 		_Log.write("[COMMUNICATION] Read " .. #bytes .. " bytes", Severity.INFO)
+		-- Drop what has been handled already, so that the pending data does not keep growing.
+		com.pending = com.pending:sub(com.pendingPos) .. bytes
+		com.pendingPos = 1
 	end
-	-- Everything the file contained has been read: the following data is new.
-	com.caughtUp = true
+	-- What the file contains when it is first read is old; what comes later is new.
+	com.initialSize = com.initialSize or #com.pending
+	local started = os.clock()
+	while com.pendingPos <= #com.pending do
+		local last = math.min(com.pendingPos + com.CHUNK_SIZE - 1, #com.pending)
+		for i = com.pendingPos, last do
+			com.readByte(com.pending:sub(i, i))
+		end
+		com.handled = com.handled + last - com.pendingPos + 1
+		com.pendingPos = last + 1
+		com.caughtUp = com.caughtUp or com.handled >= com.initialSize
+		if os.clock() - started >= com.FRAME_BUDGET then
+			break
+		end
+	end
+	com.caughtUp = com.caughtUp or com.handled >= com.initialSize
+	com.updateStatus()
+end
+
+---Shows the state of reading the log file on the bottom pane, once the server is connected: loading what the file contained
+---when it was opened, catching up with a lot of data written at once, waiting for a tick, or connected.
+function com.updateStatus()
+	if com.readData.step ~= "function" and com.readData.step ~= "param" then
+		return
+	end
+	local left = #com.pending - com.pendingPos + 1
+	local text, color, tooltip
+	if not com.caughtUp then
+		local percent = math.floor(com.handled / math.max(com.initialSize or 1, 1) * 100)
+		text, color = string.format("Wczytywanie %d%%", percent), {1, 1, 0}
+		tooltip = string.format("Wczytano %d z %d KB logu `%s`.", math.floor(com.handled / 1024), math.floor((com.initialSize or 0) / 1024), tostring(com.path))
+	elseif left > BACKLOG_SHOWN then
+		text, color = string.format("Zaległe %d KB", math.ceil(left / 1024)), {1, 1, 0}
+		tooltip = "Serwer zapisał naraz dużo danych, np. po postawieniu składu, i są one wczytywane."
+	elseif com.lastTickAt and com.now() - com.lastTickAt > TICK_TIMEOUT then
+		local seconds = math.floor(com.now() - com.lastTickAt)
+		text, color = string.format("Brak taktu %d s", seconds), {1, 1, 0}
+		tooltip = string.format("Serwer nie zapisał taktu od %d s. Symulator jest wyłączony, wstrzymany albo zajęty wykonywaniem komendy.", seconds)
+	else
+		text, color, tooltip = "Połączono!", {0, 1, 0}, "Plik: `" .. tostring(com.path) .. "`"
+	end
+	if text ~= com.shownStatus then
+		com.shownStatus = text
+		_UI.bottomPane:setStatus(text, color, tooltip)
+	end
 end
 
 function com.readByte(b)
@@ -647,7 +732,8 @@ function com.readByte(b)
 				com.readData.step = "unsupported"
 				return
 			end
-			_UI.bottomPane:setStatus("Połączono!", {0, 1, 0}, "Plik: `" .. tostring(com.path) .. "`")
+			-- The status is shown by `com.updateStatus()`. The time without a tick is counted from here until the first tick.
+			com.lastTickAt = com.now()
 			com.readData.step = "function"
 		end
 	elseif com.readData.step == "function" then

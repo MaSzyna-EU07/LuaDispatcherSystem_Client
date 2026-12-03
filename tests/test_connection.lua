@@ -70,5 +70,61 @@ T.test("notifications: old ones are only printed, new ones are shown", function(
 	assert(#T.notifications == 1 and T.notifications[1] == "new", tostring(T.notifications[1]))
 end)
 
+T.test("a big log file is read in portions: the progress is shown, its old notifications are not", function()
+	reset()
+	local budget, chunk = com.FRAME_BUDGET, com.CHUNK_SIZE
+	com.FRAME_BUDGET, com.CHUNK_SIZE = 0, 16
+	local data = HEADER
+	for i = 1, 20 do data = data .. notify("old " .. i) end
+	write(data)
+	com.init(path, false)
+	local frames = 1
+	while not com.caughtUp do
+		com.update(0)
+		frames = frames + 1
+		assert(frames < 100, "the file is never read through")
+	end
+	assert(frames > 3, "read in " .. frames .. " frames")
+	assert(#T.notifications == 0, "a notification from before the connection must not be shown")
+	assert(count(statuses, "Wczytywanie ") >= 3 and statuses[#statuses] == "Połączono!", table.concat(statuses, ", "))
+	write(notify("new"), "ab")
+	com.update(0)
+	assert(#T.notifications == 1 and T.notifications[1] == "new", tostring(T.notifications[1]))
+	-- A lot of data written at once is shown as catching up.
+	local more = {}
+	for i = 1, 10000 do more[i] = notify("burst") end
+	write(table.concat(more), "ab")
+	com.update(0)
+	assert(statuses[#statuses]:find("Zaległe ", 1, true), tostring(statuses[#statuses]))
+	com.FRAME_BUDGET, com.CHUNK_SIZE = budget, chunk
+	for i = 1, 100 do
+		com.update(0)
+	end
+	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
+end)
+
+T.test("the time without a tick of the server is shown, and a tick clears it", function()
+	reset()
+	local now = com.now
+	local clock = 1000
+	com.now = function() return clock end
+	write(HEADER)
+	com.init(path, false)
+	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
+	clock = 1002
+	com.update(0)
+	assert(statuses[#statuses] == "Połączono!", "3 s may pass without a tick")
+	clock = 1005
+	com.update(0)
+	assert(statuses[#statuses] == "Brak taktu 5 s", tostring(statuses[#statuses]))
+	local shown = #statuses
+	com.update(0)
+	assert(#statuses == shown, "the same status is not set again in every frame")
+	write(bytes(0xFF), "ab")
+	com.update(0)
+	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
+	com.now = now
+end)
+
 os.remove(path)
 T.finish()
