@@ -28,8 +28,18 @@ function UIBottomPane:new(ui)
 	self.ui:addButton("bottom", nil, "Busy", 38, 0, 2, 1, self, function() self:sendToCurrentTrack("busy") end)
 	self.ui:addLabel("bottom", nil, "Komenda:", 41, 0, 4, 1)
 	self.ui:addInput("bottom", "command", 45, 0, 7, 1, self, nil, self.sendCommand)
+	self.ui:addLabel("bottom", nil, "Czas:", 53, 0, 3, 1)
+	self.timeLabel = self.ui:addLabel("bottom", "simTime", "", 56, 0, 4, 1)
 
 	self:setStatus("Nieaktywna...", {0.6, 0.6, 0.6})
+	self:setTime(nil)
+end
+
+---Sets the displayed simulation time on the bottom UI pane.
+---@param time Time? The time, or `nil` if it is not known (e.g. not connected).
+function UIBottomPane:setTime(time)
+	self.timeLabel.label = time and time:str() or "--:--"
+	self.timeLabel.tip = time and time.d > 0 and string.format("Dzień %s", time.d + 1) or nil
 end
 
 ---Sets the displayed communication status on the bottom UI pane.

@@ -5,7 +5,7 @@ _Obj = Objects()
 local com = dofile("communication.lua")
 
 local statuses, logged = {}, {}
-_UI.bottomPane = {setStatus = function(_, text) table.insert(statuses, text) end}
+_UI.bottomPane = {setStatus = function(_, text) table.insert(statuses, text) end, setTime = function() end}
 _Log = {write = function(text) table.insert(logged, tostring(text)) end}
 
 local function bytes(...) return string.char(...) end

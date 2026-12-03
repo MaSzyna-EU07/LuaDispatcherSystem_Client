@@ -55,6 +55,26 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	[Protocol.Op.SET_RANDOM_SEED] = {
+		name = "setRandomSeed",
+		params = {
+			{name = "seed", type = "string"}
+		},
+		handle = function(params)
+			com.randomSeed = params.seed
+		end,
+	},
+	[Protocol.Op.SET_SIM_TIME] = {
+		name = "setSimTime",
+		params = {
+			{name = "time", type = "time"}
+		},
+		silent = true,
+		handle = function(params)
+			com.time = params.time
+			_UI.bottomPane:setTime(params.time)
+		end,
+	},
 	[Protocol.Op.SET_TRACK] = {
 		name = "setTrack",
 		params = {
@@ -253,6 +273,109 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- What the server has got from the simulator and told it (since protocol 5.4), to replay a session outside the simulator.
+	-- The client does not need it, so it is only read. These messages are many, so they are left out of the log.
+	[Protocol.Op.SIM_EVENT] = {
+		name = "simEvent",
+		params = {
+			{name = "eventID", type = "int", bytes = 2},
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "fromScenery", type = "int", bytes = 1}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SCENERY_SCRIPT_RESUMED] = {
+		name = "sceneryScriptResumed",
+		params = {},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.CLIENT_COMMAND] = {
+		name = "clientCommand",
+		params = {
+			{name = "command", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SIM_VEHICLE_NAME] = {
+		name = "simVehicleName",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "name", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SIM_MEMCELL_VALUE] = {
+		name = "simMemcellValue",
+		params = {
+			{name = "name", type = "string"},
+			{name = "str", type = "string"},
+			{name = "num1", type = "string"},
+			{name = "num2", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SIM_EVENT_EXISTS] = {
+		name = "simEventExists",
+		params = {
+			{name = "name", type = "string"},
+			{name = "exists", type = "int", bytes = 1}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.DISPATCH_SIM_EVENT] = {
+		name = "dispatchSimEvent",
+		params = {
+			{name = "eventID", type = "int", bytes = 2},
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "delay", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SEND_VEHICLE_COMMAND] = {
+		name = "sendVehicleCommand",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "str", type = "string"},
+			{name = "num1", type = "string"},
+			{name = "num2", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.UPDATE_SIM_MEMCELL] = {
+		name = "updateSimMemcell",
+		params = {
+			{name = "name", type = "string"},
+			{name = "str", type = "string"},
+			{name = "num1", type = "string"},
+			{name = "num2", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SPAWN_TRAINSET] = {
+		name = "spawnTrainset",
+		params = {
+			{name = "trainset", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.INIT_SIM_EVENT] = {
+		name = "initSimEvent",
+		params = {
+			{name = "eventN", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
 	[Protocol.Op.INIT_SCHEMATIC] = {
 		name = "initStation",
 		params = {
@@ -368,6 +491,12 @@ com.readData = nil
 ---Version data as read from the log file.
 ---@type [integer, integer, integer, integer]
 com.version = nil
+---The simulation time, as last sent by the server, or `nil` if it has not sent it (yet, or before protocol 5.4).
+---@type Time?
+com.time = nil
+---The seed of the random decisions of the session, as sent by the server, or `nil` if it has not sent it.
+---@type string?
+com.randomSeed = nil
 ---Maps the IDs of the objects to their names. The IDs of each type of objects go from 1 up, in the order the objects are registered.
 ---@alias ComIDToName table<integer, string>
 ---@type {stations: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
@@ -381,6 +510,8 @@ function com.reset()
 	com.readData = {step = "validate", byteCounter = 0}
 	com.version = {0, 0, 0, 0}
 	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
+	com.time = nil
+	com.randomSeed = nil
 end
 com.reset()
 
@@ -404,6 +535,7 @@ function com.init(path, findRecent)
 	end
 	-- The connection is established once the header and the version of the file have been read.
 	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. com.path .. "`")
+	_UI.bottomPane:setTime(nil)
 	-- Close the previously opened log file.
 	if com.file then
 		com.file:close()

@@ -12,7 +12,7 @@ local function w(...) table.insert(out, table.concat({...}, " ")) end
 _Log = {write = function(text, severity) w("LOG", tostring(severity), tostring(text)) end}
 local realPrint = print
 print = function(...) local t = {} for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end w("PRINT", table.concat(t, " ")) end
-_UI = {bottomPane = {setStatus = function(_, text, color, tip) w("STATUS", tostring(text), tostring(tip)) end}, onComInit = function() end, onComUpdated = function() end}
+_UI = {bottomPane = {setStatus = function(_, text, color, tip) w("STATUS", tostring(text), tostring(tip)) end, setTime = function() end}, onComInit = function() end, onComUpdated = function() end}
 _Notifications = {post = function(_, text, color) w("NOTIFY", tostring(text), tostring(color and table.concat(color, ","))) end}
 _Project = {getStation = function(_, id) w("HIGHLIGHT station", tostring(id)) return nil end}
 local Objects = require("Objects")
@@ -64,5 +64,5 @@ end
 for _, kind in ipairs(_Utils.tableGetSortedKeys(com.ids)) do
 	w("IDS", kind, ser(com.ids[kind]))
 end
-w("VERSION", ser(com.version), "STEP", tostring(com.readData.step))
+w("VERSION", ser(com.version), "STEP", tostring(com.readData.step), "TIME", tostring(com.time and com.time:strDays()), "SEED", tostring(com.randomSeed))
 realPrint(table.concat(out, "\n"))
