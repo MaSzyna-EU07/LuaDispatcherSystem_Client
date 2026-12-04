@@ -15,11 +15,17 @@ local Objects = Class:derive("Objects")
 function Objects:new()
     -- The objects of each kind, see the typed functions below. The IDs of the tracks, the switches, the semaphores and the vehicles
     -- are case-insensitive.
+    ---@type Registry<Blockade>
     self.blockades = Registry("blockade")
+    ---@type Registry<Timetable>
     self.timetables = Registry("timetable")
+    ---@type Registry<Track>
     self.tracks = Registry("track", true)
+    ---@type Registry<Switch>
     self.switches = Registry("switch", true)
+    ---@type Registry<Semaphore>
     self.semaphores = Registry("semaphore", true)
+	---@type Registry<Vehicle>
 	self.vehicles = Registry("vehicle", true)
 end
 
@@ -117,7 +123,7 @@ end
 function Objects:getTimetablesForStation(station)
     local timetables = {}
     for i, id in ipairs(self:getTimetableList()) do
-        local timetable = self.timetables:get(id)
+        local timetable = self:assertGetTimetable(id)
         if timetable:hasStation(station) then
             table.insert(timetables, timetable)
         end
