@@ -914,7 +914,7 @@ function com.sendCommand(command)
 		local now = com.now()
 		if not com.lastRefusedAt or now - com.lastRefusedAt >= REFUSED_NOTIFICATION_INTERVAL then
 			com.lastRefusedAt = now
-			_Notifications:post("Brak połączenia z serwerem: polecenie nie zostało wysłane.", NotificationColor.RED)
+			_Notifications:post("Brak połączenia z serwerem! Polecenie nie zostało wysłane.", NotificationColor.RED)
 		end
 		return false
 	end

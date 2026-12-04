@@ -613,7 +613,8 @@ function Schematic:sync(force)
 	end
 	_Project:sync()
 	-- Synchronized only once the server has been told to load it again: a command which has not been sent is sent the next time.
-	if _Com.sendCommand("r " .. self.shortcut) then
+	local sent = _Com.sendCommand("r " .. self.shortcut)
+	if sent then
 		self.synced = true
 	end
 end
