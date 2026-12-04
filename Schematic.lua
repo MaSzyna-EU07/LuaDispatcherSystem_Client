@@ -611,9 +611,11 @@ function Schematic:sync(force)
 	if self.synced and not force then
 		return
 	end
-	self.synced = true
 	_Project:sync()
-	_Com.sendCommand("r " .. self.shortcut)
+	-- Synchronized only once the server has been told to load it again: a command which has not been sent is sent the next time.
+	if _Com.sendCommand("r " .. self.shortcut) then
+		self.synced = true
+	end
 end
 
 ---Summons a test pathfinder from the active tile to the hovered tile.

@@ -204,6 +204,20 @@ T.test("renaming keeps the shortcut; a no-op rename does not mark unsaved", func
 	assert(marked == 1)
 end)
 
+T.test("a schematic stays not synchronized while the command to load it again is not sent", function()
+	local st = Schematic("Test", "T")
+	local exported = 0
+	_Project = {sync = function() exported = exported + 1 end}
+	local connected = false
+	_Com = {sendCommand = function() return connected end}
+	st.synced = false
+	st:sync()
+	assert(not st.synced and exported == 1, "marked as synchronized without a connection")
+	connected = true
+	st:sync()
+	assert(st.synced and exported == 2)
+end)
+
 -------------------------------------------------- Settings
 T.test("the schematic to open is saved as such, and read from the settings saved before as a station too", function()
 	local Settings = require("Settings")

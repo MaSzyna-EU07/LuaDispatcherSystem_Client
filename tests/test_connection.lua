@@ -145,4 +145,39 @@ T.test("a long text, written in two parts, is read whole and fast", function()
 end)
 
 os.remove(path)
+T.test("commands are sent only when connected, and the user is told when one is not, at most every 2 seconds", function()
+	reset()
+	local written = {}
+	local saveFile = _Utils.saveFile
+	-- Catches the command file instead of writing it, and is put back below.
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.saveFile = function(file, data) table.insert(written, data) end
+	local now = com.now
+	local clock = 1000
+	-- A clock the test moves on, which is put back below.
+	---@diagnostic disable-next-line: duplicate-set-field
+	com.now = function() return clock end
+	com.lastRefusedAt = nil
+	-- The header has not been read yet.
+	write(HEADER:sub(1, 6))
+	com.init(path, false)
+	assert(com.sendCommand("s A 1") == false and #written == 0, "sent before the header was read")
+	assert(#T.notifications == 1 and T.notifications[1]:find("nie zostało wysłane", 1, true), tostring(T.notifications[1]))
+	clock = clock + 1
+	assert(com.sendCommand("s A 1") == false and #T.notifications == 1, "a notification a second after the last one")
+	clock = clock + 1
+	assert(com.sendCommand("s A 1") == false and #T.notifications == 2, "no notification two seconds after the last one")
+	-- Not a log file of the server, and a log file of a newer protocol.
+	for _, data in ipairs({"not a log file", bytes(0x70, 0xA0, 0xE0, 0x07, 0x05, 0x7F, 0x00, 0xFF)}) do
+		write(data)
+		com.init(path, false)
+		assert(com.sendCommand("s A 1") == false and #written == 0, "sent to a file which cannot be read")
+	end
+	-- Connected.
+	write(HEADER)
+	com.init(path, false)
+	assert(com.sendCommand("s A 1") == true and written[1] == "s A 1\n", tostring(written[1]))
+	_Utils.saveFile, com.now = saveFile, now
+end)
+
 T.finish()

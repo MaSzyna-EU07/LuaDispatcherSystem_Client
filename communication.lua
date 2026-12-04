@@ -1,5 +1,6 @@
 local Severity = require("lua.core.Utils.LogSeverity")
 local Protocol = require("lua.core.Protocol")
+local NotificationColor = require("lua.core.Enums.NotificationColor")
 
 local com = {}
 
@@ -12,6 +13,8 @@ com.CHUNK_SIZE = 4096
 local BACKLOG_SHOWN = 64 * 1024
 ---After how many seconds without a tick of the server it is shown. The server sends one each second of the simulation time.
 local TICK_TIMEOUT = 3
+---How many seconds of real time pass at least between two notifications that a command has not been sent, so that a few clicks do not flood them.
+local REFUSED_NOTIFICATION_INTERVAL = 2
 
 ---The sprites shown for the images which have none of their own (see `Protocol.IMAGE_NAMES`).
 -- TODO: Shape signals should have their own sprites
@@ -888,20 +891,39 @@ function com.highlightTile(schematicID, x, y, type)
 	end
 end
 
+---When the user has last been told that a command has not been sent, see `com.sendCommand()`.
+---@type number?
+com.lastRefusedAt = nil
+
+---Returns whether the client is connected to a server: the log file of the server has been opened, and its header and version
+---have been read and are supported. Until then, e.g. with a file which is not a log file of the server, or of a newer protocol,
+---the server cannot be told anything.
+---@return boolean
 function com.isConnected()
-	return com.path ~= nil
+	return com.path ~= nil and (com.readData.step == "function" or com.readData.step == "param")
 end
 
+---Sends a command to the server, writing it to the command file next to its log file, which the server reads.
+---If the client is not connected (see `com.isConnected()`), the command is not sent, and the user is told so,
+---at most once every `REFUSED_NOTIFICATION_INTERVAL` seconds. Returns whether the command has been sent.
+---@param command string The command.
+---@return boolean
 function com.sendCommand(command)
 	if not com.isConnected() then
-		--_Notifications:post("Command not sent - initialize connection first!", NotificationColor.RED)
-		return
+		_Log.write("[COMMUNICATION] Command not sent, not connected: " .. command, Severity.ERROR)
+		local now = com.now()
+		if not com.lastRefusedAt or now - com.lastRefusedAt >= REFUSED_NOTIFICATION_INTERVAL then
+			com.lastRefusedAt = now
+			_Notifications:post("Brak połączenia z serwerem: polecenie nie zostało wysłane.", NotificationColor.RED)
+		end
+		return false
 	end
 	_Log.write("[COMMUNICATION] Command: " .. command, Severity.INFO)
 	local spl = _Utils.strSplit(com.path, "/")
 	spl[#spl] = nil
 	local commandFilePath = _Utils.strJoin(spl, "/") .. "/command.txt"
 	_Utils.saveFile(commandFilePath, command .. "\n", true)
+	return true
 end
 
 return com
