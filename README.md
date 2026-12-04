@@ -27,7 +27,7 @@ The tests run in plain LuaJIT, without LOVE2D: the parts of LOVE2D they need are
 luajit tests/run.lua
 ```
 
-The end-to-end test of the server and the client lives in the server repository (`tests/test_e2e.lua`).
+Each `tests/test_*.lua` file runs in its own process, and then the tests of CORE (`lua/core/tests`), which the server runs too. The end-to-end test of the server and the client lives in the server repository (`tests/test_e2e.lua`).
 
 # Tools
 
