@@ -126,5 +126,21 @@ T.test("the time without a tick of the server is shown, and a tick clears it", f
 	com.now = now
 end)
 
+T.test("a long text, written in two parts, is read whole and fast", function()
+	reset()
+	-- As the project file since protocol 5.6: hundreds of KB in one text.
+	local text = string.rep("0123456789", 30000)
+	write(HEADER .. bytes(0x02, 0x00) .. text:sub(1, 100000))
+	com.init(path, false)
+	com.update(0)
+	local started = os.clock()
+	write(text:sub(100001) .. "\0", "ab")
+	for i = 1, 100 do
+		com.update(0)
+	end
+	assert(os.clock() - started < 1, "reading a long text takes " .. (os.clock() - started) .. " s")
+	assert(#T.notifications == 1 and T.notifications[1] == text, "the text is not read whole: " .. #(T.notifications[1] or ""))
+end)
+
 os.remove(path)
 T.finish()

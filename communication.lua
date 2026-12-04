@@ -529,7 +529,8 @@ com.shownStatus = nil
 --- - `"param"` - Fetches the function parameters based on the list of parameters
 --- - `"unsupported"` - The server uses a newer protocol version than this client supports. All further bytes are ignored.
 --- - `"invalid"` - The file does not start with the expected header, so it is not a log file of the server. All further bytes are ignored.
----@type {step: "validate"|"version"|"function"|"param"|"unsupported"|"invalid", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?}
+---`text` holds the pieces of the text parameter being read, see `com.appendText()`.
+---@type {step: "validate"|"version"|"function"|"param"|"unsupported"|"invalid", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?, text: string[]?}
 com.readData = nil
 
 ---Version data as read from the log file.
@@ -664,12 +665,26 @@ function com.readBytesFromLog()
 	com.initialSize = com.initialSize or #com.pending
 	local started = os.clock()
 	while com.pendingPos <= #com.pending do
-		local last = math.min(com.pendingPos + com.CHUNK_SIZE - 1, #com.pending)
-		for i = com.pendingPos, last do
-			com.readByte(com.pending:sub(i, i))
+		local i = com.pendingPos
+		local last = math.min(i + com.CHUNK_SIZE - 1, #com.pending)
+		while i <= last do
+			if com.isReadingText() then
+				-- The rest of a text up to its end at once, as a text can be long (e.g. the project file since protocol 5.6).
+				local stop = com.pending:find("\0", i, true)
+				com.appendText(com.pending:sub(i, (stop or #com.pending + 1) - 1))
+				i = stop or #com.pending + 1
+				if stop then
+					com.readByte("\0")
+					i = i + 1
+				end
+				last = math.max(last, i - 1)
+			else
+				com.readByte(com.pending:sub(i, i))
+				i = i + 1
+			end
 		end
-		com.handled = com.handled + last - com.pendingPos + 1
-		com.pendingPos = last + 1
+		com.handled = com.handled + i - com.pendingPos
+		com.pendingPos = i
 		com.caughtUp = com.caughtUp or com.handled >= com.initialSize
 		if os.clock() - started >= com.FRAME_BUDGET then
 			break
@@ -779,13 +794,13 @@ function com.readByte(b)
 			end
 
 		elseif param.type == "string" then
-			if not com.readData.params[com.readData.paramCounter] then
-				com.readData.params[com.readData.paramCounter] = ""
-			end
 			if bv == 0 then
-				paramFinish = true -- if noticed a string terminator, finish
+				-- The text is joined only at its end, as joining it byte by byte would take a time growing with the square of its length.
+				com.readData.params[com.readData.paramCounter] = table.concat(com.readData.text or {})
+				com.readData.text = nil
+				paramFinish = true
 			else
-				com.readData.params[com.readData.paramCounter] = com.readData.params[com.readData.paramCounter] .. b
+				com.appendText(b)
 			end
 		end
 
@@ -804,6 +819,23 @@ function com.readByte(b)
 			end
 		end
 	end
+end
+
+---Returns whether the parser is in the middle of a text parameter, see `com.appendText()`.
+---@return boolean
+function com.isReadingText()
+	if com.readData.step ~= "param" then
+		return false
+	end
+	local param = COM_FUNCTIONS[com.readData.funcID].params[com.readData.paramCounter]
+	return param.type == "string"
+end
+
+---Adds the given piece to the text parameter being read. The pieces are joined when the text ends.
+---@param piece string The piece, without the `0x00` byte which ends the text.
+function com.appendText(piece)
+	com.readData.text = com.readData.text or {}
+	table.insert(com.readData.text, piece)
 end
 
 ---Writes the call of a message to the log, unless the message is silent, and handles it.
