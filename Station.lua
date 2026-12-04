@@ -252,6 +252,31 @@ function Station:assertGetTile(x, y)
 	return tile
 end
 
+---Calls the given function for each tile of this station, column by column, from the left, each one from the top,
+---with the coordinates of the tile in the grid, which its own `x` and `y` may not match for a moment (see `:recalculateTilePositions()`).
+---@param f fun(tile: Tile, x: integer, y: integer) The function.
+function Station:forEachTile(f)
+	for x = 1, self.w do
+		for y = 1, self.h do
+			f(self.tiles[x][y], x, y)
+		end
+	end
+end
+
+---Returns the first tile of this station, in the order of `:forEachTile()`, for which the given function returns `true`, or `nil` if there is none.
+---@param predicate fun(tile: Tile): boolean The function.
+---@return Tile?
+function Station:findTile(predicate)
+	for x = 1, self.w do
+		for y = 1, self.h do
+			local tile = self.tiles[x][y]
+			if predicate(tile) then
+				return tile
+			end
+		end
+	end
+end
+
 ---Destroys a tile at provided coordinates. Note that it is not replaced!
 ---Use `:setTile()` instead.
 ---@param x integer X coordinate of the tile.
@@ -288,12 +313,9 @@ end
 ---Recalculates tiles' internal X and Y coordinates to make sure they align with the station's layout.
 ---@private
 function Station:recalculateTilePositions()
-	for x = 1, self.w do
-		for y = 1, self.h do
-			local tile = self.tiles[x][y]
-			tile.x, tile.y = x, y
-		end
-	end
+	self:forEachTile(function(tile, x, y)
+		tile.x, tile.y = x, y
+	end)
 end
 
 ---Returns the currently hovered tile, if any.
@@ -543,14 +565,7 @@ function Station:getTileWithWarpID(warpID)
 	if not warpID then
 		return
 	end
-	for x = 1, self.w do
-		for y = 1, self.h do
-			local tile = self:assertGetTile(x, y)
-			if tile.warpID == warpID then
-				return tile
-			end
-		end
-	end
+	return self:findTile(function(tile) return tile.warpID == warpID end)
 end
 
 ---Returns another station of this project, or `nil` if there is none with that shortcut.
@@ -788,96 +803,143 @@ end
 ---@private
 function Station:handleRightClick()
 	-- Right click: remove a tile, flip selection or switch a switch
-	if self.hoverX and self.hoverY then
-		if _Picker.mode == PickerMode.TILE then
-			local tile = self:assertGetHoveredTile()
-			if tile.id == "" then
-				_Picker:flipSelection()
-			else
-				self:setTile(self.hoverX, self.hoverY)
-				self:markUnsaved()
-			end
-		elseif _Picker.mode == PickerMode.PROPERTIES then
-			local tile = self:assertGetHoveredTile()
-			if tile:isSwitch() then
-				if tile:isSwitchForced() then
-					tile:sendSwitchUnforce()
-				else
-					local suffix = nil
-					if tile:isDoubleSwitch() then
-						suffix = _Utils.isShiftPressed() and "cd" or "ab"
-					end
-					local switch = tile:getSwitch(suffix)
-					if switch then
-						-- Sync first, so that the server knows about a switch ID which has just been edited.
-						self:sync()
-						tile:sendSwitchState(not switch.state, suffix)
-					end
-				end
-			elseif tile:isSemaphore() then
-				local allowTrain = tile.semaphoreAllowTrain or tile.semaphoreAllowSz
-				local allowShunt = tile.semaphoreAllowShunt
-				if allowTrain or allowShunt then
-					if tile:isTrackReserved() then
-						tile:sendSemaphoreUnreserve()
-					elseif tile:isSemaphoreStop() == false then
-						tile:sendSemaphoreStop()
-					else
-						self.activeX, self.activeY = self.hoverX, self.hoverY
-						-- If only one mode is available, select it. Otherwise, Shift will force shunting mode.
-						self.activeMode = PathMode.TRAIN
-						if not allowTrain or (allowShunt and _Utils.isShiftPressed()) then
-							self.activeMode = PathMode.SHUNT
-						end
-						self.activeW24 = not tile.semaphoreNoW24
-					end
-				end
-			elseif tile:isBlockadeGenerator() then
-				local blockade = tile:getBlockade()
-				if blockade then
-					if _Utils.isShiftPressed() then
-						tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.OFF and BlockadeDirection.BACKWARD or BlockadeDirection.OFF)
-					else
-						tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.FORWARD and BlockadeDirection.BACKWARD or BlockadeDirection.FORWARD)
-					end
-				end
-			elseif self.activeX and self.activeY then
-				if tile:isTargetForMode(self.activeMode) then
-					local track1 = self:assertGetActiveTile():getSemaphorePrevTrackID()
-					local track2 = tile.trackID
-					self:sync()
-					if track1 and track2 then
-						-- Pathfind by two tracks. Fancy!
-						_Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
-					else
-						-- Pathfind the old way, by coordinates.
-						_Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
-					end
-					_Notifications:post("Sent pathfinding request.", NotificationColor.GRAY)
-				end
-				self.activeX, self.activeY = nil, nil
-			elseif tile.warp then
-				local station = _Project:getStation(tile.warp)
-				if station then
-					_Project:setCurrentStation(tile.warp)
-					station:unselectAllTiles()
-					local targetTile = station:getTileWithWarpID(tile.warpTargetID)
-					if targetTile then
-						station:selectTile(targetTile.x, targetTile.y)
-					else
-						_Notifications:post(string.format("Nie znaleziono punktu końcowego: %s:%s", tile.warp, tile.warpTargetID), NotificationColor.RED)
-					end
-				end
-			elseif tile.command then
-				tile:sendCustomCommand()
-			end
-		elseif _Picker.mode == PickerMode.RAILS then
-			self.railTool:handleRightClick()
-		end
-	else
+	if not (self.hoverX and self.hoverY) then
 		if _Picker.mode == PickerMode.PROPERTIES then
 			self.activeX, self.activeY = nil, nil
 		end
+		return
+	end
+	if _Picker.mode == PickerMode.TILE then
+		local tile = self:assertGetHoveredTile()
+		if tile.id == "" then
+			_Picker:flipSelection()
+		else
+			self:setTile(self.hoverX, self.hoverY)
+			self:markUnsaved()
+		end
+	elseif _Picker.mode == PickerMode.PROPERTIES then
+		self:clickTile(self:assertGetHoveredTile())
+	elseif _Picker.mode == PickerMode.RAILS then
+		self.railTool:handleRightClick()
+	end
+end
+
+---Handles a right click on the given tile in the properties mode, which acts on what the tile is:
+---a switch, a semaphore, a blockade generator, the end of a route from the semaphore chosen before, an exit or a custom command.
+---@private
+---@param tile Tile The hovered tile.
+function Station:clickTile(tile)
+	if tile:isSwitch() then
+		self:toggleSwitch(tile)
+	elseif tile:isSemaphore() then
+		self:clickSemaphore(tile)
+	elseif tile:isBlockadeGenerator() then
+		self:toggleBlockade(tile)
+	elseif self.activeX and self.activeY then
+		self:requestRoute(tile)
+	elseif tile.warp then
+		self:followWarp(tile)
+	elseif tile.command then
+		tile:sendCustomCommand()
+	end
+end
+
+---Releases the given switch if it is forced, or switches it the other way. With Shift, the second half of a double switch is switched.
+---@private
+---@param tile Tile The tile of the switch.
+function Station:toggleSwitch(tile)
+	if tile:isSwitchForced() then
+		tile:sendSwitchUnforce()
+		return
+	end
+	local suffix = nil
+	if tile:isDoubleSwitch() then
+		suffix = _Utils.isShiftPressed() and "cd" or "ab"
+	end
+	local switch = tile:getSwitch(suffix)
+	if switch then
+		-- Sync first, so that the server knows about a switch ID which has just been edited.
+		self:sync()
+		tile:sendSwitchState(not switch.state, suffix)
+	end
+end
+
+---Cancels the route from the given semaphore if it is reserved, or stops it if it displays a signal other than stop,
+---or else chooses it as the start of a route, which the next click on a target ends (see `:requestRoute()`).
+---@private
+---@param tile Tile The tile of the semaphore.
+function Station:clickSemaphore(tile)
+	local allowTrain = tile.semaphoreAllowTrain or tile.semaphoreAllowSz
+	local allowShunt = tile.semaphoreAllowShunt
+	if not (allowTrain or allowShunt) then
+		return
+	end
+	if tile:isTrackReserved() then
+		tile:sendSemaphoreUnreserve()
+	elseif tile:isSemaphoreStop() == false then
+		tile:sendSemaphoreStop()
+	else
+		self.activeX, self.activeY = self.hoverX, self.hoverY
+		-- If only one mode is available, select it. Otherwise, Shift will force shunting mode.
+		self.activeMode = PathMode.TRAIN
+		if not allowTrain or (allowShunt and _Utils.isShiftPressed()) then
+			self.activeMode = PathMode.SHUNT
+		end
+		self.activeW24 = not tile.semaphoreNoW24
+	end
+end
+
+---Turns the blockade of the given generator the other way, or with Shift, switches it off or on.
+---@private
+---@param tile Tile The tile of the blockade generator.
+function Station:toggleBlockade(tile)
+	local blockade = tile:getBlockade()
+	if not blockade then
+		return
+	end
+	if _Utils.isShiftPressed() then
+		tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.OFF and BlockadeDirection.BACKWARD or BlockadeDirection.OFF)
+	else
+		tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.FORWARD and BlockadeDirection.BACKWARD or BlockadeDirection.FORWARD)
+	end
+end
+
+---Asks the server for a route from the semaphore chosen before to the given tile, if it is a target for the chosen mode.
+---The chosen semaphore is forgotten in any case.
+---@private
+---@param tile Tile The target tile.
+function Station:requestRoute(tile)
+	if tile:isTargetForMode(self.activeMode) then
+		local track1 = self:assertGetActiveTile():getSemaphorePrevTrackID()
+		local track2 = tile.trackID
+		self:sync()
+		if track1 and track2 then
+			-- Pathfind by two tracks. Fancy!
+			_Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
+		else
+			-- Pathfind the old way, by coordinates.
+			_Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
+		end
+		_Notifications:post("Sent pathfinding request.", NotificationColor.GRAY)
+	end
+	self.activeX, self.activeY = nil, nil
+end
+
+---Shows the station the given exit leads to, with the exit at the other end selected.
+---@private
+---@param tile Tile The tile of the exit.
+function Station:followWarp(tile)
+	local station = _Project:getStation(tile.warp)
+	if not station then
+		return
+	end
+	_Project:setCurrentStation(tile.warp)
+	station:unselectAllTiles()
+	local targetTile = station:getTileWithWarpID(tile.warpTargetID)
+	if targetTile then
+		station:selectTile(targetTile.x, targetTile.y)
+	else
+		_Notifications:post(string.format("Nie znaleziono punktu końcowego: %s:%s", tile.warp, tile.warpTargetID), NotificationColor.RED)
 	end
 end
 
@@ -1041,41 +1103,25 @@ end
 ---Draws the Station's tile backgrounds.
 ---@private
 function Station:drawTileBackgrounds()
-	for i, column in ipairs(self.tiles) do
-		for j, tile in ipairs(column) do
-			self:drawTileBackground(tile)
-		end
-	end
+	self:forEachTile(function(tile) self:drawTileBackground(tile) end)
 end
 
 ---Draws the Station's tile frames.
 ---@private
 function Station:drawTileFrames()
-	for i, column in ipairs(self.tiles) do
-		for j, tile in ipairs(column) do
-			self:drawTileFrame(tile)
-		end
-	end
+	self:forEachTile(function(tile) self:drawTileFrame(tile) end)
 end
 
 ---Draws the Station's tile frame backgrounds.
 ---@private
 function Station:drawTileFrameBackgrounds()
-	for i, column in ipairs(self.tiles) do
-		for j, tile in ipairs(column) do
-			self:drawTileFrameBackground(tile)
-		end
-	end
+	self:forEachTile(function(tile) self:drawTileFrameBackground(tile) end)
 end
 
 ---Draws the Station's tracks.
 ---@private
 function Station:drawTiles()
-	for i, column in ipairs(self.tiles) do
-		for j, tile in ipairs(column) do
-			self:drawTile(tile)
-		end
-	end
+	self:forEachTile(function(tile) self:drawTile(tile) end)
 end
 
 ---Draws the picker's tile ghost.
@@ -1181,20 +1227,17 @@ function Station:updateTileTooltips()
 	if not self.tileTooltipsEnabled then
 		return
 	end
-	for x = 1, self.w do
-		for y = 1, self.h do
-			local tile = self:assertGetTile(x, y)
-			if tile:isSemaphore() and tile.semaphoreID then
-				local tooltip = Tooltip()
-				local id = _Utils.strSplit(tile.semaphoreID, "_")
-				tooltip:setPos(self:coordsToPos(x + 0.5, y + 0.5))
-				tooltip:setAnchor(0.5, 0.5)
-				tooltip:setMargin(2, 1)
-				tooltip:setText(id[#id])
-				self.tileTooltips[tile] = tooltip
-			end
+	self:forEachTile(function(tile, x, y)
+		if tile:isSemaphore() and tile.semaphoreID then
+			local tooltip = Tooltip()
+			local id = _Utils.strSplit(tile.semaphoreID, "_")
+			tooltip:setPos(self:coordsToPos(x + 0.5, y + 0.5))
+			tooltip:setAnchor(0.5, 0.5)
+			tooltip:setMargin(2, 1)
+			tooltip:setText(id[#id])
+			self.tileTooltips[tile] = tooltip
 		end
-	end
+	end)
 end
 
 ---Draws tile tooltip when the Tab key is held down.
@@ -1459,11 +1502,9 @@ function Station:serialize()
 		h = self.h,
 		tiles = {}
 	}
-	for x, column in ipairs(self.tiles) do
-		for y, tile in ipairs(column) do
-			t.tiles[tostring(x) .. "," .. tostring(y)] = tile:serialize()
-		end
-	end
+	self:forEachTile(function(tile, x, y)
+		t.tiles[tostring(x) .. "," .. tostring(y)] = tile:serialize()
+	end)
 	return t
 end
 
