@@ -107,6 +107,8 @@ T.test("the time without a tick of the server is shown, and a tick clears it", f
 	reset()
 	local now = com.now
 	local clock = 1000
+	-- A clock the test moves on, which is put back below.
+	---@diagnostic disable-next-line: duplicate-set-field
 	com.now = function() return clock end
 	write(HEADER)
 	com.init(path, false)

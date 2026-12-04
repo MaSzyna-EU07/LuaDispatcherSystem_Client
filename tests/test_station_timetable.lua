@@ -1,5 +1,7 @@
 -- Station timetable: row colors by stop state, actual times with delays, each element setting its own color.
 local T = dofile("tests/helper.lua")
+-- This file checks a private function directly (`Schematic:drawTimetable()`).
+---@diagnostic disable: invisible
 local Time = require("lua.core.Time")
 local Timetable = require("lua.core.Timetable")
 local Schematic = require("Schematic")

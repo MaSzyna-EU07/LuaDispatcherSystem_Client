@@ -102,7 +102,7 @@ T.test("semaphore speeds: one encoding for both fields since 5.3, the old one in
 	---Sends a semaphore state with the given speed bytes and returns the decoded speed and next speed.
 	local function decode(version, speedByte, nextByte)
 		session(version, bytes(0xF4), str("A"), bytes(0x00), bytes(0x14), u16(1), bytes(speedByte, nextByte, 0x01))
-		local semaphore = _Obj:getSemaphore("A")
+		local semaphore = _Obj:assertGetSemaphore("A")
 		return semaphore.speed, semaphore.next
 	end
 	local speed, next = decode(V53, 0xFE, 0xFE)

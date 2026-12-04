@@ -1,5 +1,7 @@
 -- Editor and UI: schematic editing, projects, panes and notifications.
 local T = dofile("tests/helper.lua")
+-- This file checks private functions directly (of the train pane and the project).
+---@diagnostic disable: invisible
 local Schematic = require("Schematic")
 package.loaded["Schematic"] = Schematic
 local Objects = require("Objects")
@@ -101,7 +103,7 @@ T.test("repeaters are entered as a comma separated list", function()
 	local TileList = require("TileList")
 	local pane = setmetatable({}, {__index = UIRightPane})
 	assert(pane:textToList("") == nil and pane:textToList(" , ") == nil)
-	local list = pane:textToList("a, b ,c")
+	local list = assert(pane:textToList("a, b ,c"))
 	assert(#list == 3 and list[1] == "a" and list[2] == "b" and list[3] == "c")
 	local tiles = {{}, {}}
 	_Project = {getCurrentSchematic = function() return {forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
@@ -165,10 +167,10 @@ local Project = require("Project")
 
 T.test("version 5 projects get the switch speeds swapped on load and are saved as version 6", function()
 	local p = setmetatable({}, {__index = Project})
-	p.updateSchematicLists = T.noop()
+	p.updateSchematicLists = function() end
 	local tile = {id = "switchL1", switchID = "J1", maxSpeedPlus = 40}
 	p:deserialize({version = 5, stationIndex = {"S"}, stations = {S = {name = "S", shortcut = "S", w = 1, h = 1, tiles = {["1,1"] = tile}}}})
-	local loaded = p.schematics.S:getTile(1, 1)
+	local loaded = p.schematics.S:assertGetTile(1, 1)
 	assert(loaded.maxSpeedMinus == 40 and loaded.maxSpeedPlus == math.huge)
 	local saved = p:serialize()
 	assert(saved.version == 6 and saved.stations.S.tiles["1,1"].maxSpeedMinus == 40)

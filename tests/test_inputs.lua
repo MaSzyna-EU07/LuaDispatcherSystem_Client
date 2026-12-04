@@ -11,7 +11,8 @@ local function onChange(_, input) table.insert(changes, input.value) end
 local function onSubmit(_, input) table.insert(submits, input.value) end
 ---Returns a new input box with the given text, and clears the recorded calls.
 local function newInput(text, mixed)
-	local input = ui:addInput(nil, nil, 0, 0, 5, 1, executor, onChange, onSubmit)
+	-- A table: the elements of Gspot have no types, so their functions (`keypress`, `textinput`, `done`) are not known to LuaLS.
+	local input = ui:addInput(nil, nil, 0, 0, 5, 1, executor, onChange, onSubmit) --[[@as table]]
 	input.value, input.cursor, input.mixed = text, #text, mixed
 	changes, submits = {}, {}
 	return input
