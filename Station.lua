@@ -1,4 +1,4 @@
-local class = require "lua.core.class"
+local TileGrid = require("lua.core.TileGrid")
 local Tile = require("lua.core.Tile")
 local TileList = require("TileList")
 local Tooltip = require("Tooltip")
@@ -27,11 +27,13 @@ local TIMETABLE_EARLY_COLOR = {0, 1, 1}
 ---CORE's `Tile` calls the schematic it is on `Schematic`, after the class of the server. In the client, that is the editor's `Station`.
 ---@alias Schematic Station
 
----@class Station : Class
+---A schematic in the editor, comprised of tiles (see `TileGrid`).
+---@class Station : TileGrid
 ---@overload fun(name, shortcut): Station
-local Station = class:derive("Station")
+local Station = TileGrid:derive("Station")
 
 function Station:new(name, shortcut)
+	TileGrid.new(self, shortcut)
 	self.x, self.y = 5, 61
 	self.TILE_SIZE = 14
 	self.CANVAS_MARGIN = 2
@@ -40,18 +42,8 @@ function Station:new(name, shortcut)
 		self:deserialize(name)
 	else
 		self.name = name
-		self.shortcut = shortcut
-		self.w, self.h = 25, 10
-		---@type Tile[][]
-		self.tiles = {}
-
 		-- Populate the station with empty tiles.
-		for x = 1, self.w do
-			self.tiles[x] = {}
-			for y = 1, self.h do
-				self.tiles[x][y] = Tile(self, x, y)
-			end
-		end
+		self:fill()
 	end
 
 	self.synced = true
@@ -225,56 +217,6 @@ function Station:coordsSnapToCenterAndEdges(x, y, margin)
 		y = math.floor(y)
 	end
 	return x, y
-end
-
----Returns `true` if the specified coordinates are inside of the schematic bounds, `false` otherwise.
----@param x integer X coordinate of the tile.
----@param y integer Y coordinate of the tile.
----@return boolean
-function Station:isTileInBounds(x, y)
-	return _Utils.isPointInsideBox(x, y, 1, 1, self.w - 1, self.h - 1)
-end
-
----Returns a tile from this station based on coordinates, or `nil` if no tile lies at that location.
----@param x integer X coordinate of the tile.
----@param y integer Y coordinate of the tile.
----@return Tile?
-function Station:getTile(x, y)
-	return self.tiles[x] and self.tiles[x][y]
-end
-
----Returns a tile from this station based on coordinates, or throws an error if no tile lies at that location.
----@param x integer X coordinate of the tile.
----@param y integer Y coordinate of the tile.
----@return Tile
-function Station:assertGetTile(x, y)
-	local tile = assert(self:getTile(x, y), string.format("There is no tile at (%s, %s)", x, y))
-	return tile
-end
-
----Calls the given function for each tile of this station, column by column, from the left, each one from the top,
----with the coordinates of the tile in the grid, which its own `x` and `y` may not match for a moment (see `:recalculateTilePositions()`).
----@param f fun(tile: Tile, x: integer, y: integer) The function.
-function Station:forEachTile(f)
-	for x = 1, self.w do
-		for y = 1, self.h do
-			f(self.tiles[x][y], x, y)
-		end
-	end
-end
-
----Returns the first tile of this station, in the order of `:forEachTile()`, for which the given function returns `true`, or `nil` if there is none.
----@param predicate fun(tile: Tile): boolean The function.
----@return Tile?
-function Station:findTile(predicate)
-	for x = 1, self.w do
-		for y = 1, self.h do
-			local tile = self.tiles[x][y]
-			if predicate(tile) then
-				return tile
-			end
-		end
-	end
 end
 
 ---Destroys a tile at provided coordinates. Note that it is not replaced!
@@ -1492,37 +1434,11 @@ end
 ---------------- D A T A ---------------
 --####################################--
 
----Serializes the Station's data to be saved as a file.
----@return table
-function Station:serialize()
-	local t = {
-		name = self.name,
-		shortcut = self.shortcut,
-		w = self.w,
-		h = self.h,
-		tiles = {}
-	}
-	self:forEachTile(function(tile, x, y)
-		t.tiles[tostring(x) .. "," .. tostring(y)] = tile:serialize()
-	end)
-	return t
-end
-
----Deserializes the Station's data to be restored from a file.
+---Restores the Station from the data saved to a file (see `TileGrid:deserialize()`), with its shortcut, which the editor can change.
 ---@param t table The saved data.
 function Station:deserialize(t)
-	self.name = t.name
 	self.shortcut = t.shortcut
-	self.w, self.h = t.w, t.h
-	self.tiles = {}
-	for x = 1, self.w do
-		self.tiles[x] = {}
-		for y = 1, self.h do
-			local tile = Tile(self, x, y)
-			tile:deserialize(t.tiles[tostring(x) .. "," .. tostring(y)])
-			self.tiles[x][y] = tile
-		end
-	end
+	TileGrid.deserialize(self, t)
 end
 
 return Station
