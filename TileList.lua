@@ -103,59 +103,46 @@ end
 
 -- Tile-specific functions (everything above is designed to be abstracted out)
 
----Returns `true` if this list has at least one track tile.
+---Returns `true` if this list has at least one tile for which the given function returns `true`.
+---@param predicate fun(tile: Tile): boolean The function.
 ---@return boolean
-function TileList:hasTrackTile()
+function TileList:hasTileWhere(predicate)
 	for i, tile in ipairs(self.items) do
-		if tile:isTrack() then
+		if predicate(tile) then
 			return true
 		end
 	end
 	return false
+end
+
+---Returns `true` if this list has at least one track tile.
+---@return boolean
+function TileList:hasTrackTile()
+	return self:hasTileWhere(function(tile) return tile:isTrack() end)
 end
 
 ---Returns `true` if this list has at least one switch tile.
 ---@return boolean
 function TileList:hasSwitchTile()
-	for i, tile in ipairs(self.items) do
-		if tile:isSwitch() then
-			return true
-		end
-	end
-	return false
+	return self:hasTileWhere(function(tile) return tile:isSwitch() end)
 end
 
 ---Returns `true` if this list has at least one semaphore tile.
 ---@return boolean
 function TileList:hasSemaphoreTile()
-	for i, tile in ipairs(self.items) do
-		if tile:isSemaphore() then
-			return true
-		end
-	end
-	return false
+	return self:hasTileWhere(function(tile) return tile:isSemaphore() end)
 end
 
 ---Returns `true` if this list has at least one exit point tile.
 ---@return boolean
 function TileList:hasExitPointTile()
-	for i, tile in ipairs(self.items) do
-		if tile:isExitPoint() then
-			return true
-		end
-	end
-	return false
+	return self:hasTileWhere(function(tile) return tile:isExitPoint() end)
 end
 
 ---Returns `true` if this list has at least one blockade generator tile.
 ---@return boolean
 function TileList:hasBlockadeGeneratorTile()
-	for i, tile in ipairs(self.items) do
-		if tile:isBlockadeGenerator() then
-			return true
-		end
-	end
-	return false
+	return self:hasTileWhere(function(tile) return tile:isBlockadeGenerator() end)
 end
 
 return TileList

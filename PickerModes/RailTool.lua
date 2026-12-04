@@ -110,44 +110,45 @@ function RailTool:confirmDrag()
 	end
 end
 
----Handles the left click action.
-function RailTool:handleLeftClick()
-	if self.dragX and self.dragY and self.remove then
-		-- Cancel dragging if we were holding the right mouse button
+---Starts dragging with the given button, or cancels the dragging started with the other one.
+---@private
+---@param remove boolean Whether the right button (removing rails) is pressed, not the left one (laying them).
+function RailTool:startOrCancelDrag(remove)
+	if self.dragX and self.dragY and self.remove ~= remove then
 		self.dragX, self.dragY = nil, nil
 	else
-		-- Start dragging with the left mouse button
 		self.dragX, self.dragY = self.hoverRailX, self.hoverRailY
-		self.remove = false
+		self.remove = remove
 	end
+end
+
+---Finishes the dragging, if any: lays or removes the rails dragged over.
+---@private
+function RailTool:finishDrag()
+	if self.dragX and self.dragY then
+		self:confirmDrag()
+		self.dragX, self.dragY = nil, nil
+	end
+end
+
+---Handles the left click action.
+function RailTool:handleLeftClick()
+	self:startOrCancelDrag(false)
 end
 
 ---Handles the left click release action.
 function RailTool:handleLeftUnclick()
-	if self.dragX and self.dragY then
-		self:confirmDrag()
-		self.dragX, self.dragY = nil, nil
-	end
+	self:finishDrag()
 end
 
 ---Handles the right click action.
 function RailTool:handleRightClick()
-	if self.dragX and self.dragY and not self.remove then
-		-- Cancel dragging if we were holding the left mouse button
-		self.dragX, self.dragY = nil, nil
-	else
-		-- Start dragging with the right mouse button
-		self.dragX, self.dragY = self.hoverRailX, self.hoverRailY
-		self.remove = true
-	end
+	self:startOrCancelDrag(true)
 end
 
 ---Handles the right click release action.
 function RailTool:handleRightUnclick()
-	if self.dragX and self.dragY then
-		self:confirmDrag()
-		self.dragX, self.dragY = nil, nil
-	end
+	self:finishDrag()
 end
 
 ---Draws the guides for the rail tool.
