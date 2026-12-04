@@ -122,7 +122,7 @@ function RailTool:startOrCancelDrag(remove)
 	end
 end
 
----Finishes the dragging, if any: lays or removes the rails dragged over.
+---Finishes the dragging and lays or removes the rails dragged over.
 ---@private
 function RailTool:finishDrag()
 	if self.dragX and self.dragY then
