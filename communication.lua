@@ -301,6 +301,15 @@ local COM_FUNCTIONS = {
 		silent = true,
 		handle = function(params) end,
 	},
+	[Protocol.Op.SIM_PROJECT_FILE] = {
+		name = "simProjectFile",
+		params = {
+			{name = "path", type = "string"},
+			{name = "contents", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
 	[Protocol.Op.SCENERY_SCRIPT_RESUMED] = {
 		name = "sceneryScriptResumed",
 		params = {},
