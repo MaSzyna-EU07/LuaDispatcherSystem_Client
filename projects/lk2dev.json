@@ -101,7 +101,7 @@
 				},
 				"3,10": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_1",
 					"trackID": "Sdl_Dol_Iz1"
 				},
@@ -131,7 +131,7 @@
 				},
 				"3,4": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_11",
 					"trackID": "Sdl_Dol_Iz11"
 				},
@@ -142,7 +142,7 @@
 				},
 				"4,11": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_2",
 					"trackID": "Sdl_Dol_Iz2"
 				},
@@ -157,7 +157,7 @@
 				},
 				"4,3": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_12",
 					"trackID": "Sdl_Dol_Iz12"
 				},
@@ -168,7 +168,7 @@
 				},
 				"5,11": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_3",
 					"trackID": "Sdl_Dol_Iz3"
 				},
@@ -191,7 +191,7 @@
 				},
 				"6,12": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_4",
 					"trackID": "Sdl_Dol_Iz4"
 				},
@@ -202,7 +202,7 @@
 				},
 				"6,3": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_13",
 					"trackID": "Sdl_Dol_Iz13"
 				},
@@ -217,7 +217,7 @@
 				},
 				"7,2": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_Dol_14",
 					"trackID": "Sdl_Dol_Iz14"
 				},
@@ -338,30 +338,40 @@
 				"12,3": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Grzebowilk",
+					"stationTrack": "5",
 					"trackID": "Gbk_It5",
 					"trainTarget": true
 				},
 				"12,4": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Grzebowilk",
+					"stationTrack": "3",
 					"trackID": "Gbk_It3",
 					"trainTarget": true
 				},
 				"12,5": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Grzebowilk",
+					"stationTrack": "1",
 					"trackID": "Gbk_It1",
 					"trainTarget": true
 				},
 				"12,6": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Grzebowilk",
+					"stationTrack": "2",
 					"trackID": "Gbk_It2",
 					"trainTarget": true
 				},
 				"12,7": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Grzebowilk",
+					"stationTrack": "4",
 					"trackID": "Gbk_It4",
 					"trainTarget": true
 				},
@@ -447,7 +457,7 @@
 				},
 				"16,4": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_7",
 					"trackID": "Gbk_Iz7"
 				},
@@ -457,13 +467,13 @@
 				},
 				"16,6": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_6",
 					"trackID": "Gbk_Iz6"
 				},
 				"17,5": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_5",
 					"trackID": "Gbk_Iz5"
 				},
@@ -473,7 +483,7 @@
 				},
 				"18,5": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_3",
 					"trackID": "Gbk_Iz3"
 				},
@@ -498,6 +508,7 @@
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
 					"semaphoreID": "Gbk_A",
+					"semaphoreOwnShield": true,
 					"trackID": "Gbk_ItA"
 				},
 				"22,5": {
@@ -512,6 +523,7 @@
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
 					"semaphoreID": "Gbk_M",
+					"semaphoreOwnShield": true,
 					"trackID": "Gbk_ItM"
 				},
 				"4,5": {
@@ -528,19 +540,19 @@
 				},
 				"6,5": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_24",
 					"trackID": "Gbk_Iz24"
 				},
 				"7,4": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_23",
 					"trackID": "Gbk_Iz23"
 				},
 				"7,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_22",
 					"trackID": "Gbk_Iz22"
 				},
@@ -558,7 +570,7 @@
 				},
 				"8,6": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Gbk_21",
 					"trackID": "Gbk_Iz21"
 				},
@@ -611,6 +623,7 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_A",
 					"trackID": "Kot_ItA"
 				},
@@ -618,12 +631,13 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_B",
 					"trackID": "Kot_ItB"
 				},
 				"4,4": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Kot_1",
 					"trackID": "Kot_Iz1"
 				},
@@ -637,7 +651,7 @@
 				},
 				"5,5": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Kot_2",
 					"trackID": "Kot_Iz2"
 				},
@@ -647,13 +661,13 @@
 				},
 				"6,5": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Kot_3",
 					"trackID": "Kot_Iz3"
 				},
 				"7,4": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Kot_4",
 					"trackID": "Kot_Iz4"
 				},
@@ -665,6 +679,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_E",
 					"trackID": "Kot_ItE"
 				},
@@ -672,6 +687,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFourPhase": true,
 					"semaphoreID": "Kot_D",
 					"trackID": "Kot_ItD"
 				},
@@ -1041,13 +1057,13 @@
 				},
 				"12,11": {
 					"id": "switchR5",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_102",
 					"trackID": "MMz_Iz102"
 				},
 				"12,12": {
 					"id": "switchL5",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_101",
 					"trackID": "MMz_Iz101"
 				},
@@ -1169,7 +1185,7 @@
 				},
 				"17,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_11",
 					"trackID": "MMz_Iz11"
 				},
@@ -1187,7 +1203,7 @@
 				},
 				"18,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_12",
 					"trackID": "MMz_Iz12"
 				},
@@ -1201,7 +1217,7 @@
 				},
 				"19,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_13",
 					"trackID": "MMz_Iz13"
 				},
@@ -1232,13 +1248,13 @@
 				},
 				"20,5": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_14",
 					"trackID": "MMz_Iz14"
 				},
 				"20,6": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_16",
 					"trackID": "MMz_Iz16"
 				},
@@ -1252,7 +1268,7 @@
 				},
 				"21,5": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_15",
 					"trackID": "MMz_Iz15"
 				},
@@ -1262,7 +1278,7 @@
 				},
 				"21,7": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "MMz_19",
 					"trackID": "MMz_Iz19"
@@ -1277,7 +1293,7 @@
 				},
 				"22,4": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_17",
 					"trackID": "MMz_Iz17"
 				},
@@ -1291,7 +1307,7 @@
 				},
 				"22,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "MMz_21",
 					"trackID": "MMz_Iz21"
@@ -1312,7 +1328,7 @@
 				},
 				"23,4": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_18",
 					"trackID": "MMz_Iz18"
 				},
@@ -1330,7 +1346,7 @@
 				},
 				"23,8": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_22",
 					"trackID": "MMz_Iz22"
 				},
@@ -1383,13 +1399,13 @@
 				},
 				"24,9": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_23",
 					"trackID": "MMz_Iz23"
 				},
 				"25,10": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_24",
 					"trackID": "MMz_Iz24"
 				},
@@ -1442,7 +1458,7 @@
 				},
 				"26,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_25",
 					"trackID": "MMz_Iz25"
 				},
@@ -1747,7 +1763,7 @@
 				},
 				"33,4": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_34",
 					"trackID": "MMz_Iz34"
 				},
@@ -1779,13 +1795,13 @@
 				},
 				"33,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_32",
 					"trackID": "MMz_Iz32"
 				},
 				"34,4": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_35",
 					"trackID": "MMz_Iz35"
 				},
@@ -1812,19 +1828,19 @@
 				},
 				"34,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_36",
 					"trackID": "MMz_Iz36"
 				},
 				"35,4": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_37",
 					"trackID": "MMz_Iz37"
 				},
 				"35,5": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_39",
 					"trackID": "MMz_Iz39"
 				},
@@ -1838,7 +1854,7 @@
 				},
 				"35,8": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_38",
 					"trackID": "MMz_Iz38"
 				},
@@ -1848,7 +1864,7 @@
 				},
 				"36,3": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_40",
 					"trackID": "MMz_Iz40"
 				},
@@ -1861,7 +1877,7 @@
 				},
 				"36,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_42",
 					"trackID": "MMz_Iz42"
 				},
@@ -1871,7 +1887,7 @@
 				},
 				"36,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "MMz_41",
 					"trackID": "MMz_Iz41"
@@ -1904,13 +1920,13 @@
 				},
 				"37,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_44",
 					"trackID": "MMz_Iz44"
 				},
 				"37,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "MMz_43",
 					"trackID": "MMz_Iz43"
@@ -1937,7 +1953,7 @@
 				},
 				"38,6": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_45",
 					"trackID": "MMz_Iz45"
 				},
@@ -1966,7 +1982,7 @@
 				},
 				"39,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_46",
 					"trackID": "MMz_Iz46"
 				},
@@ -2003,7 +2019,7 @@
 				},
 				"40,5": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_47",
 					"trackID": "MMz_Iz47"
 				},
@@ -2102,7 +2118,7 @@
 				},
 				"6,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_1",
 					"trackID": "MMz_Iz1"
 				},
@@ -2112,13 +2128,13 @@
 				},
 				"7,5": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_3",
 					"trackID": "MMz_Iz3"
 				},
 				"7,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_2",
 					"trackID": "MMz_Iz2"
 				},
@@ -2128,7 +2144,7 @@
 				},
 				"8,6": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_4",
 					"trackID": "MMz_Iz4"
 				},
@@ -2146,7 +2162,7 @@
 				},
 				"9,7": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "MMz_5",
 					"trackID": "MMz_Iz5"
 				}
@@ -2445,7 +2461,7 @@
 				},
 				"5,3": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Mia_41",
 					"trackID": "Mia_Iz41"
@@ -2466,7 +2482,7 @@
 				},
 				"6,4": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mia_42",
 					"trackID": "Mia_Iz42"
 				},
@@ -2692,7 +2708,7 @@
 			"tiles": {
 				"10,4": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_6",
 					"trackID": "Mrz_Iz6"
 				},
@@ -2702,7 +2718,7 @@
 				},
 				"10,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_7",
 					"trackID": "Mrz_Iz7"
 				},
@@ -2712,7 +2728,7 @@
 				},
 				"11,3": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_9",
 					"trackID": "Mrz_Iz9"
 				},
@@ -2730,7 +2746,7 @@
 				},
 				"11,6": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_8",
 					"trackID": "Mrz_Iz8"
 				},
@@ -2766,7 +2782,7 @@
 				},
 				"12,7": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_10",
 					"trackID": "Mrz_Iz10"
 				},
@@ -3025,7 +3041,7 @@
 				},
 				"20,5": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_21",
 					"trackID": "Mrz_Iz21"
 				},
@@ -3039,13 +3055,13 @@
 				},
 				"21,3": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_22",
 					"trackID": "Mrz_Iz22"
 				},
 				"21,4": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_23",
 					"trackID": "Mrz_Iz23"
 				},
@@ -3063,7 +3079,7 @@
 				},
 				"22,4": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_24",
 					"trackID": "Mrz_Iz24"
 				},
@@ -3217,7 +3233,7 @@
 				},
 				"28,4": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_26",
 					"trackID": "Mrz_Iz26"
 				},
@@ -3239,7 +3255,7 @@
 				},
 				"29,5": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_27",
 					"trackID": "Mrz_Iz27"
 				},
@@ -3249,7 +3265,7 @@
 				},
 				"29,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_25",
 					"trackID": "Mrz_Iz25"
 				},
@@ -3263,13 +3279,13 @@
 				},
 				"30,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_28",
 					"trackID": "Mrz_Iz28"
 				},
 				"30,6": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_29",
 					"trackID": "Mrz_Iz29"
 				},
@@ -3283,7 +3299,7 @@
 				},
 				"31,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_30",
 					"trackID": "Mrz_Iz30"
 				},
@@ -3301,13 +3317,13 @@
 				},
 				"33,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_31",
 					"trackID": "Mrz_Iz31"
 				},
 				"34,5": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_32",
 					"trackID": "Mrz_Iz32"
 				},
@@ -3405,7 +3421,7 @@
 				},
 				"6,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_1",
 					"trackID": "Mrz_Iz1"
 				},
@@ -3416,7 +3432,7 @@
 				},
 				"7,5": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_2",
 					"trackID": "Mrz_Iz2"
 				},
@@ -3433,7 +3449,7 @@
 				},
 				"8,5": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_3",
 					"trackID": "Mrz_Iz3"
 				},
@@ -3443,13 +3459,13 @@
 				},
 				"9,4": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_5",
 					"trackID": "Mrz_Iz5"
 				},
 				"9,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Mrz_4",
 					"trackID": "Mrz_Iz4"
 				},
@@ -3805,7 +3821,7 @@
 				},
 				"10,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_11",
 					"trackID": "Rem_Iz11"
 				},
@@ -3837,19 +3853,19 @@
 				},
 				"11,8": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_13",
 					"trackID": "Rem_Iz13"
 				},
 				"11,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_12",
 					"trackID": "Rem_Iz12"
 				},
 				"12,10": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_15",
 					"trackID": "Rem_Iz15"
 				},
@@ -3879,7 +3895,7 @@
 				},
 				"12,8": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_14",
 					"trackID": "Rem_Iz14"
 				},
@@ -3889,7 +3905,7 @@
 				},
 				"13,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_17",
 					"trackID": "Rem_Iz17"
 				},
@@ -3909,7 +3925,7 @@
 				},
 				"13,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_16",
 					"trackID": "Rem_Iz16"
 				},
@@ -3927,20 +3943,20 @@
 				},
 				"14,11": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_21",
 					"trackID": "Rem_Iz21"
 				},
 				"14,6": {
 					"electrified": false,
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_19",
 					"trackID": "Rem_Iz19"
 				},
 				"14,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_18",
 					"trackID": "Rem_Iz18"
 				},
@@ -3962,7 +3978,7 @@
 				},
 				"15,6": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_20",
 					"trackID": "Rem_Iz20"
 				},
@@ -3994,7 +4010,7 @@
 				},
 				"16,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_22",
 					"trackID": "Rem_Iz22"
 				},
@@ -4030,7 +4046,7 @@
 				},
 				"17,5": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_23",
 					"trackID": "Rem_Iz23"
 				},
@@ -4065,7 +4081,7 @@
 				"18,4": {
 					"electrified": false,
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_24",
 					"trackID": "Rem_Iz24"
 				},
@@ -4240,6 +4256,7 @@
 				},
 				"21,4": {
 					"electrified": false,
+					"forbidTrain": true,
 					"id": "platformF",
 					"shuntTarget": true,
 					"trackID": "Rem_It14"
@@ -4283,7 +4300,7 @@
 				"22,3": {
 					"electrified": false,
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_100",
 					"trackID": "Rem_Iz100"
 				},
@@ -4478,13 +4495,13 @@
 				},
 				"26,5": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_33",
 					"trackID": "Rem_Iz33"
 				},
 				"26,6": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_32",
 					"trackID": "Rem_Iz32"
 				},
@@ -4516,7 +4533,7 @@
 				},
 				"27,6": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_34",
 					"trackID": "Rem_Iz34"
 				},
@@ -4538,7 +4555,7 @@
 				},
 				"28,7": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_35",
 					"trackID": "Rem_Iz35"
 				},
@@ -4572,7 +4589,7 @@
 				},
 				"29,8": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_36",
 					"trackID": "Rem_Iz36"
 				},
@@ -4716,6 +4733,7 @@
 				},
 				"33,11": {
 					"id": "platformF",
+					"stationTrack": "1",
 					"trackID": "Rem_It1"
 				},
 				"33,12": {
@@ -4729,6 +4747,7 @@
 				"33,8": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationTrack": "2",
 					"trackID": "Rem_It2d",
 					"trainTarget": true
 				},
@@ -4804,7 +4823,7 @@
 				},
 				"36,11": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_41",
 					"trackID": "Rem_Iz41"
 				},
@@ -4822,7 +4841,7 @@
 				},
 				"37,11": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_42",
 					"trackID": "Rem_Iz42"
 				},
@@ -4836,7 +4855,7 @@
 				},
 				"38,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_43",
 					"trackID": "Rem_Iz43"
 				},
@@ -4846,7 +4865,7 @@
 				},
 				"38,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_44",
 					"trackID": "Rem_Iz44"
 				},
@@ -4856,7 +4875,7 @@
 				},
 				"39,10": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_45",
 					"trackID": "Rem_Iz45"
 				},
@@ -4870,7 +4889,7 @@
 				},
 				"39,9": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_46",
 					"trackID": "Rem_Iz46"
 				},
@@ -4884,7 +4903,7 @@
 				},
 				"4,12": {
 					"id": "switchL7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_1",
 					"trackID": "Rem_Iz1"
 				},
@@ -4914,7 +4933,7 @@
 				},
 				"40,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_47",
 					"trackID": "Rem_Iz47"
 				},
@@ -4932,13 +4951,13 @@
 				},
 				"41,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_48",
 					"trackID": "Rem_Iz48"
 				},
 				"42,10": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_50",
 					"trackID": "Rem_Iz50"
 				},
@@ -4952,19 +4971,19 @@
 				},
 				"42,8": {
 					"id": "switchL7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_53a",
 					"trackID": "Rem_Iz53a"
 				},
 				"42,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_49",
 					"trackID": "Rem_Iz49"
 				},
 				"43,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_52",
 					"trackID": "Rem_Iz52"
 				},
@@ -4974,14 +4993,14 @@
 				},
 				"43,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Rem_54a",
 					"trackID": "Rem_Iz54a"
 				},
 				"43,8": {
 					"id": "switchL3",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_51",
 					"trackID": "Rem_Iz51"
 				},
@@ -4995,7 +5014,7 @@
 				},
 				"44,11": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_z1026",
 					"trackID": "Rem_Iz54"
 				},
@@ -5005,8 +5024,8 @@
 				},
 				"44,8": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
-					"switchID": "Rem_z1034",
+					"maxSpeedMinus": 40,
+					"switchID": "Rem_z1027",
 					"trackID": "Rem_Iz53"
 				},
 				"44,9": {
@@ -5026,7 +5045,7 @@
 				},
 				"45,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_55",
 					"trackID": "Rem_Iz55"
 				},
@@ -5041,13 +5060,13 @@
 				},
 				"46,10": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_56b",
 					"trackID": "Rem_Iz56b"
 				},
 				"46,11": {
 					"id": "switchL7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchFlip": true,
 					"switchID": "Rem_z1025",
 					"trackID": "Rem_Iz56"
@@ -5058,7 +5077,7 @@
 				},
 				"46,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_58",
 					"trackID": "Rem_Iz58"
 				},
@@ -5072,14 +5091,14 @@
 				},
 				"47,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchFlip": true,
 					"switchID": "Rem_56a",
 					"trackID": "Rem_Iz56a"
 				},
 				"47,11": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_57",
 					"trackID": "Rem_Iz57"
 				},
@@ -5090,7 +5109,7 @@
 				},
 				"47,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_59",
 					"trackID": "Rem_Iz59"
 				},
@@ -5166,7 +5185,7 @@
 				},
 				"5,11": {
 					"id": "switchL3",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_3",
 					"trackID": "Rem_Iz3"
 				},
@@ -5176,7 +5195,7 @@
 				},
 				"5,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_2",
 					"trackID": "Rem_Iz2"
 				},
@@ -5349,7 +5368,7 @@
 				},
 				"6,11": {
 					"id": "switchL7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_4",
 					"trackID": "Rem_Iz4"
 				},
@@ -5362,7 +5381,7 @@
 				},
 				"6,8": {
 					"id": "switchR3",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_5",
 					"trackID": "Rem_Iz5"
 				},
@@ -5372,7 +5391,7 @@
 				},
 				"7,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_7",
 					"trackID": "Rem_Iz7"
 				},
@@ -5386,7 +5405,7 @@
 				},
 				"7,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_6",
 					"trackID": "Rem_Iz6"
 				},
@@ -5396,7 +5415,7 @@
 				},
 				"8,10": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_8",
 					"trackID": "Rem_Iz8"
 				},
@@ -5414,7 +5433,7 @@
 				},
 				"8,9": {
 					"id": "switchR3",
-					"maxSpeedPlus": 80,
+					"maxSpeedMinus": 80,
 					"switchID": "Rem_9",
 					"trackID": "Rem_Iz9"
 				},
@@ -5437,7 +5456,7 @@
 				},
 				"9,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Rem_10",
 					"trackID": "Rem_Iz10"
 				}
@@ -5759,7 +5778,7 @@
 				},
 				"12,12": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_205",
 					"trackID": "Sdl_Iz205"
 				},
@@ -5795,7 +5814,7 @@
 				},
 				"13,11": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_206",
 					"trackID": "Sdl_Iz206"
 				},
@@ -5815,7 +5834,7 @@
 				},
 				"13,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_1",
 					"trackID": "Sdl_Iz1"
 				},
@@ -5825,8 +5844,8 @@
 				},
 				"14,10": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchID": "Sdl_207",
 					"trackID": "Sdl_Iz207"
 				},
@@ -5848,7 +5867,7 @@
 				},
 				"14,9": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_2",
 					"trackID": "Sdl_Iz2"
 				},
@@ -5859,7 +5878,7 @@
 				"15,12": {
 					"electrified": false,
 					"id": "switchL2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_208"
 				},
 				"15,13": {
@@ -5876,7 +5895,7 @@
 				},
 				"15,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_3",
 					"trackID": "Sdl_Iz3"
 				},
@@ -5908,13 +5927,13 @@
 				},
 				"16,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_4",
 					"trackID": "Sdl_Iz4"
 				},
 				"17,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_209",
 					"trackID": "Sdl_Iz209"
 				},
@@ -5927,7 +5946,7 @@
 				},
 				"17,8": {
 					"id": "switchL3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_5",
 					"trackID": "Sdl_Iz5"
 				},
@@ -5949,26 +5968,26 @@
 				},
 				"18,8": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_6",
 					"trackID": "Sdl_Iz6"
 				},
 				"18,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_10",
 					"trackID": "Sdl_Iz10"
 				},
 				"19,10": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchFlip": true,
 					"switchID": "Sdl_11",
 					"trackID": "Sdl_Iz11"
 				},
 				"19,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchFlip": true,
 					"switchID": "Sdl_7",
 					"trackID": "Sdl_Iz7"
@@ -6005,13 +6024,13 @@
 				},
 				"20,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_12",
 					"trackID": "Sdl_Iz12"
 				},
 				"20,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchFlip": true,
 					"switchID": "Sdl_8",
 					"trackID": "Sdl_Iz8"
@@ -6049,7 +6068,7 @@
 				},
 				"21,6": {
 					"id": "switchR6",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_9",
 					"trackID": "Sdl_Iz9"
 				},
@@ -6315,14 +6334,14 @@
 				},
 				"28,10": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchFlip": true,
 					"switchID": "Sdl_19",
 					"trackID": "Sdl_Iz19"
 				},
 				"28,11": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_13",
 					"trackID": "Sdl_Iz13"
 				},
@@ -6348,13 +6367,13 @@
 				},
 				"28,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_15",
 					"trackID": "Sdl_Iz15"
 				},
 				"28,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_21",
 					"trackID": "Sdl_Iz21"
 				},
@@ -6392,19 +6411,19 @@
 				},
 				"29,12": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_301",
 					"trackID": "Sdl_Iz301"
 				},
 				"29,17": {
 					"electrified": false,
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_302"
 				},
 				"29,5": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Sdl_16",
 					"trackID": "Sdl_Iz16"
@@ -6419,13 +6438,13 @@
 				},
 				"29,8": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_22",
 					"trackID": "Sdl_Iz22"
 				},
 				"29,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_20",
 					"trackID": "Sdl_Iz20"
 				},
@@ -6463,7 +6482,7 @@
 				"30,17": {
 					"electrified": false,
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_303"
 				},
 				"30,18": {
@@ -6473,7 +6492,7 @@
 				"30,4": {
 					"electrified": false,
 					"id": "switchDerR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_17",
 					"trackID": "Sdl_Iz17"
 				},
@@ -6585,7 +6604,7 @@
 				"31,3": {
 					"electrified": false,
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_18",
 					"trackID": "Sdl_Iz18"
 				},
@@ -6786,7 +6805,7 @@
 				"34,16": {
 					"electrified": false,
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_304"
 				},
 				"34,18": {
@@ -6847,7 +6866,7 @@
 				"35,15": {
 					"electrified": false,
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_305"
 				},
 				"35,18": {
@@ -6920,14 +6939,14 @@
 				"36,17": {
 					"electrified": false,
 					"id": "switchR1",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Sdl_309"
 				},
 				"36,18": {
 					"electrified": false,
 					"id": "switchR1",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_308"
 				},
 				"36,2": {
@@ -6984,8 +7003,8 @@
 				"37,14": {
 					"electrified": false,
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlipABCD": true,
 					"switchID": "Sdl_311"
 				},
@@ -7047,7 +7066,7 @@
 				},
 				"38,13": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_312",
 					"trackID": "Sdl_Iz312"
 				},
@@ -7237,7 +7256,7 @@
 				},
 				"41,13": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_313",
 					"trackID": "Sdl_Iz313"
 				},
@@ -7295,7 +7314,7 @@
 				},
 				"42,12": {
 					"id": "switchR2",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchFlip": true,
 					"switchID": "Sdl_37",
 					"trackID": "Sdl_Iz37"
@@ -7359,7 +7378,7 @@
 				},
 				"43,11": {
 					"id": "switchR2",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_38",
 					"trackID": "Sdl_Iz38"
 				},
@@ -7375,7 +7394,7 @@
 				"43,3": {
 					"electrified": false,
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_31",
 					"trackID": "Sdl_Iz31"
 				},
@@ -7406,7 +7425,7 @@
 				},
 				"44,10": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_39",
 					"trackID": "Sdl_Iz39"
 				},
@@ -7417,19 +7436,19 @@
 				"44,13": {
 					"electrified": false,
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_314"
 				},
 				"44,4": {
 					"electrified": false,
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_32",
 					"trackID": "Sdl_Iz32"
 				},
 				"44,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_34",
 					"trackID": "Sdl_Iz34"
 				},
@@ -7477,14 +7496,14 @@
 				"45,5": {
 					"electrified": false,
 					"id": "switchR8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Sdl_33",
 					"trackID": "Sdl_Iz33"
 				},
 				"45,6": {
 					"id": "switchW4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_35",
 					"trackID": "Sdl_Iz35"
 				},
@@ -7499,7 +7518,7 @@
 				},
 				"45,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_40",
 					"trackID": "Sdl_Iz40"
 				},
@@ -7514,7 +7533,7 @@
 				"46,12": {
 					"electrified": false,
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_315"
 				},
 				"46,6": {
@@ -7524,7 +7543,7 @@
 				},
 				"46,7": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_36",
 					"trackID": "Sdl_Iz36"
 				},
@@ -7537,14 +7556,14 @@
 				},
 				"46,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_41",
 					"trackID": "Sdl_Iz41"
 				},
 				"47,12": {
 					"electrified": false,
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_316"
 				},
 				"47,6": {
@@ -7557,13 +7576,13 @@
 				},
 				"47,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_42",
 					"trackID": "Sdl_Iz42"
 				},
 				"47,8": {
 					"id": "switchL3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_43",
 					"trackID": "Sdl_Iz43"
 				},
@@ -7574,7 +7593,7 @@
 				"48,12": {
 					"electrified": false,
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_317"
 				},
 				"48,13": {
@@ -7592,7 +7611,7 @@
 				},
 				"48,8": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_45",
 					"trackID": "Sdl_Iz45"
 				},
@@ -7607,7 +7626,7 @@
 				"49,13": {
 					"electrified": false,
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_318"
 				},
 				"49,6": {
@@ -7620,13 +7639,13 @@
 				},
 				"49,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_44",
 					"trackID": "Sdl_Iz44"
 				},
 				"49,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_46",
 					"trackID": "Sdl_Iz46"
 				},
@@ -7636,7 +7655,7 @@
 				},
 				"5,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_201"
 				},
 				"5,7": {
@@ -7664,7 +7683,7 @@
 				"50,6": {
 					"electrified": false,
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Sdl_49",
 					"trackID": "Sdl_Iz49"
@@ -7675,13 +7694,13 @@
 				},
 				"50,8": {
 					"id": "switchL7",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_47",
 					"trackID": "Sdl_Iz47"
 				},
 				"50,9": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_48",
 					"trackID": "Sdl_Iz48"
 				},
@@ -7703,7 +7722,7 @@
 				},
 				"51,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "Sdl_50",
 					"trackID": "Sdl_Iz50"
 				},
@@ -7725,7 +7744,7 @@
 				},
 				"52,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_51",
 					"trackID": "Sdl_Iz51"
 				},
@@ -7843,7 +7862,7 @@
 				},
 				"6,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_202"
 				},
 				"6,7": {
@@ -7860,12 +7879,12 @@
 				},
 				"7,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sdl_203"
 				},
 				"7,11": {
 					"id": "switchR8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "Sdl_204"
 				},
@@ -7949,7 +7968,7 @@
 			"tiles": {
 				"10,2": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_6",
 					"trackID": "Ml_Iz6"
 				},
@@ -8057,7 +8076,7 @@
 				},
 				"16,2": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_11",
 					"trackID": "Ml_Iz11"
 				},
@@ -8079,7 +8098,7 @@
 				},
 				"17,3": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_12",
 					"trackID": "Ml_Iz12"
 				},
@@ -8096,7 +8115,7 @@
 				},
 				"18,3": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_13",
 					"trackID": "Ml_Iz13"
 				},
@@ -8115,7 +8134,7 @@
 				},
 				"19,4": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_14",
 					"trackID": "Ml_Iz14"
 				},
@@ -8146,13 +8165,13 @@
 				},
 				"20,4": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_15",
 					"trackID": "Ml_Iz15"
 				},
 				"21,3": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_16",
 					"trackID": "Ml_Iz16"
 				},
@@ -8211,7 +8230,7 @@
 				},
 				"4,3": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_1",
 					"trackID": "Ml_Iz1"
 				},
@@ -8225,7 +8244,7 @@
 				},
 				"5,4": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_2",
 					"trackID": "Ml_Iz2"
 				},
@@ -8243,13 +8262,13 @@
 				},
 				"7,4": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_3",
 					"trackID": "Ml_Iz3"
 				},
 				"8,3": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_4",
 					"trackID": "Ml_Iz4"
 				},
@@ -8263,7 +8282,7 @@
 				},
 				"9,3": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "Sul_5",
 					"trackID": "Ml_Iz5"
 				},
@@ -8688,7 +8707,7 @@
 				},
 				"4,3": {
 					"id": "switchR7",
-					"maxSpeedPlus": 50,
+					"maxSpeedMinus": 50,
 					"switchID": "WOg_WWT101",
 					"trackID": "WWT_Iz101"
 				},
@@ -8702,7 +8721,7 @@
 				},
 				"5,4": {
 					"id": "switchR3",
-					"maxSpeedPlus": 50,
+					"maxSpeedMinus": 50,
 					"switchID": "WOg_WWT102",
 					"trackID": "WWT_Iz102"
 				},
@@ -8712,7 +8731,7 @@
 				},
 				"6,4": {
 					"id": "switchR7",
-					"maxSpeedPlus": 100,
+					"maxSpeedMinus": 100,
 					"switchID": "WOg_WWT103",
 					"trackID": "WWT_Iz103"
 				},
@@ -8950,7 +8969,7 @@
 				},
 				"11,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd10",
 					"trackID": "WPd_Iz10"
 				},
@@ -8972,7 +8991,7 @@
 				},
 				"12,8": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "wog_WPd11",
@@ -8999,7 +9018,7 @@
 				},
 				"13,7": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "wog_WPd12",
@@ -9023,14 +9042,14 @@
 				},
 				"14,6": {
 					"id": "switchW3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "wog_WPd13",
 					"trackID": "WPd_Iz13"
 				},
 				"14,7": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd14",
 					"trackID": "WPd_Iz14"
 				},
@@ -9052,7 +9071,7 @@
 				},
 				"15,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd16",
 					"trackID": "WPd_Iz16"
 				},
@@ -9062,7 +9081,7 @@
 				},
 				"15,8": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd15",
 					"trackID": "WPd_Iz15"
 				},
@@ -9076,7 +9095,7 @@
 				},
 				"16,5": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "wog_WPd18",
@@ -9092,7 +9111,7 @@
 				},
 				"16,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd17",
 					"trackID": "WPd_Iz17"
 				},
@@ -9109,7 +9128,7 @@
 				},
 				"17,4": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "wog_WPd19",
@@ -9141,7 +9160,7 @@
 				},
 				"18,3": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "wog_WPd20",
 					"trackID": "WPd_Iz20"
@@ -9435,7 +9454,7 @@
 				"4,6": {
 					"electrified": false,
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "wog_WPd6"
 				},
@@ -9472,7 +9491,7 @@
 				"5,6": {
 					"electrified": false,
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "wog_WPd7"
 				},
@@ -9482,7 +9501,7 @@
 				},
 				"5,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd1",
 					"trackID": "WPd_Iz1"
 				},
@@ -9493,7 +9512,7 @@
 				"6,10": {
 					"electrified": false,
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd3",
 					"trackID": "WPd_Iz3"
 				},
@@ -9518,7 +9537,7 @@
 				},
 				"6,9": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd2",
 					"trackID": "WPd_Iz2"
 				},
@@ -9576,7 +9595,7 @@
 				},
 				"7,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd4",
 					"trackID": "WPd_Iz4"
 				},
@@ -9609,7 +9628,7 @@
 				"8,5": {
 					"electrified": false,
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "wog_z5411"
 				},
@@ -9638,7 +9657,7 @@
 				},
 				"9,4": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "wog_WPd9",
 					"trackID": "WPd_Iz9"
 				},
@@ -9842,14 +9861,14 @@
 				},
 				"10,11": {
 					"id": "switchL1",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO22",
 					"trackID": "WWO_Iz22"
 				},
 				"10,12": {
 					"id": "switchL1",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO23",
 					"trackID": "WWO_Iz23"
 				},
@@ -9867,7 +9886,7 @@
 				},
 				"10,17": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO108",
 					"trackID": "WWO_Iz108"
 				},
@@ -9885,16 +9904,16 @@
 				},
 				"10,4": {
 					"id": "switchD3",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO14",
 					"trackID": "WWO_Iz14"
 				},
 				"10,5": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO7",
@@ -9906,7 +9925,7 @@
 				},
 				"10,8": {
 					"id": "switchR8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO6",
 					"trackID": "WWO_Iz6"
 				},
@@ -9936,7 +9955,7 @@
 				},
 				"11,17": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO109",
 					"trackID": "WWO_Iz109"
 				},
@@ -9952,8 +9971,8 @@
 				},
 				"11,4": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO12",
@@ -9961,8 +9980,8 @@
 				},
 				"11,5": {
 					"id": "switchD3",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO11",
 					"trackID": "WWO_Iz11"
@@ -9973,7 +9992,7 @@
 				},
 				"11,9": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO9",
 					"trackID": "WWO_Iz9"
@@ -9988,13 +10007,13 @@
 				},
 				"12,14": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO24",
 					"trackID": "WWO_Iz24"
 				},
 				"12,15": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO107",
 					"trackID": "WWO_Iz107"
@@ -10005,7 +10024,7 @@
 				},
 				"12,17": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO110",
 					"trackID": "WWO_Iz110"
 				},
@@ -10031,7 +10050,7 @@
 				},
 				"12,6": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO26",
 					"trackID": "WWO_Iz26"
 				},
@@ -10072,7 +10091,7 @@
 				},
 				"13,18": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO111",
 					"trackID": "WWO_Iz111"
 				},
@@ -10131,7 +10150,7 @@
 				},
 				"14,18": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO112",
 					"trackID": "WWO_Iz112"
@@ -10249,7 +10268,7 @@
 				},
 				"15,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO13",
 					"trackID": "WWO_Iz13"
@@ -10635,7 +10654,7 @@
 				},
 				"19,6": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO62",
 					"trackID": "WWO_Iz62"
 				},
@@ -10737,7 +10756,7 @@
 				},
 				"20,4": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO73",
 					"trackID": "WWO_Iz73"
@@ -10764,13 +10783,13 @@
 				},
 				"20,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO31",
 					"trackID": "WWO_Iz31"
 				},
 				"21,10": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO32",
 					"trackID": "WWO_Iz32"
 				},
@@ -10817,7 +10836,7 @@
 				},
 				"21,4": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO72",
 					"trackID": "WWO_Iz72"
 				},
@@ -10834,13 +10853,13 @@
 				},
 				"21,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO64",
 					"trackID": "WWO_Iz64"
 				},
 				"21,8": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO54",
 					"trackID": "WWO_Iz54"
 				},
@@ -10850,7 +10869,7 @@
 				},
 				"22,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO33",
 					"trackID": "WWO_Iz33"
 				},
@@ -10895,8 +10914,8 @@
 				},
 				"22,3": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO74",
@@ -10912,7 +10931,7 @@
 				},
 				"22,6": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO65",
 					"trackID": "WWO_Iz65"
 				},
@@ -11025,7 +11044,7 @@
 				},
 				"24,12": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO38",
 					"trackID": "WWO_Iz38"
@@ -11107,7 +11126,7 @@
 				},
 				"25,11": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO51",
 					"trackID": "WWO_Iz51"
 				},
@@ -11121,7 +11140,7 @@
 				},
 				"25,14": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO40",
 					"trackID": "WWO_Iz40"
@@ -11184,7 +11203,7 @@
 				},
 				"26,10": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO52",
 					"trackID": "WWO_Iz52"
 				},
@@ -11194,8 +11213,8 @@
 				},
 				"26,12": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO39",
@@ -11263,8 +11282,8 @@
 				},
 				"27,12": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO41",
@@ -11312,7 +11331,7 @@
 				},
 				"27,9": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO53",
 					"trackID": "WWO_Iz53"
 				},
@@ -11345,8 +11364,8 @@
 				},
 				"28,18": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO122",
@@ -11362,7 +11381,7 @@
 				},
 				"28,4": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO68",
 					"trackID": "WWO_Iz68"
 				},
@@ -11393,7 +11412,7 @@
 				},
 				"29,11": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO42",
 					"trackID": "WWO_Iz42"
@@ -11411,8 +11430,8 @@
 				},
 				"29,17": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO123",
@@ -11444,7 +11463,7 @@
 				},
 				"29,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO71",
 					"trackID": "WWO_Iz71"
 				},
@@ -11574,14 +11593,14 @@
 				},
 				"31,14": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO126",
 					"trackID": "WWO_Iz126"
 				},
 				"31,15": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO125",
@@ -11682,8 +11701,8 @@
 				},
 				"32,14": {
 					"id": "switchD2",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO127",
@@ -11691,8 +11710,8 @@
 				},
 				"32,15": {
 					"id": "switchD3",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO128",
 					"trackID": "WWO_Iz128"
@@ -11767,7 +11786,7 @@
 				},
 				"33,13": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO129",
 					"trackID": "WWO_Iz129"
 				},
@@ -11781,7 +11800,7 @@
 				},
 				"33,16": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO130",
 					"trackID": "WWO_Iz130"
 				},
@@ -11862,7 +11881,7 @@
 				},
 				"34,12": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO43",
 					"trackID": "WWO_Iz43"
@@ -11897,8 +11916,8 @@
 				},
 				"34,17": {
 					"id": "switchD3",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO131",
 					"trackID": "WWO_Iz131"
@@ -11983,8 +12002,8 @@
 				},
 				"35,18": {
 					"id": "switchD3",
-					"maxSpeedMinus": 100,
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
+					"maxSpeedPlus": 100,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO132",
 					"trackID": "WWO_Iz132"
@@ -12037,7 +12056,7 @@
 				},
 				"35,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO47",
 					"trackID": "WWO_Iz47"
 				},
@@ -12088,7 +12107,7 @@
 				},
 				"36,19": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO133",
 					"trackID": "WWO_Iz133"
 				},
@@ -12110,19 +12129,19 @@
 				},
 				"36,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO81",
 					"trackID": "WWO_Iz81"
 				},
 				"36,8": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO56",
 					"trackID": "WWO_Iz56"
 				},
 				"36,9": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO61",
 					"trackID": "WWO_Iz61"
 				},
@@ -12172,7 +12191,7 @@
 				},
 				"37,6": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO80",
 					"trackID": "WWO_Iz80"
@@ -12187,7 +12206,7 @@
 				},
 				"37,9": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO57",
 					"trackID": "WWO_Iz57"
 				},
@@ -12204,7 +12223,7 @@
 				},
 				"38,15": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO136",
 					"trackID": "WWO_Iz136"
 				},
@@ -12234,7 +12253,7 @@
 				},
 				"38,5": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO82",
@@ -12292,7 +12311,7 @@
 				},
 				"39,4": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO83",
 					"trackID": "WWO_Iz83"
 				},
@@ -12379,7 +12398,7 @@
 				},
 				"40,4": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO84",
 					"trackID": "WWO_Iz84"
@@ -12440,7 +12459,7 @@
 				},
 				"41,5": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWO85",
 					"trackID": "WWO_Iz85"
@@ -12458,7 +12477,7 @@
 				},
 				"41,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO48",
 					"trackID": "WWO_Iz48"
 				},
@@ -12511,25 +12530,25 @@
 				},
 				"42,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO86",
 					"trackID": "WWO_Iz86"
 				},
 				"42,8": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO49",
 					"trackID": "WWO_Iz49"
 				},
 				"42,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO58",
 					"trackID": "WWO_Iz58"
 				},
 				"43,10": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO59",
 					"trackID": "WWO_Iz59"
@@ -12606,7 +12625,7 @@
 				},
 				"44,11": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO60",
 					"trackID": "WWO_Iz60"
 				},
@@ -12781,7 +12800,7 @@
 				},
 				"6,5": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO",
 					"trackID": "WWO_Iz1"
 				},
@@ -12825,26 +12844,26 @@
 				},
 				"7,6": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO2",
 					"trackID": "WWO_Iz2"
 				},
 				"8,17": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO103",
 					"trackID": "WWO_Iz103"
 				},
 				"8,18": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO104",
 					"trackID": "WWO_Iz104"
 				},
 				"8,2": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO15",
 					"trackID": "WWO_Iz15"
 				},
@@ -12862,7 +12881,7 @@
 				},
 				"8,6": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO3",
 					"trackID": "WWO_Iz3"
 				},
@@ -12872,7 +12891,7 @@
 				},
 				"9,17": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWO105",
 					"trackID": "WWO_Iz105"
 				},
@@ -12904,7 +12923,7 @@
 				},
 				"9,6": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWO5",
 					"trackID": "WWO_Iz5"
@@ -12926,7 +12945,7 @@
 			"tiles": {
 				"10,11": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT7",
 					"trackID": "WWT_Iz7"
 				},
@@ -12954,7 +12973,7 @@
 				},
 				"11,12": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT8",
 					"trackID": "WWT_Iz8"
@@ -12965,7 +12984,7 @@
 				},
 				"11,9": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT12",
 					"trackID": "WWT_Iz12"
 				},
@@ -12979,7 +12998,7 @@
 				},
 				"12,13": {
 					"id": "switchL4",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT9",
 					"trackID": "WWT_Iz9"
 				},
@@ -12989,13 +13008,13 @@
 				},
 				"12,8": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT13",
 					"trackID": "WWT_Iz13"
 				},
 				"12,9": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT14",
 					"trackID": "WWT_Iz14"
 				},
@@ -13013,7 +13032,7 @@
 				},
 				"13,14": {
 					"id": "switchL8",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWT10",
 					"trackID": "WWT_Iz10"
@@ -13024,7 +13043,7 @@
 				},
 				"13,7": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT15",
 					"trackID": "WWT_Iz15"
 				},
@@ -13050,7 +13069,7 @@
 				},
 				"14,14": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT11",
 					"trackID": "WWT_Iz11"
 				},
@@ -13065,7 +13084,7 @@
 				},
 				"14,6": {
 					"id": "switchR6",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT16",
 					"trackID": "WWT_Iz16"
 				},
@@ -13620,7 +13639,7 @@
 				},
 				"22,9": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT31",
 					"trackID": "WWT_Iz31"
 				},
@@ -13634,7 +13653,7 @@
 				},
 				"23,13": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWT41",
 					"trackID": "WWT_Iz41"
@@ -13654,7 +13673,7 @@
 				},
 				"23,8": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT32",
@@ -13692,7 +13711,7 @@
 				},
 				"24,7": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT33",
 					"trackID": "WWT_Iz33"
 				},
@@ -13738,7 +13757,7 @@
 				},
 				"25,7": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT34",
 					"trackID": "WWT_Iz34"
 				},
@@ -13753,7 +13772,7 @@
 				},
 				"26,12": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchID": "WOG_WWT42",
 					"trackID": "WWT_Iz42"
@@ -13773,13 +13792,13 @@
 				},
 				"26,6": {
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT35",
 					"trackID": "WWT_Iz35"
 				},
 				"26,7": {
 					"id": "switchDerR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT36",
 					"trackID": "WWT_Iz36"
 				},
@@ -13797,7 +13816,7 @@
 				},
 				"27,12": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT43",
@@ -13810,7 +13829,7 @@
 				"27,5": {
 					"electrified": false,
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT37",
 					"trackID": "WWT_Iz37"
 				},
@@ -13831,14 +13850,14 @@
 				},
 				"28,10": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT45",
 					"trackID": "WWT_Iz45"
 				},
 				"28,11": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT44",
 					"trackID": "WWT_Iz44"
 				},
@@ -13877,7 +13896,7 @@
 				},
 				"29,11": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT46",
 					"trackID": "WWT_Iz46"
@@ -13937,7 +13956,7 @@
 				},
 				"30,11": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT48",
 					"trackID": "WWT_Iz48"
 				},
@@ -13947,7 +13966,7 @@
 				},
 				"30,13": {
 					"id": "switchD3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT47",
 					"trackID": "WWT_Iz47"
@@ -13971,7 +13990,7 @@
 				},
 				"31,10": {
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT50",
 					"trackID": "WWT_Iz50"
 				},
@@ -13981,7 +14000,7 @@
 				},
 				"31,13": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT49",
 					"trackID": "WWT_Iz49"
 				},
@@ -13992,7 +14011,7 @@
 				"31,4": {
 					"electrified": false,
 					"id": "switchL3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT"
 				},
 				"32,10": {
@@ -14128,7 +14147,7 @@
 				},
 				"36,15": {
 					"id": "switchR3",
-					"maxSpeedPlus": 60,
+					"maxSpeedMinus": 60,
 					"switchID": "WOG_WWT51",
 					"trackID": "WWT_Iz51"
 				},
@@ -14208,7 +14227,7 @@
 				},
 				"5,12": {
 					"id": "switchL7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT1",
 					"trackID": "WWT_Iz1"
 				},
@@ -14224,7 +14243,7 @@
 				},
 				"6,11": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT2",
@@ -14242,7 +14261,7 @@
 				},
 				"7,10": {
 					"id": "switchD2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchFlip": true,
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT3",
@@ -14266,7 +14285,7 @@
 				},
 				"8,10": {
 					"id": "switchR7",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT4",
 					"trackID": "WWT_Iz4"
 				},
@@ -14281,7 +14300,7 @@
 				"8,9": {
 					"electrified": false,
 					"id": "switchR2",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT5",
 					"trackID": "WWT_Iz5"
 				},
@@ -14291,7 +14310,7 @@
 				},
 				"9,11": {
 					"id": "switchR3",
-					"maxSpeedPlus": 40,
+					"maxSpeedMinus": 40,
 					"switchID": "WOG_WWT6",
 					"trackID": "WWT_Iz6"
 				},
@@ -14311,5 +14330,5 @@
 			"w": 39
 		}
 	},
-	"version": 5
+	"version": 6
 }
