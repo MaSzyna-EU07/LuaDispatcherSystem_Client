@@ -310,6 +310,20 @@ local COM_FUNCTIONS = {
 		silent = true,
 		handle = function(params) end,
 	},
+	[Protocol.Op.SCENERY_CALLBACK] = {
+		name = "sceneryCallback",
+		params = {
+			{name = "name", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.SCENERY_CALLBACK_END] = {
+		name = "sceneryCallbackEnd",
+		params = {},
+		silent = true,
+		handle = function(params) end,
+	},
 	[Protocol.Op.SCENERY_SCRIPT_RESUMED] = {
 		name = "sceneryScriptResumed",
 		params = {},
@@ -389,6 +403,15 @@ local COM_FUNCTIONS = {
 		name = "spawnTrainset",
 		params = {
 			{name = "trainset", type = "string"}
+		},
+		silent = true,
+		handle = function(params) end,
+	},
+	[Protocol.Op.WRITE_SIM_FILE] = {
+		name = "writeSimFile",
+		params = {
+			{name = "path", type = "string"},
+			{name = "contents", type = "string"}
 		},
 		silent = true,
 		handle = function(params) end,

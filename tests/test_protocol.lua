@@ -28,6 +28,7 @@ local V53 = bytes(0x05, 0x03, 0x00, 0xFF)
 local V54 = bytes(0x05, 0x04, 0x00, 0xFF)
 local V55 = bytes(0x05, 0x05, 0x00, 0xFF)
 local V56 = bytes(0x05, 0x06, 0x00, 0xFF)
+local V57 = bytes(0x05, 0x07, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -42,10 +43,12 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V56)
 	assert(com.readData.step == "function")
+	session(V57)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x07, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.7 must be rejected")
+	session(bytes(0x05, 0x08, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.8 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
@@ -65,6 +68,13 @@ T.test("5.4 to 5.6: the time and the seed are read, the messages for replaying a
 		bytes(0x52), str("cell"), str(""), str("2"), str(""), bytes(0x53), str("trainset ..."), bytes(0xF7), str("B"))
 	assert(com.readData.step == "function" and _Obj:getTimetable("B"), "the stream went out of step")
 	_UI.bottomPane.setTime = setTime
+end)
+
+T.test("5.7: the callbacks of the scenery and the files written for the simulator are read and skipped", function()
+	-- SCENERY_CALLBACK, DISPATCH_SIM_EVENT, SCENERY_CALLBACK_END, WRITE_SIM_FILE (a timetable of many lines), and then a message the client needs.
+	session(V57, bytes(0xF8), str("bell"), bytes(0x48), str("station_ST"), bytes(0x50), u16(1), u16(0), str("0"), bytes(0x49),
+		bytes(0x54), str("scenery/luascript/rj_tmp.txt"), str("[ IC1 ]\n[ Origin ]\n"), bytes(0xF7), str("B"))
+	assert(com.readData.step == "function" and _Obj:getTimetable("B"), "the stream went out of step")
 end)
 
 T.test("track reservation is set and cleared (semaphore ID 0)", function()
