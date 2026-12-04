@@ -62,23 +62,23 @@ end
 ---@param this integer Speed on this semaphore.
 ---@param next integer|string? Speed on next semaphore, or the semaphore ID.
 function UIBottomPane:sendToCurrentSemaphore(this, next)
-	local station = _Project:getCurrentStation()
-	if station then
-		station:forEachSelectedTile(function(tile) tile:sendSemaphoreState(this, next) end)
+	local schematic = _Project:getCurrentSchematic()
+	if schematic then
+		schematic:forEachSelectedTile(function(tile) tile:sendSemaphoreState(this, next) end)
 	end
 end
 
 function UIBottomPane:sendToCurrentSemaphoreUnreserve()
-	local station = _Project:getCurrentStation()
-	if station then
-		station:forEachSelectedTile(function(tile) tile:sendSemaphoreUnreserve() end)
+	local schematic = _Project:getCurrentSchematic()
+	if schematic then
+		schematic:forEachSelectedTile(function(tile) tile:sendSemaphoreUnreserve() end)
 	end
 end
 
 function UIBottomPane:sendToCurrentTrack(command)
-	local station = _Project:getCurrentStation()
-	if station then
-		station:forEachSelectedTile(function(tile) tile:sendTrackState(command) end)
+	local schematic = _Project:getCurrentSchematic()
+	if schematic then
+		schematic:forEachSelectedTile(function(tile) tile:sendTrackState(command) end)
 	end
 end
 

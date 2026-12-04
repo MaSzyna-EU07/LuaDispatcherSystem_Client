@@ -20,10 +20,10 @@ function Commands:saveProject(project)
 	project:sync()
 end
 
----Synchronizes the specified station with the connected server.
----@param station Station The station to be synchronized.
-function Commands:syncStation(station)
-	station:sync(true)
+---Synchronizes the specified schematic with the connected server.
+---@param schematic Schematic The schematic to be synchronized.
+function Commands:syncSchematic(schematic)
+	schematic:sync(true)
 end
 
 ---Saves the current project and closes the program.

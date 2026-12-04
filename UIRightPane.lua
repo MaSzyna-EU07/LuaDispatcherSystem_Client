@@ -144,12 +144,12 @@ local SECTIONS = {
 		rows = {
 			{{label = "ID:", x = 0, w = 2},
 				{field = "warpID", type = "string", x = 2, w = 3,
-				tip = "Wskaż unikalny dla tej stacji identyfikator punktu końcowego, do którego można się jednoznacznie odnieść z innej stacji, np. `MMz_N`."},
+				tip = "Wskaż unikalny dla tego schematu identyfikator punktu końcowego, do którego można się jednoznacznie odnieść z innego schematu, np. `MMz_N`."},
 				{label = "Cel:", x = 5, w = 2},
 				{field = "warp", type = "string", x = 7, w = 4,
-				tip = "Wskaż skrót stacji lub szlaku do której prowadzi strzałka, np. `Mrz`."},
+				tip = "Wskaż skrót schematu (stacji lub szlaku), do którego prowadzi strzałka, np. `Mrz`."},
 				{field = "warpTargetID", type = "string", x = 11, w = 3,
-				tip = "Wskaż identyfikator punktu końcowego, do którego prowadzi ta strzałka na wskazanej stacji, np. `MMz_N`."}},
+				tip = "Wskaż identyfikator punktu końcowego, do którego prowadzi ta strzałka na wskazanym schemacie, np. `MMz_N`."}},
 		},
 	},
 	{
@@ -177,14 +177,14 @@ function UIRightPane:new(ui)
     self.ui = ui
 	self.pane = self.ui:addPane(nil, "right", "Informacje o schemacie", _WWIDTH / self.ui.U - 14, 0, 14, _WHEIGHT / self.ui.U)
 
-	-- Station name and list button
+	-- Schematic name and list button
 	self.header = self.ui:addLabel("right", "header", "", 0, 1, 11, 1)
-	self.ui:addButton("right", "bStationList", "Lista", 11, 1, 3, 1, self.ui, self.ui.showStationList)
+	self.ui:addButton("right", "bSchematicList", "Lista", 11, 1, 3, 1, self.ui, self.ui.showSchematicList)
 
 	-- Tile Settings
 	-- Read by `:prepareID()`.
-	self.stationAutofill = self.ui:addCheckbox("right", "stationAutofill", "Autouzupełnianie ID stacji", 0, 3, 1, 1)
-	self.stationAutofill.value = true
+	self.schematicAutofill = self.ui:addCheckbox("right", "schematicAutofill", "Autouzupełnianie ID schematu", 0, 3, 1, 1)
+	self.schematicAutofill.value = true
 	---The headers and the labels of the property list.
 	---@type (Gspot.group|Gspot.text)[]
 	self.headers = {}
@@ -198,8 +198,8 @@ function UIRightPane:new(ui)
 end
 
 function UIRightPane:update()
-	local station = _Project:getCurrentStation()
-	self.header.label = string.format("Schemat: %s", station and station:getFullName() or "(brak)")
+	local schematic = _Project:getCurrentSchematic()
+	self.header.label = string.format("Schemat: %s", schematic and schematic:getFullName() or "(brak)")
 end
 
 ---Adds a header to the property list.
@@ -358,7 +358,7 @@ function UIRightPane:writeField(field, fieldType, widget)
 end
 
 ---Writes the value of the given input to the given field of the selected tiles when Enter is pressed,
----and puts the value as it has been written (e.g. an ID with the station shortcut added) back into the input.
+---and puts the value as it has been written (e.g. an ID with the schematic shortcut added) back into the input.
 ---@param field string The tile field.
 ---@param fieldType string The type of the field.
 ---@param input {value: string} The input.
@@ -436,24 +436,24 @@ end
 ---Executes a function for each selected tile.
 ---@param f fun(tile: Tile) The function to be executed.
 function UIRightPane:forEachTile(f)
-	local station = _Project:getCurrentStation()
-	if station then
-		station:forEachSelectedTile(f)
-		station:markUnsaved()
+	local schematic = _Project:getCurrentSchematic()
+	if schematic then
+		schematic:forEachSelectedTile(f)
+		schematic:markUnsaved()
 	end
 end
 
----Prepares a device ID, turning it to `nil` if empty and prefilling station shortcut if enabled.
+---Prepares a device ID, turning it to `nil` if empty and prefilling the schematic shortcut if enabled.
 ---@param id string The entered ID.
 ---@return string?
 function UIRightPane:prepareID(id)
 	if id == "" then
 		return nil
 	end
-	if self.stationAutofill.value and not _Utils.strContains(id, "_") and not _Utils.strContains(id, "@") then
-		local station = _Project:getCurrentStation()
-		if station then
-			return station.shortcut .. "_" .. id
+	if self.schematicAutofill.value and not _Utils.strContains(id, "_") and not _Utils.strContains(id, "@") then
+		local schematic = _Project:getCurrentSchematic()
+		if schematic then
+			return schematic.shortcut .. "_" .. id
 		end
 	end
 	return id
@@ -462,7 +462,7 @@ end
 ---Prepares a semaphore ID. In addition to what `:prepareID()` does, entering a number by itself will prefix it with "Tm".
 ---@param id string The entered ID.
 function UIRightPane:prepareSemaphoreID(id)
-	if self.stationAutofill.value and tonumber(id) then
+	if self.schematicAutofill.value and tonumber(id) then
 		return self:prepareID("Tm" .. id)
 	end
 	return self:prepareID(id)

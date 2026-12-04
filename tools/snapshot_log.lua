@@ -14,7 +14,7 @@ local realPrint = print
 print = function(...) local t = {} for i = 1, select("#", ...) do t[i] = tostring((select(i, ...))) end w("PRINT", table.concat(t, " ")) end
 _UI = {bottomPane = {setStatus = function(_, text, color, tip) w("STATUS", tostring(text), tostring(tip)) end, setTime = function() end}, onComInit = function() end, onComUpdated = function() end}
 _Notifications = {post = function(_, text, color) w("NOTIFY", tostring(text), tostring(color and table.concat(color, ","))) end}
-_Project = {getStation = function(_, id) w("HIGHLIGHT station", tostring(id)) return nil end}
+_Project = {getSchematic = function(_, id) w("HIGHLIGHT schematic", tostring(id)) return nil end}
 local Objects = require("Objects")
 _Obj = Objects()
 local com = dofile("communication.lua")

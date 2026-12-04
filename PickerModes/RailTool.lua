@@ -1,13 +1,13 @@
 local Class = require("lua.core.class")
 
 ---@class RailTool : Class
----@overload fun(station: Station): RailTool
+---@overload fun(schematic: Schematic): RailTool
 local RailTool = Class:derive("RailTool")
 
 ---Creates a Rail Tool.
----@param station Station The station this tool will be editing.
-function RailTool:new(station)
-    self.station = station
+---@param schematic Schematic The schematic this tool will be editing.
+function RailTool:new(schematic)
+    self.schematic = schematic
 
 	self.hoverRailX, self.hoverRailY = nil, nil
 	self.dragX, self.dragY = nil, nil
@@ -22,9 +22,9 @@ function RailTool:update(dt)
 	self.hoverRailX, self.hoverRailY = nil, nil
 	self.dragEndX, self.dragEndY = nil, nil
 	if not _UI:isMouseInUI() then
-		if self.station.hoverX and self.station.hoverY and self.station.hoverPartX and self.station.hoverPartY then
+		if self.schematic.hoverX and self.schematic.hoverY and self.schematic.hoverPartX and self.schematic.hoverPartY then
 			-- Hover rail tool
-			self.hoverRailX, self.hoverRailY = self.station:coordsSnapToCenterAndEdges(self.station.hoverX + self.station.hoverPartX, self.station.hoverY + self.station.hoverPartY, 0.25)
+			self.hoverRailX, self.hoverRailY = self.schematic:coordsSnapToCenterAndEdges(self.schematic.hoverX + self.schematic.hoverPartX, self.schematic.hoverY + self.schematic.hoverPartY, 0.25)
 			if self.dragX and self.dragY then
 				-- We are dragging, so we need to determine the end position
 				local dx, dy = self.hoverRailX - self.dragX, self.hoverRailY - self.dragY
@@ -82,7 +82,7 @@ function RailTool:getAffectedDragTiles()
 	local dir = self.dragDir
 	while x ~= self.dragEndX or y ~= self.dragEndY do
 		local dx, dy = _Dir.DIRS[dir].x * 0.5, _Dir.DIRS[dir].y * 0.5
-		local tile = self.station:getTile(math.floor(x + dx / 2), math.floor(y + dy / 2))
+		local tile = self.schematic:getTile(math.floor(x + dx / 2), math.floor(y + dy / 2))
 		if not tile then
 			break
 		end
@@ -105,7 +105,7 @@ function RailTool:confirmDrag()
 	for i, tile in ipairs(tiles) do
 		if tile.newID then
 			tile.tile.id = tile.newID
-			self.station:markUnsaved()
+			self.schematic:markUnsaved()
 		end
 	end
 end
@@ -159,14 +159,14 @@ function RailTool:drawHover()
 	local dragging = self.dragX and self.dragY
 	if not dragging then
 		if self.hoverRailX and self.hoverRailY then
-			local x, y = self.station:coordsToCanvasPos(self.hoverRailX, self.hoverRailY)
+			local x, y = self.schematic:coordsToCanvasPos(self.hoverRailX, self.hoverRailY)
 			love.graphics.setColor(0, 1, 1)
 			love.graphics.circle("fill", x, y, 3)
 		end
 	else
-		local startX, startY = self.station:coordsToCanvasPos(self.dragX, self.dragY)
+		local startX, startY = self.schematic:coordsToCanvasPos(self.dragX, self.dragY)
 		if self.dragEndX and self.dragEndY then
-			local endX, endY = self.station:coordsToCanvasPos(self.dragEndX, self.dragEndY)
+			local endX, endY = self.schematic:coordsToCanvasPos(self.dragEndX, self.dragEndY)
 			love.graphics.setColor(self.remove and 1 or 0, self.remove and 0 or 1, 0)
 			love.graphics.setLineWidth(2)
 			love.graphics.line(startX, startY, endX, endY)
@@ -188,7 +188,7 @@ function RailTool:setTileFrameColors()
 		local tiles = self:getAffectedDragTiles()
 		for i, tile in ipairs(tiles) do
 			if tile.tile.id ~= tile.newID then
-				self.station:setTileFrameColor(tile.tile, tile.newID and TileFrameColor.RAILDRAG_AFFECTED or TileFrameColor.RAILDRAG_CONFLICT)
+				self.schematic:setTileFrameColor(tile.tile, tile.newID and TileFrameColor.RAILDRAG_AFFECTED or TileFrameColor.RAILDRAG_CONFLICT)
 			end
 		end
 	end

@@ -2,7 +2,7 @@
 local T = dofile("tests/helper.lua")
 local Time = require("lua.core.Time")
 local Timetable = require("lua.core.Timetable")
-local Station = require("Station")
+local Schematic = require("Schematic")
 
 local function make(id, current, acts)
 	local t = Timetable(id)
@@ -27,7 +27,7 @@ local timetables = {
 	afterMidnight,
 }
 _Obj = {getTimetablesForStation = function() return timetables end}
-setmetatable({name = "Mrozy"}, {__index = Station}):drawTimetable()
+setmetatable({name = "Mrozy"}, {__index = Schematic}):drawTimetable()
 
 local W, Y, G, O, GR, RED, CY = "1,1,1", "1,1,0", "0,1,0", "1,0.5,0", "0.6,0.6,0.6", "1,0.3,0.3", "0,1,1"
 -- train -> {row color, arrival text, arrival color, departure text, departure color}

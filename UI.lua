@@ -2,7 +2,7 @@ local class = require "lua.core.class"
 ---@type Gspot
 local gui = require("Gspot")
 local UIProjectList = require("UIProjectList")
-local UIStationList = require("UIStationList")
+local UISchematicList = require("UISchematicList")
 local UIExitUnsavedDialog = require("UIExitUnsavedDialog")
 local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
@@ -328,7 +328,7 @@ function UI:setup()
 	gui.style.unit = self.U
 
 	self.projectList = UIProjectList(self)
-	self.stationList = UIStationList(self)
+	self.schematicList = UISchematicList(self)
 	self.exitUnsavedDialog = UIExitUnsavedDialog(self)
 	self.topPane = UITopPane(self)
 	self.rightPane = UIRightPane(self)
@@ -343,7 +343,7 @@ end
 
 function UI:hideWindows()
 	self.projectList:hide()
-	self.stationList:hide()
+	self.schematicList:hide()
 	self.exitUnsavedDialog:hide()
 end
 
@@ -352,9 +352,9 @@ function UI:showProjectList()
 	self.projectList:show()
 end
 
-function UI:showStationList()
+function UI:showSchematicList()
 	self:hideWindows()
-	self.stationList:show()
+	self.schematicList:show()
 end
 
 function UI:showExitUnsavedDialog()
@@ -416,9 +416,9 @@ function UI:keypressed(key)
 	gui:keypress(key)
 	if key == "f11" then
 		self.showAllTileProperties = not self.showAllTileProperties
-		local station = _Project:getCurrentStation()
-		if station then
-			self.rightPane:setValuesForTiles(station.selectedTiles)
+		local schematic = _Project:getCurrentSchematic()
+		if schematic then
+			self.rightPane:setValuesForTiles(schematic.selectedTiles)
 		end
 	end
 end

@@ -24,15 +24,12 @@ local TIMETABLE_LATE_COLOR = {1, 0.3, 0.3}
 ---Color of a time in the station timetable if the train has arrived or departed early.
 local TIMETABLE_EARLY_COLOR = {0, 1, 1}
 
----CORE's `Tile` calls the schematic it is on `Schematic`, after the class of the server. In the client, that is the editor's `Station`.
----@alias Schematic Station
-
 ---A schematic in the editor, comprised of tiles (see `TileGrid`).
----@class Station : TileGrid
----@overload fun(name, shortcut): Station
-local Station = TileGrid:derive("Station")
+---@class Schematic : TileGrid
+---@overload fun(name, shortcut): Schematic
+local Schematic = TileGrid:derive("Schematic")
 
-function Station:new(name, shortcut)
+function Schematic:new(name, shortcut)
 	TileGrid.new(self, shortcut)
 	self.x, self.y = 5, 61
 	self.TILE_SIZE = 14
@@ -42,7 +39,7 @@ function Station:new(name, shortcut)
 		self:deserialize(name)
 	else
 		self.name = name
-		-- Populate the station with empty tiles.
+		-- Populate the schematic with empty tiles.
 		self:fill()
 	end
 
@@ -75,15 +72,15 @@ function Station:new(name, shortcut)
 end
 
 ---Generates a new canvas for all of the tiles to be drawn on.
----This should be called each time the station size changes.
+---This should be called each time the schematic size changes.
 ---@private
-function Station:generateCanvas()
+function Schematic:generateCanvas()
 	self.canvas = love.graphics.newCanvas(self.TILE_SIZE * self.w + self.CANVAS_MARGIN * 2, self.TILE_SIZE * self.h + self.CANVAS_MARGIN * 2)
 end
 
----Updates the Station's logic.
+---Updates the Schematic's logic.
 ---@param dt number Time delta in seconds.
-function Station:update(dt)
+function Schematic:update(dt)
 	self.hoverX, self.hoverY = nil, nil
 	self.hoverPartX, self.hoverPartY = nil, nil
 	self.hoverLineX, self.hoverLineY = nil, nil
@@ -136,9 +133,9 @@ function Station:update(dt)
 	end
 end
 
----Returns the full display name of this station.
+---Returns the full display name of this schematic.
 ---@return string
-function Station:getFullName()
+function Schematic:getFullName()
 	return string.format("%s [%s]", self.name, self.shortcut)
 end
 
@@ -147,7 +144,7 @@ end
 ---@param x number Global X position within the window.
 ---@param y number Global Y position within the window.
 ---@return number?, number?
-function Station:posToFullCoords(x, y)
+function Schematic:posToFullCoords(x, y)
 	local tileX = (x - self.x - self.CANVAS_MARGIN * _Settings.scale) / (self.TILE_SIZE * _Settings.scale) + 1
 	local tileY = (y - self.y - self.CANVAS_MARGIN * _Settings.scale) / (self.TILE_SIZE * _Settings.scale) + 1
 	if tileX >= 1 and tileY >= 1 and tileX < self.w + 1 and tileY < self.h + 1 then
@@ -160,7 +157,7 @@ end
 ---@param x number Global X position within the window.
 ---@param y number Global Y position within the window.
 ---@return integer?, integer?
-function Station:posToCoords(x, y)
+function Schematic:posToCoords(x, y)
 	local tileX, tileY = self:posToFullCoords(x, y)
 	if tileX and tileY then
 		return math.floor(tileX), math.floor(tileY)
@@ -172,7 +169,7 @@ end
 ---@param x number Global X position within the window.
 ---@param y number Global Y position within the window.
 ---@return number?, number?
-function Station:posToPartCoords(x, y)
+function Schematic:posToPartCoords(x, y)
 	local tileX, tileY = self:posToFullCoords(x, y)
 	if tileX and tileY then
 		return tileX % 1, tileY % 1
@@ -183,7 +180,7 @@ end
 ---@param tileX integer Tile X coordinate.
 ---@param tileY integer Tile Y coordinate.
 ---@return number, number
-function Station:coordsToPos(tileX, tileY)
+function Schematic:coordsToPos(tileX, tileY)
 	local canvasX, canvasY = self:coordsToCanvasPos(tileX, tileY)
 	return self.x + canvasX * _Settings.scale, self.y + canvasY * _Settings.scale
 end
@@ -192,7 +189,7 @@ end
 ---@param tileX integer Tile X coordinate.
 ---@param tileY integer Tile Y coordinate.
 ---@return number, number
-function Station:coordsToCanvasPos(tileX, tileY)
+function Schematic:coordsToCanvasPos(tileX, tileY)
 	return (tileX - 1) * self.TILE_SIZE + self.CANVAS_MARGIN, (tileY - 1) * self.TILE_SIZE + self.CANVAS_MARGIN
 end
 
@@ -201,7 +198,7 @@ end
 ---@param y number Y coordinate.
 ---@param margin number Number in range [0, 0.5]. The margin of edge attraction at the cost of attraction to the center, in tiles.
 ---@return number, number
-function Station:coordsSnapToCenterAndEdges(x, y, margin)
+function Schematic:coordsSnapToCenterAndEdges(x, y, margin)
 	if x % 1 >= 1 - margin then
 		x = math.ceil(x)
 	elseif x % 1 >= margin then
@@ -223,7 +220,7 @@ end
 ---Use `:setTile()` instead.
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.
-function Station:destroyTile(x, y)
+function Schematic:destroyTile(x, y)
 	self:unselectTile(x, y)
 	-- Unmark the destroyed tile.
 	if self.activeX == x and self.activeY == y then
@@ -240,7 +237,7 @@ end
 ---@param y integer Y coordinate of the tile.
 ---@param tile Tile? The tile to be set at position. If not specified, an empty Tile will be placed instead.
 ---@param move boolean? If `true`, the `tile` will be moved there, and its previous position will be replaced by an empty tile.
-function Station:setTile(x, y, tile, move)
+function Schematic:setTile(x, y, tile, move)
 	self:destroyTile(x, y)
 	self.tiles[x][y] = tile or Tile(self, x, y)
 	if tile then
@@ -252,9 +249,9 @@ function Station:setTile(x, y, tile, move)
 	end
 end
 
----Recalculates tiles' internal X and Y coordinates to make sure they align with the station's layout.
+---Recalculates tiles' internal X and Y coordinates to make sure they align with the schematic's layout.
 ---@private
-function Station:recalculateTilePositions()
+function Schematic:recalculateTilePositions()
 	self:forEachTile(function(tile, x, y)
 		tile.x, tile.y = x, y
 	end)
@@ -262,25 +259,25 @@ end
 
 ---Returns the currently hovered tile, if any.
 ---@return Tile?
-function Station:getHoveredTile()
+function Schematic:getHoveredTile()
 	return self:getTile(self.hoverX, self.hoverY)
 end
 
 ---Returns the currently hovered tile, or throws an error if no tile is hovered.
 ---@return Tile
-function Station:assertGetHoveredTile()
+function Schematic:assertGetHoveredTile()
 	return self:assertGetTile(self.hoverX, self.hoverY)
 end
 
 ---Returns the currently active tile, if any.
 ---@return Tile?
-function Station:getActiveTile()
+function Schematic:getActiveTile()
 	return self:getTile(self.activeX, self.activeY)
 end
 
 ---Returns the currently active tile, or throws an error if no tile is active.
 ---@return Tile
-function Station:assertGetActiveTile()
+function Schematic:assertGetActiveTile()
 	return self:assertGetTile(self.activeX, self.activeY)
 end
 
@@ -288,26 +285,26 @@ end
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.
 ---@return boolean
-function Station:isTileSelected(x, y)
+function Schematic:isTileSelected(x, y)
 	return self.selectedTiles:contains(self:assertGetTile(x, y))
 end
 
 ---Returns whether exactly one tile is selected.
 ---@return boolean
-function Station:isSingleSelecting()
+function Schematic:isSingleSelecting()
 	return self.selectedTiles:size() == 1
 end
 
 ---Returns whether two or more tiles are selected.
 ---@return boolean
-function Station:isMultiSelecting()
+function Schematic:isMultiSelecting()
 	return self.selectedTiles:size() >= 2
 end
 
 ---Selects a tile at provided coordinates, if it is not selected yet.
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.
-function Station:selectTile(x, y)
+function Schematic:selectTile(x, y)
 	self.selectedTiles:insertOnce(self:assertGetTile(x, y))
 	_UI:onSelectedTilesChanged(self.selectedTiles)
 end
@@ -315,7 +312,7 @@ end
 ---Unselects a tile at provided coordinates, if it is currently selected.
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.
-function Station:unselectTile(x, y)
+function Schematic:unselectTile(x, y)
 	self.selectedTiles:removeFirst(self:assertGetTile(x, y))
 	_UI:onSelectedTilesChanged(self.selectedTiles)
 end
@@ -325,7 +322,7 @@ end
 ---@param y integer Y coordinate of the tile at the top left corner.
 ---@param w integer Width of the selection, in tiles.
 ---@param h integer Height of the selection, in tiles.
-function Station:selectRectTiles(x, y, w, h)
+function Schematic:selectRectTiles(x, y, w, h)
 	for ox = 0, w - 1 do
 		for oy = 0, h - 1 do
 			self.selectedTiles:insertOnce(self:assertGetTile(x + ox, y + oy))
@@ -339,7 +336,7 @@ end
 ---@param y integer Y coordinate of the tile at the top left corner.
 ---@param w integer Width of the selection, in tiles.
 ---@param h integer Height of the selection, in tiles.
-function Station:unselectRectTiles(x, y, w, h)
+function Schematic:unselectRectTiles(x, y, w, h)
 	for ox = 0, w - 1 do
 		for oy = 0, h - 1 do
 			self.selectedTiles:removeFirst(self:assertGetTile(x + ox, y + oy))
@@ -349,13 +346,13 @@ function Station:unselectRectTiles(x, y, w, h)
 end
 
 ---Unselects all tiles.
-function Station:unselectAllTiles()
+function Schematic:unselectAllTiles()
 	self.selectedTiles:empty()
 	_UI:onSelectedTilesChanged(self.selectedTiles)
 end
 
 ---Clears all selected tiles and replaces them with empty ones.
-function Station:clearSelectedTiles()
+function Schematic:clearSelectedTiles()
 	for i = self.selectedTiles:size(), 1, -1 do
 		local tile = assert(self.selectedTiles:get(i))
 		self:setTile(tile.x, tile.y)
@@ -365,7 +362,7 @@ end
 ---Moves a single tile selection by provided amount of tiles.
 ---@param dx integer Amount of tiles to move horizontally.
 ---@param dy integer Amount of tiles to move vertically.
-function Station:moveSingleSelection(dx, dy)
+function Schematic:moveSingleSelection(dx, dy)
 	if not self:isSingleSelecting() then
 		return
 	end
@@ -391,7 +388,7 @@ local TILE_SORT_FUNCTIONS = {
 ---@param tiles TileList The list of tiles to be moved.
 ---@param dx integer Amount of tiles to move horizontally.
 ---@param dy integer Amount of tiles to move vertically.
-function Station:moveTiles(tiles, dx, dy)
+function Schematic:moveTiles(tiles, dx, dy)
 	-- The tiles are moving, so the pending route start could point to a different tile.
 	self.activeX, self.activeY = nil, nil
 	-- Copy and sort the list.
@@ -410,13 +407,13 @@ end
 
 ---Returns whether just a single tile is selected in the current rectangle selection.
 ---@return boolean
-function Station:rectSelectIsSingleTile()
+function Schematic:rectSelectIsSingleTile()
 	return self.dragX and self.dragY and self.hoverX == self.dragX and self.hoverY == self.dragY or false
 end
 
 ---Executes a function for each selected tile.
 ---@param f fun(tile: Tile) The function to be executed.
-function Station:forEachSelectedTile(f)
+function Schematic:forEachSelectedTile(f)
 	self.selectedTiles:forEachItem(f)
 end
 
@@ -424,13 +421,13 @@ end
 ---@param x integer X coordinate of the tile that should be highlighted.
 ---@param y integer Y coordinate of the tile that should be highlighted.
 ---@param type integer The highlight type.
-function Station:highlightTile(x, y, type)
+function Schematic:highlightTile(x, y, type)
 	table.insert(self.tileHighlights, {x = x, y = y, t = 0, type = type})
 end
 
 ---Adds a new column at the specified position and fills it with empty tiles.
 ---@param x integer? The column index at which the new column will be placed. If not specified, a new column will be created on the right side.
-function Station:addColumn(x)
+function Schematic:addColumn(x)
 	self.w = self.w + 1
 	x = x or self.w
 	table.insert(self.tiles, x, {})
@@ -442,7 +439,7 @@ end
 
 ---Adds a new row at the specified position and fills it with empty tiles.
 ---@param y integer? The row index at which the new row will be placed. If not specified, a new row will be created at the bottom.
-function Station:addRow(y)
+function Schematic:addRow(y)
 	self.h = self.h + 1
 	y = y or self.h
 	for x = 1, self.w do
@@ -453,7 +450,7 @@ end
 
 ---Removes a column at the specified index. All tiles belonging to that column will be IRRETRIEVABLY deleted.
 ---@param x integer? The column index which will be removed. If not specified, the rightmost column will be deleted.
-function Station:deleteColumn(x)
+function Schematic:deleteColumn(x)
 	-- Avoid having 0 size.
 	if self.w == 1 then
 		return
@@ -469,7 +466,7 @@ end
 
 ---Removes a row at the specified index. All tiles belonging to that row will be IRRETRIEVABLY deleted.
 ---@param y integer? The row index which will be removed. If not specified, the bottommost row will be deleted.
-function Station:deleteRow(y)
+function Schematic:deleteRow(y)
 	-- Avoid having 0 size.
 	if self.h == 1 then
 		return
@@ -483,9 +480,9 @@ function Station:deleteRow(y)
 	self:afterSizeChange()
 end
 
----Does stuff after changing the station size to make sure internally cached values are right.
+---Does stuff after changing the schematic size to make sure internally cached values are right.
 ---@private
-function Station:afterSizeChange()
+function Schematic:afterSizeChange()
 	-- The tiles have moved, so the pending route start would point to a different tile.
 	self.activeX, self.activeY = nil, nil
 	self:recalculateTilePositions()
@@ -494,7 +491,7 @@ end
 
 ---Zooms the schematic in or out.
 ---@param steps integer Positive values increase the zoom, negative ones decrease it.
-function Station:zoom(steps)
+function Schematic:zoom(steps)
 	_Settings.scale = _Utils.clamp(_Settings.scale + steps * 0.25, 1, 4)
 end
 
@@ -503,33 +500,33 @@ end
 ---TODO: When schematics are brought over here from the server, use the index from there.
 ---@param warpID string? The warp ID to be looked for. If `nil`, returns `nil`.
 ---@return Tile?
-function Station:getTileWithWarpID(warpID)
+function Schematic:getTileWithWarpID(warpID)
 	if not warpID then
 		return
 	end
 	return self:findTile(function(tile) return tile.warpID == warpID end)
 end
 
----Returns another station of this project, or `nil` if there is none with that shortcut.
+---Returns another schematic of this project, or `nil` if there is none with that shortcut.
 ---The shared `Tile` code resolves warps through this function.
----@param shortcut string The station shortcut.
----@return Station?
-function Station:findSchematic(shortcut)
-	return _Project:getStation(shortcut)
+---@param shortcut string The schematic shortcut.
+---@return Schematic?
+function Schematic:findSchematic(shortcut)
+	return _Project:getSchematic(shortcut)
 end
 
----Returns the exit point tile with the given ID on this station, or `nil` if there is none.
+---Returns the exit point tile with the given ID on this schematic, or `nil` if there is none.
 ---The shared `Tile` code resolves warps through this function.
 ---@param exitID string The exit point ID.
 ---@return Tile?
-function Station:getExitTile(exitID)
+function Schematic:getExitTile(exitID)
 	return self:getTileWithWarpID(exitID)
 end
 
 ---Returns the tooltip text for the specified tile, if any.
 ---@param tile Tile The tile to generate tooltip for.
 ---@return string?
-function Station:getTileTooltip(tile)
+function Schematic:getTileTooltip(tile)
 	local lines = {}
 	if tile.stationName then
 		local str = "Stacja: " .. tile.stationName
@@ -561,8 +558,8 @@ function Station:getTileTooltip(tile)
 		end
 	end
 	if tile.warp then
-		local station = _Project:getStation(tile.warp)
-		table.insert(lines, string.format("-> %s (%s) [%s] -> [%s]", station and station.name or "<Nieznana stacja>", tile.warp, tile.warpID or "???", tile.warpTargetID or "???"))
+		local schematic = _Project:getSchematic(tile.warp)
+		table.insert(lines, string.format("-> %s (%s) [%s] -> [%s]", schematic and schematic.name or "<Nieznany schemat>", tile.warp, tile.warpID or "???", tile.warpTargetID or "???"))
 	end
 	if tile:isTrack() and tile.trackID then
 		table.insert(lines, "Tor: " .. tile.trackID)
@@ -594,23 +591,23 @@ function Station:getTileTooltip(tile)
 	return #lines > 0 and _Utils.strJoin(lines, "\n") or nil
 end
 
----Returns a list of timetables of trains going through this station.
+---Returns a list of timetables of trains going through the station named like this schematic.
 ---@return Timetable[]
-function Station:getTimetableList()
+function Schematic:getTimetableList()
 	-- TODO: Rework this so that stations and schematics are separate; stations can have different names to schematics
 	-- and there can be multiple stations on a single schematic.
 	return _Obj:getTimetablesForStation(self.name)
 end
 
----Marks this Station as unsynced.
-function Station:markUnsaved()
+---Marks this Schematic as unsynced.
+function Schematic:markUnsaved()
 	self.synced = false
 	_Project:markUnsaved()
 end
 
----Synchronizes this Station and the entire project with the server to make sure pathfinding works correctly.
----@param force boolean? Whether the station should be resynced even if it is already marked as synced.
-function Station:sync(force)
+---Synchronizes this Schematic and the entire project with the server to make sure pathfinding works correctly.
+---@param force boolean? Whether the schematic should be resynced even if it is already marked as synced.
+function Schematic:sync(force)
 	if self.synced and not force then
 		return
 	end
@@ -620,7 +617,7 @@ function Station:sync(force)
 end
 
 ---Summons a test pathfinder from the active tile to the hovered tile.
-function Station:pathfindTest()
+function Schematic:pathfindTest()
 	local hoveredTile = self:getHoveredTile()
 	local activeTile = self:getActiveTile()
 	if not hoveredTile or not activeTile then
@@ -641,7 +638,7 @@ end
 
 ---Summons a test pathfinder from the active tile to the hovered tile.
 ---One exploration is done per frame, instead of calculating everything instantly.
-function Station:slowPathfindTest()
+function Schematic:slowPathfindTest()
 	local hoveredTile = self:getHoveredTile()
 	local activeTile = self:getActiveTile()
 	if not hoveredTile or not activeTile then
@@ -653,7 +650,7 @@ end
 
 ---Handles the left click action.
 ---@private
-function Station:handleLeftClick()
+function Schematic:handleLeftClick()
 	-- Left click: action dependant on the current mode
 	if self.hoverX and self.hoverY then
 		if _Picker.mode == PickerMode.TILE then
@@ -674,13 +671,13 @@ function Station:handleLeftClick()
 				self:markUnsaved()
 			end
 		elseif _Picker.mode == PickerMode.DEL_COLUMN then
-			-- A station cannot have zero columns.
+			-- A schematic cannot have zero columns.
 			if self.w > 1 then
 				self:deleteColumn(self.hoverX)
 				self:markUnsaved()
 			end
 		elseif _Picker.mode == PickerMode.DEL_ROW then
-			-- A station cannot have zero rows.
+			-- A schematic cannot have zero rows.
 			if self.h > 1 then
 				self:deleteRow(self.hoverY)
 				self:markUnsaved()
@@ -709,7 +706,7 @@ end
 
 ---Handles the left click release action.
 ---@private
-function Station:handleLeftUnclick()
+function Schematic:handleLeftUnclick()
 	if _Picker.mode == PickerMode.PROPERTIES then
 		if self.dragX and self.dragY then
 			if self.hoverX and self.hoverY and not self:rectSelectIsSingleTile() then
@@ -743,7 +740,7 @@ end
 
 ---Handles the right click action.
 ---@private
-function Station:handleRightClick()
+function Schematic:handleRightClick()
 	-- Right click: remove a tile, flip selection or switch a switch
 	if not (self.hoverX and self.hoverY) then
 		if _Picker.mode == PickerMode.PROPERTIES then
@@ -770,7 +767,7 @@ end
 ---a switch, a semaphore, a blockade generator, the end of a route from the semaphore chosen before, an exit or a custom command.
 ---@private
 ---@param tile Tile The hovered tile.
-function Station:clickTile(tile)
+function Schematic:clickTile(tile)
 	if tile:isSwitch() then
 		self:toggleSwitch(tile)
 	elseif tile:isSemaphore() then
@@ -789,7 +786,7 @@ end
 ---Releases the given switch if it is forced, or switches it the other way. With Shift, the second half of a double switch is switched.
 ---@private
 ---@param tile Tile The tile of the switch.
-function Station:toggleSwitch(tile)
+function Schematic:toggleSwitch(tile)
 	if tile:isSwitchForced() then
 		tile:sendSwitchUnforce()
 		return
@@ -810,7 +807,7 @@ end
 ---or else chooses it as the start of a route, which the next click on a target ends (see `:requestRoute()`).
 ---@private
 ---@param tile Tile The tile of the semaphore.
-function Station:clickSemaphore(tile)
+function Schematic:clickSemaphore(tile)
 	local allowTrain = tile.semaphoreAllowTrain or tile.semaphoreAllowSz
 	local allowShunt = tile.semaphoreAllowShunt
 	if not (allowTrain or allowShunt) then
@@ -834,7 +831,7 @@ end
 ---Turns the blockade of the given generator the other way, or with Shift, switches it off or on.
 ---@private
 ---@param tile Tile The tile of the blockade generator.
-function Station:toggleBlockade(tile)
+function Schematic:toggleBlockade(tile)
 	local blockade = tile:getBlockade()
 	if not blockade then
 		return
@@ -850,7 +847,7 @@ end
 ---The chosen semaphore is forgotten in any case.
 ---@private
 ---@param tile Tile The target tile.
-function Station:requestRoute(tile)
+function Schematic:requestRoute(tile)
 	if tile:isTargetForMode(self.activeMode) then
 		local track1 = self:assertGetActiveTile():getSemaphorePrevTrackID()
 		local track2 = tile.trackID
@@ -867,19 +864,19 @@ function Station:requestRoute(tile)
 	self.activeX, self.activeY = nil, nil
 end
 
----Shows the station the given exit leads to, with the exit at the other end selected.
+---Shows the schematic the given exit leads to, with the exit at the other end selected.
 ---@private
 ---@param tile Tile The tile of the exit.
-function Station:followWarp(tile)
-	local station = _Project:getStation(tile.warp)
-	if not station then
+function Schematic:followWarp(tile)
+	local schematic = _Project:getSchematic(tile.warp)
+	if not schematic then
 		return
 	end
-	_Project:setCurrentStation(tile.warp)
-	station:unselectAllTiles()
-	local targetTile = station:getTileWithWarpID(tile.warpTargetID)
+	_Project:setCurrentSchematic(tile.warp)
+	schematic:unselectAllTiles()
+	local targetTile = schematic:getTileWithWarpID(tile.warpTargetID)
 	if targetTile then
-		station:selectTile(targetTile.x, targetTile.y)
+		schematic:selectTile(targetTile.x, targetTile.y)
 	else
 		_Notifications:post(string.format("Nie znaleziono punktu końcowego: %s:%s", tile.warp, tile.warpTargetID), NotificationColor.RED)
 	end
@@ -887,7 +884,7 @@ end
 
 ---Handles the right click release action.
 ---@private
-function Station:handleRightUnclick()
+function Schematic:handleRightUnclick()
 	if _Picker.mode == PickerMode.RAILS then
 		self.railTool:handleRightUnclick()
 	end
@@ -895,7 +892,7 @@ end
 
 ---Handles the middle click action.
 ---@private
-function Station:handleMiddleClick()
+function Schematic:handleMiddleClick()
 	-- Middle click: tile pick
 	local tile = self:getHoveredTile()
 	if tile then
@@ -905,7 +902,7 @@ end
 
 ---Executed when a key is pressed.
 ---@param key string The key code.
-function Station:keypressed(key)
+function Schematic:keypressed(key)
 	if _UI:getFocus() then
 		return
 	end
@@ -957,7 +954,7 @@ end
 
 ---Executed when a key is released.
 ---@param key string The key code.
-function Station:keyreleased(key)
+function Schematic:keyreleased(key)
 	if key == "tab" then
 		self.tileTooltipsEnabled = false
 	end
@@ -967,7 +964,7 @@ end
 ---@param x integer The X coordinate of mouse position.
 ---@param y integer The Y coordinate of mouse position.
 ---@param button integer The mouse button.
-function Station:mousepressed(x, y, button)
+function Schematic:mousepressed(x, y, button)
 	if _UI:isMouseInUI() or _Picker:isMouseInUI() then
 		return
 	end
@@ -984,7 +981,7 @@ end
 ---@param x integer The X coordinate of mouse position.
 ---@param y integer The Y coordinate of mouse position.
 ---@param button integer The mouse button.
-function Station:mousereleased(x, y, button)
+function Schematic:mousereleased(x, y, button)
 	if button == 1 then
 		self:handleLeftUnclick()
 	elseif button == 2 then
@@ -995,7 +992,7 @@ end
 ---Executed when the mouse wheel is scrolled.
 ---@param x integer The X movement.
 ---@param y integer The Y movement.
-function Station:wheelmoved(x, y)
+function Schematic:wheelmoved(x, y)
 	if _Utils.isCtrlPressed() then
 		self:zoom(y)
 	end
@@ -1005,8 +1002,8 @@ end
 ---------------- D R A W I N G ---------------
 --##########################################--
 
----Draws the Station's components.
-function Station:draw()
+---Draws the Schematic's components.
+function Schematic:draw()
 	self:resetTileFrameColors()
 	self:drawFrameHover()
 	self:drawFrameSelection()
@@ -1033,8 +1030,8 @@ function Station:draw()
 	self:drawTimetable()
 end
 
----Draws the Station's background.
-function Station:drawBackground()
+---Draws the Schematic's background.
+function Schematic:drawBackground()
 	love.graphics.setColor(0, 1, 1)
 	if not self.synced then
 		love.graphics.setColor(1, 1, 0)
@@ -1042,33 +1039,33 @@ function Station:drawBackground()
 	love.graphics.rectangle("fill", 0, 0, self.canvas:getWidth(), self.canvas:getHeight())
 end
 
----Draws the Station's tile backgrounds.
+---Draws the Schematic's tile backgrounds.
 ---@private
-function Station:drawTileBackgrounds()
+function Schematic:drawTileBackgrounds()
 	self:forEachTile(function(tile) self:drawTileBackground(tile) end)
 end
 
----Draws the Station's tile frames.
+---Draws the Schematic's tile frames.
 ---@private
-function Station:drawTileFrames()
+function Schematic:drawTileFrames()
 	self:forEachTile(function(tile) self:drawTileFrame(tile) end)
 end
 
----Draws the Station's tile frame backgrounds.
+---Draws the Schematic's tile frame backgrounds.
 ---@private
-function Station:drawTileFrameBackgrounds()
+function Schematic:drawTileFrameBackgrounds()
 	self:forEachTile(function(tile) self:drawTileFrameBackground(tile) end)
 end
 
----Draws the Station's tracks.
+---Draws the Schematic's tracks.
 ---@private
-function Station:drawTiles()
+function Schematic:drawTiles()
 	self:forEachTile(function(tile) self:drawTile(tile) end)
 end
 
 ---Draws the picker's tile ghost.
 ---@private
-function Station:drawTileGhost()
+function Schematic:drawTileGhost()
 	if _Picker.mode ~= PickerMode.TILE or not self.hoverX or not self.hoverY then
 		return
 	end
@@ -1080,7 +1077,7 @@ end
 
 ---Draws hover helpers when adding/removing rows.
 ---@private
-function Station:drawSizeToolHover()
+function Schematic:drawSizeToolHover()
 	if not self.hoverX or not self.hoverY or not self.hoverLineX or not self.hoverLineY then
 		return
 	end
@@ -1117,7 +1114,7 @@ end
 
 ---Draws the rectangular selection frame.
 ---@private
-function Station:drawRectSelection()
+function Schematic:drawRectSelection()
 	if not self.dragX or not self.dragY or not self.hoverX or not self.hoverY then
 		return
 	end
@@ -1132,7 +1129,7 @@ end
 
 ---Draws the currently active tile highlights.
 ---@private
-function Station:drawTileHighlights()
+function Schematic:drawTileHighlights()
 	for i, highlight in ipairs(self.tileHighlights) do
 		local x, y = self:coordsToCanvasPos(highlight.x, highlight.y)
 		love.graphics.setColor(1, 1, 1, _Utils.mapc(1, 0, 0, 0.4, highlight.t))
@@ -1142,7 +1139,7 @@ end
 
 ---Draws the test path, if it exists.
 ---@private
-function Station:drawTilePathTest()
+function Schematic:drawTilePathTest()
 	if not self.pathTest then
 		return
 	end
@@ -1164,7 +1161,7 @@ function Station:drawTilePathTest()
 end
 
 ---Updates the list of tooltips to be displayed. Also shows and hides them depending on `self.tileTooltipsEnabled`.
-function Station:updateTileTooltips()
+function Schematic:updateTileTooltips()
 	_Utils.emptyTable(self.tileTooltips)
 	if not self.tileTooltipsEnabled then
 		return
@@ -1184,15 +1181,15 @@ end
 
 ---Draws tile tooltip when the Tab key is held down.
 ---@private
-function Station:drawTileTabTooltips()
+function Schematic:drawTileTabTooltips()
 	for tile, tooltip in pairs(self.tileTooltips) do
 		tooltip:draw()
 	end
 end
 
----Draws timetable text for this station.
+---Draws timetable text for the station named like this schematic.
 ---@private
-function Station:drawTimetable()
+function Schematic:drawTimetable()
 	love.graphics.setFont(_Font)
 	love.graphics.setColor(1, 1, 1)
 	love.graphics.print("Rozkład jazdy dla stacji " .. self.name, 200, 520)
@@ -1242,7 +1239,7 @@ end
 ---@param actual Time? The actual time, if the train has already arrived or departed.
 ---@param defaultColor [number, number, number] The color to be used if the actual time is not known.
 ---@return string, [number, number, number]
-function Station:getTimetableTimeDisplay(planned, actual, defaultColor)
+function Schematic:getTimetableTimeDisplay(planned, actual, defaultColor)
 	if not planned then
 		return "", defaultColor
 	end
@@ -1263,17 +1260,17 @@ end
 ---------------- T I L E   D R A W I N G ---------------
 --####################################################--
 
----Returns the position of the top left corner of the specified tile on the station canvas.
+---Returns the position of the top left corner of the specified tile on the schematic canvas.
 ---@param tile Tile The tile to be drawn.
 ---@return number, number
-function Station:getTilePos(tile)
+function Schematic:getTilePos(tile)
 	return self:coordsToCanvasPos(tile.x, tile.y)
 end
 
 ---Returns the background color to be used for the specified Tile.
 ---@param tile Tile The tile to be drawn.
 ---@return TileColorEntry
-function Station:getTileBackgroundColor(tile)
+function Schematic:getTileBackgroundColor(tile)
 	if _Picker.highlightMode == TileHighlightMode.OFF then
 		return (tile.x + tile.y) % 2 == 0 and TileBackgroundColor.REGULAR or TileBackgroundColor.REGULAR_ODD
 	end
@@ -1308,25 +1305,25 @@ end
 ---Sets the frame color for the specified tile.
 ---@param tile Tile The tile for which to change the frame color.
 ---@param color TileColorEntry The frame color to be applied.
-function Station:setTileFrameColor(tile, color)
+function Schematic:setTileFrameColor(tile, color)
 	self.tileFrameColors[tile] = color
 end
 
 ---Returns the frame color for the specified tile, or `nil` if the tile has no frame.
 ---@param tile Tile The tile for which to change the frame color.
 ---@return TileColorEntry?
-function Station:getTileFrameColor(tile)
+function Schematic:getTileFrameColor(tile)
 	return self.tileFrameColors[tile]
 end
 
 ---Resets the tile frame colors.
-function Station:resetTileFrameColors()
+function Schematic:resetTileFrameColors()
 	_Utils.emptyTable(self.tileFrameColors)
 end
 
 ---Sets the frame color for all selected tiles.
 ---@private
-function Station:drawFrameSelection()
+function Schematic:drawFrameSelection()
 	for i, tile in ipairs(self.selectedTiles:getItems()) do
 		self:setTileFrameColor(tile, TileFrameColor.SELECTION)
 	end
@@ -1334,7 +1331,7 @@ end
 
 ---Sets the frame color for the currently active tile.
 ---@private
-function Station:drawFrameActive()
+function Schematic:drawFrameActive()
 	if not self.activeX or not self.activeY then
 		return
 	end
@@ -1344,7 +1341,7 @@ end
 
 ---Sets the frame color for the clickable tiles.
 ---@private
-function Station:drawFrameClickable()
+function Schematic:drawFrameClickable()
 	if self.activeX and self.activeY then
 		for i, column in ipairs(self.tiles) do
 			for j, tile in ipairs(column) do
@@ -1358,7 +1355,7 @@ end
 
 ---Sets the frame color for the currently hovered tile.
 ---@private
-function Station:drawFrameHover()
+function Schematic:drawFrameHover()
 	local hoveredTile = self:getHoveredTile()
 	if hoveredTile and (_Picker.mode == PickerMode.TILE or _Picker.mode == PickerMode.PROPERTIES or _Picker.mode == PickerMode.ELECTRIFY or _Picker.mode == PickerMode.DEELECTRIFY) then
 		self:setTileFrameColor(hoveredTile, TileFrameColor.HOVER)
@@ -1367,7 +1364,7 @@ end
 
 ---Draws the specified Tile at the specified position.
 ---@param tile Tile The tile to be drawn.
-function Station:drawTile(tile)
+function Schematic:drawTile(tile)
 	local data = tile:getData()
 	local x, y = self:getTilePos(tile)
 	-- Calculate switch dim bits
@@ -1390,7 +1387,7 @@ end
 
 ---Draws the specified Tile's background.
 ---@param tile Tile The tile to be drawn.
-function Station:drawTileBackground(tile)
+function Schematic:drawTileBackground(tile)
 	local x, y = self:getTilePos(tile)
 	local color = self:getTileBackgroundColor(tile)
 	if color.fill then
@@ -1409,7 +1406,7 @@ end
 
 ---Draws the specified Tile's frame.
 ---@param tile Tile The tile to be drawn.
-function Station:drawTileFrame(tile)
+function Schematic:drawTileFrame(tile)
 	local x, y = self:getTilePos(tile)
 	local color = self:getTileFrameColor(tile)
 	if color and color.border then
@@ -1421,7 +1418,7 @@ end
 
 ---Draws the specified Tile's frame background.
 ---@param tile Tile The tile to be drawn.
-function Station:drawTileFrameBackground(tile)
+function Schematic:drawTileFrameBackground(tile)
 	local x, y = self:getTilePos(tile)
 	local color = self:getTileFrameColor(tile)
 	if color and color.fill then
@@ -1434,11 +1431,11 @@ end
 ---------------- D A T A ---------------
 --####################################--
 
----Restores the Station from the data saved to a file (see `TileGrid:deserialize()`), with its shortcut, which the editor can change.
+---Restores the Schematic from the data saved to a file (see `TileGrid:deserialize()`), with its shortcut, which the editor can change.
 ---@param t table The saved data.
-function Station:deserialize(t)
+function Schematic:deserialize(t)
 	self.shortcut = t.shortcut
 	TileGrid.deserialize(self, t)
 end
 
-return Station
+return Schematic

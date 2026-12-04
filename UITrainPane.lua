@@ -59,13 +59,13 @@ end
 ---@param num1 number? The first number.
 ---@param num2 number? The second number.
 function UITrainPane:sendToCurrentTrain(str, num1, num2)
-	local station = _Project:getCurrentStation()
-	if not station then
+	local schematic = _Project:getCurrentSchematic()
+	if not schematic then
 		return
 	end
 	-- Several selected tiles can belong to the same track. Send the command to each train only once.
 	local sentTracks = {}
-	for i, tile in ipairs(station.selectedTiles:getItems()) do
+	for i, tile in ipairs(schematic.selectedTiles:getItems()) do
 		if tile.trackID and not sentTracks[tile.trackID] then
 			sentTracks[tile.trackID] = true
 			tile:sendTrainCommand(str, num1, num2)
@@ -78,12 +78,12 @@ end
 ---@private
 ---@param command string The command name.
 function UITrainPane:sendTrackCommand(command)
-	local station = _Project:getCurrentStation()
-	if not station then
+	local schematic = _Project:getCurrentSchematic()
+	if not schematic then
 		return
 	end
 	local sentTracks = {}
-	for i, tile in ipairs(station.selectedTiles:getItems()) do
+	for i, tile in ipairs(schematic.selectedTiles:getItems()) do
 		if tile.trackID and not sentTracks[tile.trackID] then
 			sentTracks[tile.trackID] = true
 			_Com.sendCommand(command .. " " .. tile.trackID)

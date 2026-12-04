@@ -12,7 +12,7 @@ function UITopPane:new(ui)
 	self.ui:addPane(nil, "top", nil, 0, 0, (_WWIDTH - 280) / self.ui.U, 1)
 	self.ui:addButton("top", "bSave", "Zapisz", 0, 0, 4, 1, self, self.saveProject)
 	self.ui:addButton("top", "bLoad", "Wczytaj", 4, 0, 4, 1, self, self.loadProject)
-	self.ui:addButton("top", "bReload", "Synchronizuj stację", 8, 0, 8, 1, self, self.syncStation)
+	self.ui:addButton("top", "bReload", "Synchronizuj schemat", 8, 0, 8, 1, self, self.syncSchematic)
 	self.projectLabel = self.ui:addLabel("top", "lProject", "", 16, 0, 20, 1)
 
 	self:update()
@@ -30,10 +30,10 @@ function UITopPane:loadProject()
 	self.ui:showProjectList()
 end
 
-function UITopPane:syncStation()
-	local station = _Project:getCurrentStation()
-	if station then
-		_Commands:syncStation(station)
+function UITopPane:syncSchematic()
+	local schematic = _Project:getCurrentSchematic()
+	if schematic then
+		_Commands:syncSchematic(schematic)
 	end
 end
 

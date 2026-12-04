@@ -46,8 +46,8 @@ function love.load()
 	if _Settings.project then
 		_Project:load(_Settings.project)
 	end
-	if _Settings.station then
-		_Project:setCurrentStation(_Settings.station)
+	if _Settings.schematic then
+		_Project:setCurrentSchematic(_Settings.schematic)
 	end
 end
 
@@ -72,9 +72,9 @@ function love.draw()
 	if _Debug then
 		love.graphics.setColor(1, 1, 1)
 		love.graphics.print("UI Focus: " .. tostring(_UI:getFocus()), 820, 740)
-		local station = _Project:getCurrentStation()
-		if station then
-			local tile = station:getHoveredTile()
+		local schematic = _Project:getCurrentSchematic()
+		if schematic then
+			local tile = schematic:getHoveredTile()
 			if tile then
 				love.graphics.print(string.format("Hovered Tile: %s, %s (%s)", tile.x, tile.y, tile.id), 820, 760)
 				love.graphics.print("Current Tile Speed: " .. tostring(tile:getSpeed()), 820, 780)
@@ -150,9 +150,9 @@ end
 ---@param focused boolean Whether the focus was gained (`true`) or lost (`false`).
 function love.focus(focused)
 	-- Key release events do not arrive while the window is unfocused, so a held Tab would keep the tooltips on.
-	local station = not focused and _Project:getCurrentStation()
-	if station then
-		station.tileTooltipsEnabled = false
+	local schematic = not focused and _Project:getCurrentSchematic()
+	if schematic then
+		schematic.tileTooltipsEnabled = false
 	end
 end
 
@@ -164,6 +164,6 @@ function love.quit()
 		return true
 	end
 	_Settings.project = _Project.name
-	_Settings.station = _Project.currentStationID
+	_Settings.schematic = _Project.currentSchematicID
 	_Settings:save()
 end

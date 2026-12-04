@@ -14,10 +14,10 @@ function Settings:new()
     ---Project name to open when opening the program. If not specified, a new project will be opened.
     ---@type string?
     self.project = nil
-    ---Station name to open within the project when opening the program. If not specified, no station will be selected.
+    ---Shortcut of the schematic to open within the project when opening the program. If not specified, no schematic will be selected.
     ---@type string?
-    self.station = nil
-    ---Scale to draw stations in.
+    self.schematic = nil
+    ---Scale to draw schematics in.
     ---@type number
     self.scale = 1.5
 end
@@ -41,7 +41,7 @@ function Settings:serialize()
     return {
         simPath = self.simPath,
         project = self.project,
-        station = self.station,
+        schematic = self.schematic,
         scale = self.scale
     }
 end
@@ -51,7 +51,8 @@ end
 function Settings:deserialize(t)
     self.simPath = t.simPath
     self.project = t.project
-    self.station = t.station
+    -- The settings saved before the schematics were called so have it as `station`.
+    self.schematic = t.schematic or t.station
     self.scale = t.scale or self.scale
 end
 

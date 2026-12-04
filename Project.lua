@@ -1,5 +1,5 @@
 local class = require "lua.core.class"
-local Station = require("Station")
+local Schematic = require("Schematic")
 local ProjectMigration = require("lua.core.ProjectMigration")
 
 ---@class Project : Class
@@ -11,23 +11,23 @@ function Project:new()
 	self.unsaved = false
 	self.synced = true -- Whether the project file is synchronized with the server
 	self.saveDialogBypass = false -- If `true`, allows the editor to close without saving (when the user has been asked already and they've picked "don't save")
-	self.currentStationID = nil
+	self.currentSchematicID = nil
 
-	---@type Station[]
-	self.stationIndex = {}
-	---@type table<string, Station>
-	self.stations = {}
+	---@type Schematic[]
+	self.schematicIndex = {}
+	---@type table<string, Schematic>
+	self.schematics = {}
 
-	self:updateStationLists()
+	self:updateSchematicLists()
 end
 
 ---Updates the project.
 ---@param dt number Time delta in seconds.
 function Project:update(dt)
-	-- Maybe we need updating all stations?
-	local station = self:getCurrentStation()
-	if station then
-		station:update(dt)
+	-- Maybe we need updating all schematics?
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:update(dt)
 	end
 end
 
@@ -51,144 +51,144 @@ function Project:getServerSavePath()
 	return _Settings.simPath .. "scenery/luascript/" .. self.name .. ".json"
 end
 
----Returns the station by its shortcut, or `nil` if it doesn't exist.
----@param shortcut string? The station shortcut.
----@return Station?
-function Project:getStation(shortcut)
+---Returns the schematic by its shortcut, or `nil` if it doesn't exist.
+---@param shortcut string? The schematic shortcut.
+---@return Schematic?
+function Project:getSchematic(shortcut)
 	if not shortcut then
 		return
 	end
-	return self.stations[shortcut]
+	return self.schematics[shortcut]
 end
 
----Returns the currently selected station, or `nil` if no station is selected.
----@return Station?
-function Project:getCurrentStation()
-	return self:getStation(self.currentStationID)
+---Returns the currently selected schematic, or `nil` if no schematic is selected.
+---@return Schematic?
+function Project:getCurrentSchematic()
+	return self:getSchematic(self.currentSchematicID)
 end
 
----Sets a new current station by shortcut.
----@param shortcut string? The new station shortcut, or `nil` if not station should be selected.
-function Project:setCurrentStation(shortcut)
-	local oldStation = self:getCurrentStation()
-	if oldStation then
-		-- The key release event goes to the new station, so the old one would keep its tooltips on.
-		oldStation.tileTooltipsEnabled = false
+---Sets a new current schematic by shortcut.
+---@param shortcut string? The new schematic shortcut, or `nil` if not schematic should be selected.
+function Project:setCurrentSchematic(shortcut)
+	local oldSchematic = self:getCurrentSchematic()
+	if oldSchematic then
+		-- The key release event goes to the new schematic, so the old one would keep its tooltips on.
+		oldSchematic.tileTooltipsEnabled = false
 	end
-	self.currentStationID = shortcut
+	self.currentSchematicID = shortcut
 	_UI.rightPane:update()
-	-- Show the values of the new station's selected tiles, so that editing them does not use the old station's values.
-	local newStation = self:getCurrentStation()
-	if newStation then
-		_UI:onSelectedTilesChanged(newStation.selectedTiles)
+	-- Show the values of the new schematic's selected tiles, so that editing them does not use the old schematic's values.
+	local newSchematic = self:getCurrentSchematic()
+	if newSchematic then
+		_UI:onSelectedTilesChanged(newSchematic.selectedTiles)
 	end
 end
 
----Moves the specified station up on the station list.
----@param shortcut string The station shortcut.
-function Project:moveStationUp(shortcut)
-	local station = self.stations[shortcut]
-	local n = _Utils.iTableGetValueIndex(self.stationIndex, station)
+---Moves the specified schematic up on the schematic list.
+---@param shortcut string The schematic shortcut.
+function Project:moveSchematicUp(shortcut)
+	local schematic = self.schematics[shortcut]
+	local n = _Utils.iTableGetValueIndex(self.schematicIndex, schematic)
 	if not n or n == 1 then
 		return
 	end
-	table.remove(self.stationIndex, n)
-	table.insert(self.stationIndex, n - 1, station)
+	table.remove(self.schematicIndex, n)
+	table.insert(self.schematicIndex, n - 1, schematic)
 	self:markUnsaved()
 end
 
----Moves the specified station down on the station list.
----@param shortcut string The station shortcut.
-function Project:moveStationDown(shortcut)
-	local station = self.stations[shortcut]
-	local n = _Utils.iTableGetValueIndex(self.stationIndex, station)
-	if not n or n == #self.stationIndex then
+---Moves the specified schematic down on the schematic list.
+---@param shortcut string The schematic shortcut.
+function Project:moveSchematicDown(shortcut)
+	local schematic = self.schematics[shortcut]
+	local n = _Utils.iTableGetValueIndex(self.schematicIndex, schematic)
+	if not n or n == #self.schematicIndex then
 		return
 	end
-	table.remove(self.stationIndex, n)
-	table.insert(self.stationIndex, n + 1, station)
+	table.remove(self.schematicIndex, n)
+	table.insert(self.schematicIndex, n + 1, schematic)
 	self:markUnsaved()
 end
 
----Returns a list of stations in their display order.
----@return Station[]
-function Project:getStations()
-	return self.stationIndex
+---Returns a list of schematics in their display order.
+---@return Schematic[]
+function Project:getSchematics()
+	return self.schematicIndex
 end
 
----Creates a new station.
-function Project:addStation()
-	-- Generate a unique station ID.
+---Creates a new schematic.
+function Project:addSchematic()
+	-- Generate a unique schematic ID.
 	local id = 1
-	while self:getStation("St" .. tostring(id)) do
+	while self:getSchematic("St" .. tostring(id)) do
 		id = id + 1
 	end
-	-- Create a new station and add it to the list.
-	local station = Station("Station" .. tostring(id), "St" .. tostring(id))
-	table.insert(self.stationIndex, station)
+	-- Create a new schematic and add it to the list.
+	local schematic = Schematic("Schemat" .. tostring(id), "St" .. tostring(id))
+	table.insert(self.schematicIndex, schematic)
 	-- Update the reference lists.
-	self:updateStationLists()
+	self:updateSchematicLists()
 	self:markUnsaved()
 end
 
----Renames a station.
----@param shortcut string The shortcut of the station to be changed.
----@param newName string The new name of the station.
----@param newShortcut string The new shortcut of the station.
-function Project:renameStation(shortcut, newName, newShortcut)
-	local station = self:getStation(shortcut)
-	if not station then
+---Renames a schematic.
+---@param shortcut string The shortcut of the schematic to be changed.
+---@param newName string The new name of the schematic.
+---@param newShortcut string The new shortcut of the schematic.
+function Project:renameSchematic(shortcut, newName, newShortcut)
+	local schematic = self:getSchematic(shortcut)
+	if not schematic then
 		return
 	end
-	if newName == station.name and newShortcut == shortcut then
+	if newName == schematic.name and newShortcut == shortcut then
 		return
 	end
-	assert(newShortcut == shortcut or not self:getStation(newShortcut), string.format("Attempt to rename station ID `%s` to an already taken ID `%s`", shortcut, newShortcut))
-	station.name = newName
-	station.shortcut = newShortcut
-	if self.currentStationID == shortcut then
-		self.currentStationID = newShortcut
+	assert(newShortcut == shortcut or not self:getSchematic(newShortcut), string.format("Attempt to rename schematic ID `%s` to an already taken ID `%s`", shortcut, newShortcut))
+	schematic.name = newName
+	schematic.shortcut = newShortcut
+	if self.currentSchematicID == shortcut then
+		self.currentSchematicID = newShortcut
 	end
-	self:updateStationLists()
+	self:updateSchematicLists()
 	self:markUnsaved()
 end
 
----Removes the station with the specified shortcut.
----@param shortcut string The station shortcut.
-function Project:deleteStation(shortcut)
-	local station = self:getStation(shortcut)
-	if not station then
+---Removes the schematic with the specified shortcut.
+---@param shortcut string The schematic shortcut.
+function Project:deleteSchematic(shortcut)
+	local schematic = self:getSchematic(shortcut)
+	if not schematic then
 		return
 	end
-	local n = _Utils.iTableGetValueIndex(self.stationIndex, station)
+	local n = _Utils.iTableGetValueIndex(self.schematicIndex, schematic)
 	if not n then
 		return
 	end
-	table.remove(self.stationIndex, n)
-	self.stations[shortcut] = nil
+	table.remove(self.schematicIndex, n)
+	self.schematics[shortcut] = nil
 	self:markUnsaved()
 end
 
----Updates the `stations` field (stations by their shortcuts) with correct data.
+---Updates the `schematics` field (schematics by their shortcuts) with correct data.
 ---@private
-function Project:updateStationLists()
-	self.stations = {}
-	for i, station in ipairs(self.stationIndex) do
-		self.stations[station.shortcut] = station
+function Project:updateSchematicLists()
+	self.schematics = {}
+	for i, schematic in ipairs(self.schematicIndex) do
+		self.schematics[schematic.shortcut] = schematic
 	end
 end
 
 function Project:draw()
-	local station = self:getCurrentStation()
-	if station then
-		station:draw()
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:draw()
 	end
 end
 
 function Project:keypressed(key)
-	local station = self:getCurrentStation()
-	if station then
-		station:keypressed(key)
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:keypressed(key)
 	end
 
 	if _Utils.isCtrlPressed() and key == "s" then
@@ -197,30 +197,30 @@ function Project:keypressed(key)
 end
 
 function Project:keyreleased(key)
-	local station = self:getCurrentStation()
-	if station then
-		station:keyreleased(key)
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:keyreleased(key)
 	end
 end
 
 function Project:mousepressed(x, y, button)
-	local station = self:getCurrentStation()
-	if station then
-		station:mousepressed(x, y, button)
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:mousepressed(x, y, button)
 	end
 end
 
 function Project:mousereleased(x, y, button)
-	local station = self:getCurrentStation()
-	if station then
-		station:mousereleased(x, y, button)
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:mousereleased(x, y, button)
 	end
 end
 
 function Project:wheelmoved(x, y)
-	local station = self:getCurrentStation()
-	if station then
-		station:wheelmoved(x, y)
+	local schematic = self:getCurrentSchematic()
+	if schematic then
+		schematic:wheelmoved(x, y)
 	end
 end
 
@@ -306,7 +306,7 @@ function Project:load(name)
 		return
 	end
 	self:deserialize(data)
-	self:setCurrentStation(self.stationIndex[1] and self.stationIndex[1].shortcut)
+	self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
 	_UI.topPane:update()
 end
 
@@ -318,11 +318,11 @@ function Project:serialize()
 		stations = {},
 		stationIndex = {}
 	}
-	for shortcut, station in pairs(self.stations) do
-		t.stations[shortcut] = station:serialize()
+	for shortcut, schematic in pairs(self.schematics) do
+		t.stations[shortcut] = schematic:serialize()
 	end
-	for i, station in ipairs(self.stationIndex) do
-		t.stationIndex[i] = station.shortcut
+	for i, schematic in ipairs(self.schematicIndex) do
+		t.stationIndex[i] = schematic.shortcut
 	end
 	return t
 end
@@ -330,22 +330,22 @@ end
 ---Deserializes the savefile data into this Project.
 ---@param t table Save data to be loaded.
 function Project:deserialize(t)
-	self.stationIndex = {}
-	self.stations = {}
+	self.schematicIndex = {}
+	self.schematics = {}
 	ProjectMigration.migrate(t)
 	if t.version and t.version >= 5 then
-		for shortcut, station in pairs(t.stations) do
-			assert(station.shortcut == shortcut, "Shortcut mismatch in file " .. (self:getSavePath() or "<Unnamed project>"))
-			self.stations[shortcut] = Station(station)
+		for shortcut, schematic in pairs(t.stations) do
+			assert(schematic.shortcut == shortcut, "Shortcut mismatch in file " .. (self:getSavePath() or "<Unnamed project>"))
+			self.schematics[shortcut] = Schematic(schematic)
 		end
 		for i, shortcut in ipairs(t.stationIndex) do
-			self.stationIndex[i] = self.stations[shortcut]
+			self.schematicIndex[i] = self.schematics[shortcut]
 		end
 	else
-		for i, station in ipairs(t.stations) do
-			self.stationIndex[i] = Station(station)
+		for i, schematic in ipairs(t.stations) do
+			self.schematicIndex[i] = Schematic(schematic)
 		end
-		self:updateStationLists()
+		self:updateSchematicLists()
 	end
 end
 

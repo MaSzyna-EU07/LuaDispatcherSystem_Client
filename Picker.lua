@@ -171,9 +171,9 @@ function Picker:selectCategory(index)
 	self.mode = PickerMode.TILE
 	self.selectedTileCategory = index
 	self.selectedTileOrientation = self.tileCategories[index].startIndex or 1
-	local station = _Project:getCurrentStation()
-	if station then
-		station:unselectAllTiles()
+	local schematic = _Project:getCurrentSchematic()
+	if schematic then
+		schematic:unselectAllTiles()
 	end
 end
 

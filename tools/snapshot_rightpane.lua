@@ -39,7 +39,7 @@ local ui = {
 }
 
 local selected = {}
-_Project = {getCurrentStation = function()
+_Project = {getCurrentSchematic = function()
 	return {
 		shortcut = "ST",
 		getFullName = function() return "Station" end,

@@ -162,7 +162,7 @@ T.test("the messages no log has covered: schematics and highlights, blockades, v
 	local Op = Protocol.Op
 	local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 	local highlighted, printed = nil, {}
-	_Project = {getStation = function(_, id) return {highlightTile = function(_, x, y, type) highlighted = {id, x, y, type} end} end}
+	_Project = {getSchematic = function(_, id) return {highlightTile = function(_, x, y, type) highlighted = {id, x, y, type} end} end}
 	local realPrint = print
 	print = function(text) table.insert(printed, text) end
 	session(V53,
@@ -178,7 +178,7 @@ T.test("the messages no log has covered: schematics and highlights, blockades, v
 	feed(bytes(Op.HIGHLIGHT_TILE), u16(1), bytes(4, 5, 6))
 	print = realPrint
 	assert(com.readData.step == "function")
-	assert(com.ids.stations[1] == "ST")
+	assert(com.ids.schematics[1] == "ST")
 	assert(_Obj:getBlockade("B").direction == BlockadeDirection.BACKWARD)
 	assert(_Obj:getTrack("T1").vehicles["V1"] == 1, "two vehicle axles in, one out")
 	assert(printed[1] == "[LOG] hello", tostring(printed[1]))

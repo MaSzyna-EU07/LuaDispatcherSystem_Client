@@ -1,7 +1,7 @@
--- Editor and UI: station editing, projects, panes and notifications.
+-- Editor and UI: schematic editing, projects, panes and notifications.
 local T = dofile("tests/helper.lua")
-local Station = require("Station")
-package.loaded["Station"] = Station
+local Schematic = require("Schematic")
+package.loaded["Schematic"] = Schematic
 local Objects = require("Objects")
 _Obj = Objects()
 
@@ -21,13 +21,13 @@ T.test("track vehicle counts", function()
 	assert(t.vehicles.v1 == nil)
 end)
 
--------------------------------------------------- Station
+-------------------------------------------------- Schematic
 T.test("a warp without a target ID does not match tile (1,1)", function()
-	assert(Station("Test", "T"):getTileWithWarpID(nil) == nil)
+	assert(Schematic("Test", "T"):getTileWithWarpID(nil) == nil)
 end)
 
 T.test("the pending route start is cleared when the size changes or tiles move", function()
-	local st = Station("Test", "T")
+	local st = Schematic("Test", "T")
 	st.activeX, st.activeY = st.w, 1
 	st:deleteColumn(1)
 	assert(st.activeX == nil and st.activeY == nil)
@@ -37,7 +37,7 @@ T.test("the pending route start is cleared when the size changes or tiles move",
 end)
 
 T.test("the hover line for adding rows and columns is computed", function()
-	local st = Station("Test", "T")
+	local st = Schematic("Test", "T")
 	_UI.isMouseInUI = function() return false end
 	st.posToCoords = function() return 2, 3 end
 	st.posToPartCoords = function() return 0.7, 0.2 end
@@ -47,7 +47,7 @@ T.test("the hover line for adding rows and columns is computed", function()
 end)
 
 T.test("no unsaved changes for no-ops", function()
-	local st = Station("Test", "T")
+	local st = Schematic("Test", "T")
 	local marked = 0
 	st.markUnsaved = function() marked = marked + 1 end
 	st:keypressed("delete")
@@ -67,7 +67,7 @@ T.test("a train command is sent once per track", function()
 	local UITrainPane = require("UITrainPane")
 	local sent = {}
 	local function tile(trackID) return {trackID = trackID, sendTrainCommand = function(_, s) table.insert(sent, trackID .. ":" .. s) end} end
-	_Project = {getCurrentStation = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile("T2"), tile(nil)} end}} end}
+	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile("T2"), tile(nil)} end}} end}
 	UITrainPane.sendToCurrentTrain({}, "Shunt", 1, 2)
 	assert(#sent == 2 and sent[1] == "T1:Shunt" and sent[2] == "T2:Shunt")
 end)
@@ -77,7 +77,7 @@ T.test("the run-around is requested once per track", function()
 	local sent = {}
 	_Com = {sendCommand = function(command) table.insert(sent, command) end}
 	local function tile(trackID) return {trackID = trackID} end
-	_Project = {getCurrentStation = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile(nil)} end}} end}
+	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile(nil)} end}} end}
 	UITrainPane.sendTrackCommand({}, "ob")
 	assert(#sent == 1 and sent[1] == "ob T1", table.concat(sent, ","))
 end)
@@ -104,7 +104,7 @@ T.test("repeaters are entered as a comma separated list", function()
 	local list = pane:textToList("a, b ,c")
 	assert(#list == 3 and list[1] == "a" and list[2] == "b" and list[3] == "c")
 	local tiles = {{}, {}}
-	_Project = {getCurrentStation = function() return {forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
+	_Project = {getCurrentSchematic = function() return {forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
 	pane:writeField("semaphoreRepeaters", "list", {value = "R1, R2"})
 	assert(tiles[1].semaphoreRepeaters[2] == "R2" and tiles[1].semaphoreRepeaters ~= tiles[2].semaphoreRepeaters, "each tile gets its own list")
 	local same, different = TileList(), TileList()
@@ -120,9 +120,9 @@ T.test("each type of a field is written to the selected tiles and shown back the
 	local UIRightPane = require("UIRightPane")
 	local TileList = require("TileList")
 	local unfocused = false
-	local pane = setmetatable({stationAutofill = {value = false}, ui = {unfocus = function() unfocused = true end}}, {__index = UIRightPane})
+	local pane = setmetatable({schematicAutofill = {value = false}, ui = {unfocus = function() unfocused = true end}}, {__index = UIRightPane})
 	local tiles = {{}, {}}
-	_Project = {getCurrentStation = function() return {shortcut = "ST", forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
+	_Project = {getCurrentSchematic = function() return {shortcut = "ST", forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
 	local list = TileList()
 	list:insert(tiles[1]); list:insert(tiles[2])
 	local cases = {{"string", "abc"}, {"id", "ST_A"}, {"semaphoreID", "ST_B"}, {"speed", "80"}, {"speed", ""}, {"semaphoreType", "1"},
@@ -134,7 +134,7 @@ T.test("each type of a field is written to the selected tiles and shown back the
 		assert(widget.value == case[2] and not widget.mixed, case[1] .. ": " .. tostring(widget.value))
 	end
 	-- Enter puts the ID as it has been written back into the input.
-	pane.stationAutofill.value = true
+	pane.schematicAutofill.value = true
 	local input = {value = "C"}
 	pane:confirmField("trackID", "id", input)
 	assert(input.value == "ST_C" and tiles[1].trackID == "ST_C" and tiles[2].trackID == "ST_C" and unfocused)
@@ -145,7 +145,7 @@ T.test("all sections of the right pane are built, with the inputs named after th
 	local TileList = require("TileList")
 	local element = function() return {style = {}} end
 	local ui = setmetatable({U = 20, showAllTileProperties = true}, {__index = function() return element end})
-	_Project = {getCurrentStation = function() return nil end}
+	_Project = {getCurrentSchematic = function() return nil end}
 	local pane = UIRightPane(ui)
 	local list = TileList()
 	local no = function() return false end
@@ -165,26 +165,26 @@ local Project = require("Project")
 
 T.test("version 5 projects get the switch speeds swapped on load and are saved as version 6", function()
 	local p = setmetatable({}, {__index = Project})
-	p.updateStationLists = T.noop()
+	p.updateSchematicLists = T.noop()
 	local tile = {id = "switchL1", switchID = "J1", maxSpeedPlus = 40}
 	p:deserialize({version = 5, stationIndex = {"S"}, stations = {S = {name = "S", shortcut = "S", w = 1, h = 1, tiles = {["1,1"] = tile}}}})
-	local loaded = p.stations.S:getTile(1, 1)
+	local loaded = p.schematics.S:getTile(1, 1)
 	assert(loaded.maxSpeedMinus == 40 and loaded.maxSpeedPlus == math.huge)
 	local saved = p:serialize()
 	assert(saved.version == 6 and saved.stations.S.tiles["1,1"].maxSpeedMinus == 40)
 	p:deserialize(saved)
-	assert(p.stations.S:getTile(1, 1).maxSpeedMinus == 40, "version 6 must not be migrated again")
+	assert(p.schematics.S:getTile(1, 1).maxSpeedMinus == 40, "version 6 must not be migrated again")
 end)
 
 T.test("a failed load keeps the current project name", function()
-	local p = setmetatable({name = "Current", stationIndex = {}, stations = {}}, {__index = Project})
+	local p = setmetatable({name = "Current", schematicIndex = {}, schematics = {}}, {__index = Project})
 	T.notifications = {}
 	p:load("does-not-exist")
 	assert(p.name == "Current" and #T.notifications == 1)
 end)
 
 T.test("an unnamed project shows a notification instead of crashing on export and save", function()
-	local q = setmetatable({stationIndex = {}, stations = {}}, {__index = Project})
+	local q = setmetatable({schematicIndex = {}, schematics = {}}, {__index = Project})
 	_Notifications.post = function(_, text) table.insert(T.notifications, text) end
 	T.notifications = {}
 	assert(pcall(q.export, q) and #T.notifications == 1)
@@ -192,14 +192,26 @@ T.test("an unnamed project shows a notification instead of crashing on export an
 end)
 
 T.test("renaming keeps the shortcut; a no-op rename does not mark unsaved", function()
-	local station = {name = "Old", shortcut = "S1"}
-	local r = setmetatable({stationIndex = {station}, stations = {S1 = station}, currentStationID = "S1"}, {__index = Project})
+	local schematic = {name = "Old", shortcut = "S1"}
+	local r = setmetatable({schematicIndex = {schematic}, schematics = {S1 = schematic}, currentSchematicID = "S1"}, {__index = Project})
 	local marked = 0
 	r.markUnsaved = function() marked = marked + 1 end
-	r:renameStation("S1", "New name", "S1")
-	assert(station.name == "New name" and marked == 1)
-	r:renameStation("S1", "New name", "S1")
+	r:renameSchematic("S1", "New name", "S1")
+	assert(schematic.name == "New name" and marked == 1)
+	r:renameSchematic("S1", "New name", "S1")
 	assert(marked == 1)
+end)
+
+-------------------------------------------------- Settings
+T.test("the schematic to open is saved as such, and read from the settings saved before as a station too", function()
+	local Settings = require("Settings")
+	local settings = setmetatable({}, {__index = Settings})
+	settings:deserialize({project = "lk2dev", station = "Sul"})
+	assert(settings.schematic == "Sul")
+	settings:deserialize({project = "lk2dev", schematic = "Rem", station = "Sul"})
+	assert(settings.schematic == "Rem")
+	local saved = settings:serialize()
+	assert(saved.schematic == "Rem" and saved.station == nil)
 end)
 
 T.finish()

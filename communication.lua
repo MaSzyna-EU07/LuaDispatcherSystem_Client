@@ -53,7 +53,7 @@ local COM_FUNCTIONS = {
 	[Protocol.Op.HIGHLIGHT_TILE] = {
 		name = "debugHighlightTile",
 		params = {
-			{name = "stationID", type = "int", bytes = 2},
+			{name = "schematicID", type = "int", bytes = 2},
 			{name = "x", type = "int", bytes = 1},
 			{name = "y", type = "int", bytes = 1},
 			{name = "type", type = "int", bytes = 1}
@@ -61,7 +61,7 @@ local COM_FUNCTIONS = {
 		handle = function(params)
 			-- Do not display the highlight when this is the initial read.
 			if com.caughtUp then
-				com.highlightTile(params.stationID, params.x, params.y, params.type)
+				com.highlightTile(params.schematicID, params.x, params.y, params.type)
 			end
 		end,
 	},
@@ -425,14 +425,13 @@ local COM_FUNCTIONS = {
 		handle = function(params) end,
 	},
 	[Protocol.Op.INIT_SCHEMATIC] = {
-		name = "initStation",
+		name = "initSchematic",
 		params = {
-			{name = "stationN", type = "string"}
+			{name = "schematicN", type = "string"}
 		},
 		handle = function(params)
 			-- Only the ID is needed, e.g. to highlight a tile. The schematics themselves come from the project.
-			-- TODO: Rename stations to schematics in the client
-			com.initObject(com.ids.stations, params.stationN)
+			com.initObject(com.ids.schematics, params.schematicN)
 		end,
 	},
 	[Protocol.Op.INIT_TRACK] = {
@@ -567,7 +566,7 @@ com.time = nil
 com.randomSeed = nil
 ---Maps the IDs of the objects to their names. The IDs of each type of objects go from 1 up, in the order the objects are registered.
 ---@alias ComIDToName table<integer, string>
----@type {stations: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
+---@type {schematics: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
 com.ids = nil
 
 ---Resets the state of reading the log file, so that a log file can be read from its start.
@@ -577,7 +576,7 @@ function com.reset()
 	com.fileMissingReported = false
 	com.readData = {step = "validate", byteCounter = 0}
 	com.version = {0, 0, 0, 0}
-	com.ids = {stations = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
+	com.ids = {schematics = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
 	com.time = nil
 	com.randomSeed = nil
 	com.pending = ""
@@ -882,10 +881,10 @@ function com.initObject(idTable, name)
 	table.insert(idTable, name)
 end
 
-function com.highlightTile(stationID, x, y, type)
-	local station = _Project:getStation(com.ids.stations[stationID])
-	if station then
-		station:highlightTile(x, y, type)
+function com.highlightTile(schematicID, x, y, type)
+	local schematic = _Project:getSchematic(com.ids.schematics[schematicID])
+	if schematic then
+		schematic:highlightTile(x, y, type)
 	end
 end
 
