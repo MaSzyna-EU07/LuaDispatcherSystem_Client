@@ -105,16 +105,20 @@ function love.keypressed(key)
 				trainset = line
 			elseif line == "endtrainset" then
 				if trainset and trainset:match("%S") then
-					_Com.sendCommand("st " .. trainset .. " endtrainset")
-					_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
+					local result = _Com.sendCommand("st " .. trainset .. " endtrainset")
+					if result then
+						_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
+					end
 					trainset = nil
 				end
 			elseif line ~= "" and not _Utils.strStartsWith(line, "#") then
 				if trainset then
 					trainset = trainset .. " " .. line
 				else
-					_Com.sendCommand(line)
-					_Notifications:post("Wysłano komendę: `" .. line .. "`")
+					local result = _Com.sendCommand(line)
+					if result then
+						_Notifications:post("Wysłano komendę: `" .. line .. "`")
+					end
 				end
 			end
 		end
