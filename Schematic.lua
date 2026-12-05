@@ -543,6 +543,13 @@ function Schematic:getTileTooltip(tile)
 	end
 	if tile:isSemaphore() and tile.semaphoreID then
 		table.insert(lines, "Semafor: " .. tile.semaphoreID)
+		local semaphore = tile:getSemaphore()
+		if semaphore and semaphore.w24 then
+			table.insert(lines, "    W24")
+		end
+		if semaphore and semaphore.w26 ~= nil then
+			table.insert(lines, "    W26: " .. (semaphore.w26 and "podmiejskie" or "dalekobieżne"))
+		end
 	end
 	if tile:isBlockadeGenerator() and tile.blockadeID then
 		table.insert(lines, "Blokada: " .. tile.blockadeID)

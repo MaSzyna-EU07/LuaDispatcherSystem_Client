@@ -52,15 +52,14 @@ function Semaphore:setImage(image)
 	self.image = image
 end
 
----Ustawia czy następne wywołanie `Semaphore:setSpeed()` wyświetli wskaźnik W24.
----Wskaźniki są kasowane po wywołaniu `Semaphore:stop()`.
----@param w24 boolean Czy ma być wyświetlony wskaźnik W24.
+---Sets whether this semaphore shows the W24 sign, as the server has sent it (`SET_SEMAPHORE_SIGNS`).
+---@param w24 boolean Whether the semaphore shows the W24 sign.
 function Semaphore:setW24(w24)
 	self.w24 = w24
 end
 
----Sets the tracks the route from this semaphore leads to out of the schematic, shown by the W26 sign, see `Itinerary.w26`.
----The client does not show the sign yet.
+---Sets the tracks the route from this semaphore leads to out of the schematic, shown by the W26 sign, as the server has sent it
+---(`SET_SEMAPHORE_SIGNS`), see `Itinerary.w26`.
 ---@param w26 boolean? `true` for suburban tracks, `false` for long-distance ones, `nil` if the route does not lead out of the schematic.
 function Semaphore:setW26(w26)
 	self.w26 = w26

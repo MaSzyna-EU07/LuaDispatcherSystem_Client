@@ -142,6 +142,21 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	[Protocol.Op.SET_SEMAPHORE_SIGNS] = {
+		name = "setSemaphoreSigns",
+		params = {
+			{name = "semaphoreID", type = "int", bytes = 2},
+			{name = "signs", type = "int", bytes = 1}
+		},
+		handle = function(params)
+			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
+			if semaphore then
+				local w24, w26 = Protocol.decodeSemaphoreSigns(params.signs)
+				semaphore:setW24(w24)
+				semaphore:setW26(w26)
+			end
+		end,
+	},
 	[Protocol.Op.SET_BLOCKADE] = {
 		name = "setBlockade",
 		params = {

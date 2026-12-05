@@ -222,6 +222,20 @@ T.test("the length of a schematic is entered in kilometers, with a dot or a comm
 	assert(schematic.length == nil and marked == 2)
 end)
 
+T.test("the signs W24 and W26 of a semaphore are shown in its tooltip", function()
+	local st = Schematic("Test", "T")
+	st.w, st.h = 1, 1
+	st:fill()
+	local tile = st:assertGetTile(1, 1)
+	tile.id, tile.trackID, tile.semaphoreID = "semaphore3", "A", "S1"
+	local semaphore = {w24 = true, w26 = true}
+	local objects = _Obj
+	_Obj = {getSemaphore = function() return semaphore end, getTrack = function() return nil end}
+	local tooltip = assert(st:getTileTooltip(tile))
+	_Obj = objects
+	assert(tooltip:find("W24", 1, true) and tooltip:find("W26: podmiejskie", 1, true), tooltip)
+end)
+
 T.test("a tile which needs the W24 sign is no target of a route from a semaphore which has none", function()
 	local st = Schematic("Test", "T")
 	st.w, st.h = 2, 1
