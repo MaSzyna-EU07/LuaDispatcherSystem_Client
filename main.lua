@@ -92,36 +92,9 @@ function love.keypressed(key)
 	if key == "f12" then
 		_Debug = not _Debug
 	end
-	-- Spawn a trainset contained in the clipboard when Ctrl+V is pressed.
-	-- TODO: Contextualize this cute workflow somehow so that it remains cute while not running unnecessarily.
-	if not _UI:isMouseInUI() and _Utils.isCtrlPressed() and key == "v" then
-		-- Windows clipboards use \r\n line endings.
-		local text = _Utils.strTrim(love.system.getClipboardText():gsub("\r", ""))
-		local lines = _Utils.strSplit(text, "\n")
-		local trainset = nil
-		for i, line in ipairs(lines) do
-			line = _Utils.strTrim(line)
-			if _Utils.strStartsWith(line, "trainset") then
-				trainset = line
-			elseif line == "endtrainset" then
-				if trainset and trainset:match("%S") then
-					local result = _Com.sendCommand("st " .. trainset .. " endtrainset")
-					if result then
-						_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
-					end
-					trainset = nil
-				end
-			elseif line ~= "" and not _Utils.strStartsWith(line, "#") then
-				if trainset then
-					trainset = trainset .. " " .. line
-				else
-					local result = _Com.sendCommand(line)
-					if result then
-						_Notifications:post("Wysłano komendę: `" .. line .. "`")
-					end
-				end
-			end
-		end
+	-- Send the commands and the trainsets in the clipboard when Ctrl+V is pressed over the schematic.
+	if _Utils.isCtrlPressed() and key == "v" and _Commands:canPasteCommands() then
+		_Commands:pasteCommands(love.system.getClipboardText())
 	end
 end
 
@@ -164,7 +137,7 @@ end
 ---@return boolean? abort If `true`, the engine will keep running.
 function love.quit()
 	if _Project:canDisplaySaveReminder() then
-		_UI:showExitUnsavedDialog()
+		_Commands:afterUnsavedChanges("Wyjście", function() love.event.quit() end, function() _Project:doNotSave() end)
 		return true
 	end
 	_Settings.project = _Project.name

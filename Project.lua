@@ -146,11 +146,48 @@ function Project:renameSchematic(shortcut, newName, newShortcut)
 	assert(newShortcut == shortcut or not self:getSchematic(newShortcut), string.format("Attempt to rename schematic ID `%s` to an already taken ID `%s`", shortcut, newShortcut))
 	schematic.name = newName
 	schematic.shortcut = newShortcut
+	if newShortcut ~= shortcut then
+		-- The arrows leading to the schematic name it by its shortcut.
+		local count = self:retargetArrows(shortcut, newShortcut)
+		if count > 0 then
+			_Notifications:post(string.format("Zaktualizowano strzałki prowadzące do schematu: %d", count))
+		end
+	end
 	if self.currentSchematicID == shortcut then
 		self.currentSchematicID = newShortcut
+		_UI.rightPane:update()
 	end
 	self:updateSchematicLists()
 	self:markUnsaved()
+end
+
+---Returns the exit tiles of the schematics of this project which lead to the schematic with the given shortcut (`Tile.warp`).
+---@param shortcut string The shortcut of the schematic.
+---@return Tile[]
+function Project:getArrowsTo(shortcut)
+	local arrows = {}
+	for i, schematic in ipairs(self.schematicIndex) do
+		schematic:forEachTile(function(tile)
+			if tile.warp == shortcut then
+				table.insert(arrows, tile)
+			end
+		end)
+	end
+	return arrows
+end
+
+---Makes the arrows leading to the schematic with the first given shortcut lead to the one with the second one, e.g. as it has been
+---renamed. Returns how many arrows have been changed.
+---@private
+---@param shortcut string The shortcut the arrows lead to.
+---@param newShortcut string The shortcut they lead to afterwards.
+---@return integer
+function Project:retargetArrows(shortcut, newShortcut)
+	local arrows = self:getArrowsTo(shortcut)
+	for i, tile in ipairs(arrows) do
+		tile.warp = newShortcut
+	end
+	return #arrows
 end
 
 ---Sets the length of the line drawn on a schematic, see `TileGrid.length`.
@@ -178,6 +215,9 @@ function Project:deleteSchematic(shortcut)
 	end
 	table.remove(self.schematicIndex, n)
 	self.schematics[shortcut] = nil
+	if self.currentSchematicID == shortcut then
+		self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
+	end
 	self:markUnsaved()
 end
 
@@ -319,6 +359,50 @@ function Project:load(name)
 	end
 	self:deserialize(data)
 	self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
+	self:resetStateFlags()
+	_UI.topPane:update()
+end
+
+---Makes the saving state of this project the one of a project which has just been opened: saved, not exported to the server yet,
+---as the server may have another project, and to be asked about again when it is changed.
+---@private
+function Project:resetStateFlags()
+	self.unsaved = false
+	self.synced = false
+	self.saveDialogBypass = false
+end
+
+---Returns why a new project cannot be given the specified name, or `nil` if it can: it must not be empty, nor have characters
+---which a file name cannot have, nor be the name of an existing project.
+---@param name string The name.
+---@param existing string[] The names of the existing projects.
+---@return string?
+function Project.getNewNameProblem(name, existing)
+	if not name:match("%S") then
+		return "Nazwa projektu nie może być pusta!"
+	end
+	if name:match("[/\\:%*%?\"<>|]") or name ~= name:match("^%s*(.-)%s*$") then
+		return "Nazwa projektu nie może zawierać znaków / \\ : * ? \" < > | ani zaczynać się lub kończyć spacją!"
+	end
+	for i, other in ipairs(existing) do
+		if other == name then
+			return string.format("Projekt `%s` już istnieje!", name)
+		end
+	end
+	return nil
+end
+
+---Replaces this project with a new one with the specified name and one empty schematic, and saves it, so that it is on the list
+---of the projects. Check the name first, see `Project.getNewNameProblem()`.
+---@param name string The name of the new project.
+function Project:create(name)
+	self.name = name
+	self.schematicIndex = {}
+	self:updateSchematicLists()
+	self:addSchematic()
+	self:setCurrentSchematic(self.schematicIndex[1].shortcut)
+	self:save()
+	self:resetStateFlags()
 	_UI.topPane:update()
 end
 

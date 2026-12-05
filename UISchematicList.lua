@@ -129,10 +129,26 @@ function UISchematicList:moveSchematicDown()
 	self:updateList()
 end
 
----Deletes the selected schematic from the project.
+---Deletes the selected schematic from the project, once the user has confirmed it, saying how many arrows lead to it.
 function UISchematicList:deleteSchematic()
-	_Project:deleteSchematic(self.schematics.value)
-	self:updateList()
+	local shortcut = self.schematics.value
+	local schematic = _Project:getSchematic(shortcut)
+	if not schematic then
+		return
+	end
+	---@cast shortcut string
+	local arrows = #_Project:getArrowsTo(shortcut)
+	_UI:showDialog("Usuwanie schematu", {
+		string.format("Czy na pewno usunąć schemat %s?", schematic:getFullName()),
+		arrows > 0 and string.format("%d strzałek prowadzących do niego przestanie działać.", arrows) or "",
+	}, {
+		{text = "Usuń", action = function()
+			_Project:deleteSchematic(shortcut)
+			self:updateList()
+			self:selectCurrentSchematic()
+		end},
+		{text = "Anuluj"},
+	})
 end
 
 return UISchematicList

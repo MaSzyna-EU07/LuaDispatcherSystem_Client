@@ -3,7 +3,7 @@ local class = require "lua.core.class"
 local gui = require("Gspot")
 local UIProjectList = require("UIProjectList")
 local UISchematicList = require("UISchematicList")
-local UIExitUnsavedDialog = require("UIExitUnsavedDialog")
+local UIDialog = require("UIDialog")
 local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
 local UITrainPane = require("UITrainPane")
@@ -62,14 +62,14 @@ end
 ---@param title string The title of the window.
 ---@param tw number Window width in tiles.
 ---@param th number Window height in tiles.
----@return Gspot.group
+---@return Gspot.group, Gspot.button # The window, and its close button, e.g. to be moved when the window is resized.
 function UI:createCenteredWindow(id, title, tw, th)
 	local window = gui:group(title, self:getCenteredWindowDimensions(tw * self.U, th * self.U))
 	window.drag = true
 	local x = gui:button("X", {x = window.pos.w - self.U, y = 0, w = self.U, h = self.U}, window)
 	x.click = function(this) this.parent:hide() end
 	self.elements[id] = window
-	return window
+	return window, x
 end
 
 ---Adds a pane to the element list.
@@ -329,7 +329,7 @@ function UI:setup()
 
 	self.projectList = UIProjectList(self)
 	self.schematicList = UISchematicList(self)
-	self.exitUnsavedDialog = UIExitUnsavedDialog(self)
+	self.dialog = UIDialog(self)
 	self.topPane = UITopPane(self)
 	self.rightPane = UIRightPane(self)
 	self.trainPane = UITrainPane(self)
@@ -344,7 +344,7 @@ end
 function UI:hideWindows()
 	self.projectList:hide()
 	self.schematicList:hide()
-	self.exitUnsavedDialog:hide()
+	self.dialog:hide()
 end
 
 function UI:showProjectList()
@@ -357,9 +357,12 @@ function UI:showSchematicList()
 	self.schematicList:show()
 end
 
-function UI:showExitUnsavedDialog()
-	self:hideWindows()
-	self.exitUnsavedDialog:show()
+---Shows a dialog over the other windows, see `UIDialog:show()`.
+---@param title string The title of the window.
+---@param lines string[] Up to two lines of text.
+---@param choices UIDialogButton[] Up to three buttons, from the left.
+function UI:showDialog(title, lines, choices)
+	self.dialog:show(title, lines, choices)
 end
 
 function UI:isMouseInUI()

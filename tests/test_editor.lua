@@ -251,6 +251,173 @@ T.test("a tile which needs the W24 sign is no target of a route from a semaphore
 	assert(st:isRouteTarget(target), "a tile which does not need W24")
 end)
 
+---Returns a project with the given schematics, each `{shortcut, arrows to}`: the schematic has an exit tile leading to each listed shortcut.
+local function projectWith(...)
+	local p = setmetatable({schematicIndex = {}, schematics = {}, unsaved = false, synced = true, saveDialogBypass = false}, {__index = Project})
+	p.markUnsaved = function(self) self.unsaved = true end
+	for _, data in ipairs({...}) do
+		local st = Schematic(data[1], data[1])
+		st.w, st.h = #data[2] + 1, 1
+		st:fill()
+		for i, target in ipairs(data[2]) do
+			local tile = st:assertGetTile(i, 1)
+			tile.id, tile.warpID, tile.warp, tile.warpTargetID = "arrow3", "E" .. i, target, "W"
+		end
+		table.insert(p.schematicIndex, st)
+	end
+	p:updateSchematicLists()
+	return p
+end
+
+T.test("renaming the shortcut of a schematic makes the arrows leading to it lead to the new one", function()
+	local p = projectWith({"A", {"B"}}, {"B", {"A", "C"}}, {"C", {"B", "B"}})
+	T.notifications = {}
+	p:renameSchematic("B", "B", "Bx")
+	assert(#p:getArrowsTo("B") == 0 and #p:getArrowsTo("Bx") == 3, "arrows to Bx: " .. #p:getArrowsTo("Bx"))
+	assert(#p:getArrowsTo("A") == 1 and #p:getArrowsTo("C") == 1, "the other arrows have changed")
+	assert(T.notifications[#T.notifications]:find("3", 1, true), tostring(T.notifications[#T.notifications]))
+end)
+
+T.test("deleting the current schematic makes another one current", function()
+	local p = projectWith({"A", {}}, {"B", {"A"}})
+	p.currentSchematicID = "A"
+	p:deleteSchematic("A")
+	assert(p.currentSchematicID == "B" and p:getSchematic("A") == nil)
+	p:deleteSchematic("B")
+	assert(p.currentSchematicID == nil, "no schematic is left")
+end)
+
+T.test("a new project needs a name which is not empty, has no characters a file name cannot have, and is not taken", function()
+	local problem = Project.getNewNameProblem
+	assert(problem("Nowy", {"lk2dev"}) == nil)
+	assert(problem("", {}) and problem("   ", {}), "empty")
+	assert(problem("a/b", {}) and problem("a:b", {}) and problem(" a", {}) and problem("a ", {}), "characters")
+	assert(problem("lk2dev", {"lk2dev"}):find("już istnieje", 1, true), "taken")
+end)
+
+T.test("a project loaded instead of one with unsaved changes is saved and asked about again, and is to be exported", function()
+	local p = projectWith({"A", {}})
+	p.name, p.unsaved, p.synced, p.saveDialogBypass = "Old", true, true, true
+	local loadJson = _Utils.loadJson
+	-- Stands in for the project file, and is put back below.
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.loadJson = function() return {version = 6, stationIndex = {"S"}, stations = {S = {name = "S", shortcut = "S", w = 1, h = 1, tiles = {}}}} end
+	p:load("Other")
+	_Utils.loadJson = loadJson
+	assert(p.name == "Other" and p.currentSchematicID == "S")
+	assert(not p.unsaved and not p.synced and not p.saveDialogBypass, "the flags of the project before")
+end)
+
+T.test("a new project has one schematic and the state of a project just opened", function()
+	local p = projectWith({"A", {}})
+	p.unsaved, p.saveDialogBypass = true, true
+	local saved = nil
+	p.save = function(self) saved = self.name self.unsaved = false end
+	p:create("Nowy")
+	assert(saved == "Nowy" and #p.schematicIndex == 1 and p.currentSchematicID == p.schematicIndex[1].shortcut)
+	assert(not p.unsaved and not p.synced and not p.saveDialogBypass)
+end)
+
+T.test("unsaved changes are asked about before an action, which is done at once without them", function()
+	local Commands = require("Commands")
+	local commands = Commands()
+	local shown = nil
+	local showDialog = _UI.showDialog
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.showDialog = function(_, title, lines, choices) shown = {title = title, choices = choices} end
+	local project = _Project
+	local done = 0
+	local savedCount = 0
+	_Project = projectWith({"A", {}})
+	_Project.save = function(self) savedCount = savedCount + 1 self.unsaved = false end
+	commands:afterUnsavedChanges("Test", function() done = done + 1 end)
+	assert(done == 1 and shown == nil, "no unsaved changes: done at once")
+	_Project.unsaved = true
+	commands:afterUnsavedChanges("Test", function() done = done + 1 end)
+	assert(done == 1 and shown and #shown.choices == 3, "asked")
+	---@cast shown table
+	-- Without a name, "Zapisz" keeps the dialog open and does nothing.
+	assert(shown.choices[1].action() == false and done == 1 and savedCount == 0)
+	_Project.name = "Projekt"
+	shown.choices[1].action()
+	assert(savedCount == 1 and done == 2, "saved and done")
+	_Project.unsaved = true
+	commands:afterUnsavedChanges("Test", function() done = done + 1 end)
+	shown.choices[2].action()
+	assert(savedCount == 1 and done == 3, "done without saving")
+	assert(shown.choices[3].action == nil, "cancel does nothing")
+	_Project = project
+	_UI.showDialog = showDialog
+end)
+
+---Returns a dialog with stand-ins for its window, labels and buttons, which tell which buttons have been hidden.
+local function dialogStandIn()
+	local UIDialog = require("UIDialog")
+	local hidden = {}
+	local dialog = setmetatable({
+		ui = {U = 20},
+		window = {pos = {x = 0, w = 0}, show = function() end, setlevel = function() end},
+		closeButton = {pos = {x = 0}},
+		lines = {{pos = {w = 0}}, {pos = {w = 0}}},
+		buttons = {},
+	}, {__index = UIDialog})
+	for i = 1, 3 do
+		dialog.buttons[i] = {pos = {x = 0}, hide = function() hidden[i] = true end}
+	end
+	return dialog, hidden
+end
+
+T.test("a dialog puts one button in the middle, two at the sides, and three in all places", function()
+	local function places(count)
+		local dialog, hidden = dialogStandIn()
+		local choices = {}
+		for i = 1, count do
+			choices[i] = {text = tostring(i)}
+		end
+		dialog:show("T", {}, choices)
+		local shown = {}
+		for i = 1, 3 do
+			table.insert(shown, hidden[i] and "-" or dialog.buttons[i].label)
+		end
+		return table.concat(shown, " ")
+	end
+	assert(places(1) == "- 1 -" and places(2) == "1 - 2" and places(3) == "1 2 3", places(1) .. ", " .. places(2) .. ", " .. places(3))
+end)
+
+T.test("a dialog is made wide enough for its longest line, and its buttons and close button move with its sides", function()
+	local font = _Font
+	-- 10 pixels for each character, with tiles of 20 pixels.
+	_Font = {getWidth = function(_, text) return #text * 10 end}
+	local dialog = dialogStandIn()
+	dialog:show("T", {"short"}, {{text = "A"}, {text = "B"}})
+	assert(dialog.window.pos.w == 18 * 20 and dialog.buttons[3].pos.x == 12 * 20 + 1, "the smallest width: " .. dialog.window.pos.w)
+	-- 60 characters take 30 tiles, and the margin of the label half a tile more.
+	dialog:show("T", {string.rep("x", 60), "short"}, {{text = "A"}, {text = "B"}})
+	assert(dialog.window.pos.w == 33 * 20 and dialog.window.pos.x == (_WWIDTH - 33 * 20) / 2, "the width: " .. dialog.window.pos.w)
+	assert(dialog.lines[1].pos.w - 10 >= 600, "the text is wrapped in the label")
+	assert(dialog.lines[1].pos.w == 31 * 20 and dialog.buttons[3].pos.x == 27 * 20 + 1 and dialog.closeButton.pos.x == 32 * 20)
+	_Font = font
+end)
+
+T.test("the clipboard is sent as commands only when no input is being typed in", function()
+	local Commands = require("Commands")
+	local commands = Commands()
+	local focus = nil
+	local getFocus = _UI.getFocus
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.getFocus = function() return focus end
+	assert(commands:canPasteCommands(), "nothing is typed in")
+	focus = {}
+	assert(not commands:canPasteCommands(), "an input is being typed in")
+	_UI.getFocus = getFocus
+	local sent = {}
+	local com = _Com
+	_Com = {sendCommand = function(text) table.insert(sent, text) return true end}
+	commands:pasteCommands("# comment\r\ntc T1 Shunt\r\n\r\ntrainset none t1 0 0\r\nnode a\r\nendtrainset\r\n")
+	_Com = com
+	assert(#sent == 2 and sent[1] == "tc T1 Shunt" and sent[2] == "st trainset none t1 0 0 node a endtrainset", table.concat(sent, " | "))
+end)
+
 T.test("a schematic stays not synchronized while the command to load it again is not sent", function()
 	local st = Schematic("Test", "T")
 	local exported = 0
