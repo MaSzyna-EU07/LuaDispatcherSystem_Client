@@ -513,6 +513,7 @@
 				},
 				"22,5": {
 					"id": "arrow-",
+					"trackID": "G1-A1@LK13.1",
 					"trainTarget": true,
 					"warp": "MMz",
 					"warpID": "MMz",
@@ -1000,7 +1001,7 @@
 			"w": 26
 		},
 		"MMz": {
-			"h": 17,
+			"h": 14,
 			"name": "Mińsk Mazowiecki",
 			"shortcut": "MMz",
 			"tiles": {
@@ -1062,31 +1063,11 @@
 					"trackID": "MMz_Iz102"
 				},
 				"12,12": {
-					"id": "switchL5",
+					"id": "switchR4",
 					"maxSpeedMinus": 40,
+					"switchFlip": true,
 					"switchID": "MMz_101",
 					"trackID": "MMz_Iz101"
-				},
-				"12,13": {
-					"id": "track|",
-					"trackID": "MMz_ItG1"
-				},
-				"12,14": {
-					"id": "semaphore1",
-					"semaphoreAllowSz": true,
-					"semaphoreAllowTrain": true,
-					"semaphoreID": "MMz_G1",
-					"trackID": "MMz_ItG1"
-				},
-				"12,15": {
-					"id": "track|"
-				},
-				"12,16": {
-					"id": "arrow-",
-					"trainTarget": true,
-					"warp": "Gbk",
-					"warpID": "Gbk",
-					"warpTargetID": "MMz"
 				},
 				"12,5": {
 					"id": "platformP",
@@ -1116,6 +1097,10 @@
 					"id": "curve1",
 					"trackID": "MMz_ItG3"
 				},
+				"13,13": {
+					"id": "curve3",
+					"trackID": "MMz_ItG1"
+				},
 				"13,5": {
 					"id": "track-",
 					"trackID": "MMz_It2a"
@@ -1134,6 +1119,13 @@
 					"semaphoreAllowTrain": true,
 					"semaphoreID": "MMz_G3",
 					"trackID": "MMz_ItG3"
+				},
+				"14,13": {
+					"id": "semaphore7",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "MMz_G1",
+					"trackID": "MMz_ItG1"
 				},
 				"14,5": {
 					"id": "semaphore3",
@@ -1154,6 +1146,14 @@
 				"14,7": {
 					"id": "curve6",
 					"trackID": "MMz_It3G"
+				},
+				"15,13": {
+					"id": "arrow-",
+					"trackID": "G1-A1@LK13.1",
+					"trainTarget": true,
+					"warp": "Gbk",
+					"warpID": "Gbk",
+					"warpTargetID": "MMz"
 				},
 				"15,5": {
 					"id": "platformF",
@@ -4154,6 +4154,7 @@
 					"trainTarget": true,
 					"warp": "WPd-Rem",
 					"warpID": "WPd_N",
+					"warpSuburban": true,
 					"warpTargetID": "Rem"
 				},
 				"2,11": {
@@ -4196,6 +4197,7 @@
 					"trainTarget": true,
 					"warp": "WPd-Rem",
 					"warpID": "WPd",
+					"warpSuburban": true,
 					"warpTargetID": "Rem_N"
 				},
 				"20,10": {
@@ -5465,6 +5467,7 @@
 		},
 		"Rem-Sul": {
 			"h": 8,
+			"length": 7.4,
 			"name": "Wwa Remb-Sulejówek Mił",
 			"shortcut": "Rem-Sul",
 			"tiles": {
@@ -8295,6 +8298,7 @@
 		},
 		"Sul-MMz": {
 			"h": 8,
+			"length": 15.5,
 			"name": "Sulejówek Mił-Mińsk Maz",
 			"shortcut": "Sul-MMz",
 			"tiles": {
@@ -8798,6 +8802,7 @@
 		},
 		"WAt-Rem": {
 			"h": 8,
+			"length": 2.6,
 			"name": "Wwa Ant-Wwa Remb",
 			"shortcut": "WAt-Rem",
 			"tiles": {
@@ -9392,6 +9397,7 @@
 					"trainTarget": true,
 					"warp": "WPd-Rem",
 					"warpID": "Rem_N",
+					"warpSuburban": true,
 					"warpTargetID": "WPd"
 				},
 				"23,8": {
@@ -9400,6 +9406,7 @@
 					"trainTarget": true,
 					"warp": "WPd-Rem",
 					"warpID": "Rem",
+					"warpSuburban": true,
 					"warpTargetID": "WPd_N"
 				},
 				"3,3": {
@@ -9424,6 +9431,7 @@
 					"trainTarget": true,
 					"warp": "WWO",
 					"warpID": "WWO_4M",
+					"warpSuburban": true,
 					"warpTargetID": "WPd_4M"
 				},
 				"3,8": {
@@ -9433,6 +9441,7 @@
 					"trainTarget": true,
 					"warp": "WWO",
 					"warpID": "WWO_3M",
+					"warpSuburban": true,
 					"warpTargetID": "WPd_3M"
 				},
 				"3,9": {
@@ -9685,6 +9694,7 @@
 		},
 		"WPd-Rem": {
 			"h": 8,
+			"length": 4.4,
 			"name": "Wwa Pods-Wwa Remb",
 			"shortcut": "WPd-Rem",
 			"tiles": {
@@ -9754,6 +9764,7 @@
 					"trackID": "Rem_ItC",
 					"warp": "Rem",
 					"warpID": "Rem_N",
+					"warpSuburban": true,
 					"warpTargetID": "WPd"
 				},
 				"16,5": {
@@ -9761,6 +9772,7 @@
 					"trackID": "Rem_ItD",
 					"warp": "Rem",
 					"warpID": "Rem",
+					"warpSuburban": true,
 					"warpTargetID": "WPd_N"
 				},
 				"2,4": {
@@ -9768,6 +9780,7 @@
 					"trackID": "WPd_ItL",
 					"warp": "WPd",
 					"warpID": "WPd",
+					"warpSuburban": true,
 					"warpTargetID": "Rem_N"
 				},
 				"2,5": {
@@ -9775,6 +9788,7 @@
 					"trackID": "WPd_ItK",
 					"warp": "WPd",
 					"warpID": "WPd_N",
+					"warpSuburban": true,
 					"warpTargetID": "Rem"
 				},
 				"3,4": {
@@ -11477,12 +11491,14 @@
 				},
 				"3,17": {
 					"id": "arrow7",
-					"trainTarget": true
+					"trainTarget": true,
+					"warpSuburban": true
 				},
 				"3,18": {
 					"id": "arrow3",
 					"targetW24": true,
-					"trainTarget": true
+					"trainTarget": true,
+					"warpSuburban": true
 				},
 				"3,5": {
 					"id": "semaphore3",
@@ -12564,6 +12580,7 @@
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd_4M",
+					"warpSuburban": true,
 					"warpTargetID": "WWO_4M"
 				},
 				"43,16": {
@@ -12585,6 +12602,7 @@
 					"trainTarget": true,
 					"warp": "WPd",
 					"warpID": "WPd_3M",
+					"warpSuburban": true,
 					"warpTargetID": "WWO_3M"
 				},
 				"43,4": {
@@ -12953,12 +12971,6 @@
 					"id": "track-",
 					"trackID": "WWT_Iz8"
 				},
-				"10,13": {
-					"id": "arrow-",
-					"warp": "WPd",
-					"warpID": "WPd_547",
-					"warpTargetID": "WWT_547"
-				},
 				"10,7": {
 					"electrified": false,
 					"id": "track/"
@@ -12977,6 +12989,12 @@
 					"switchFlipABCD": true,
 					"switchID": "WOG_WWT8",
 					"trackID": "WWT_Iz8"
+				},
+				"11,13": {
+					"id": "arrow-",
+					"warp": "WPd",
+					"warpID": "WPd_547",
+					"warpTargetID": "WWT_547"
 				},
 				"11,6": {
 					"electrified": false,
