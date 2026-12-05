@@ -117,18 +117,35 @@ function Objects:assertGetTimetable(name)
 	return self.timetables:assertGet(name)
 end
 
----Returns a list of timetables of trains going through the specified station.
+---Returns a list of timetables of trains going through the specified station, in the order of their planned times there:
+---the arrival, or the departure at the first station of a train. The trains without a time there come last, and the trains
+---with the same time in the order of their numbers.
 ---@param station string The station name.
 ---@return Timetable[]
 function Objects:getTimetablesForStation(station)
     local timetables = {}
+    ---@type table<Timetable, number>
+    local times = {}
     for i, id in ipairs(self:getTimetableList()) do
         local timetable = self:assertGetTimetable(id)
         if timetable:hasStation(station) then
             table.insert(timetables, timetable)
+            times[timetable] = math.huge
+            for j, entry in ipairs(timetable.stations) do
+                if entry.name == station then
+                    local time = entry.arrival or entry.departure
+                    times[timetable] = time and time:getInt() or math.huge
+                    break
+                end
+            end
         end
     end
-    -- TODO: Sort in order of their departure time.
+    table.sort(timetables, function(a, b)
+        if times[a] ~= times[b] then
+            return times[a] < times[b]
+        end
+        return a.id < b.id
+    end)
     -- TODO: A train should be able to appear several times on this list if it has multiple stops on the same station.
     return timetables
 end

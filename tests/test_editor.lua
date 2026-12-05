@@ -163,6 +163,29 @@ T.test("all sections of the right pane are built, with the inputs named after th
 	assert(next(pane.widgets) == nil and #pane.headers == 0)
 end)
 
+T.test("the trains of a station are listed in the order of their times there, the ones without a time last", function()
+	local Timetable = require("lua.core.Timetable")
+	local Time = require("lua.core.Time")
+	local objects = Objects()
+	local function add(id, stops)
+		local timetable = Timetable(id)
+		for i, stop in ipairs(stops) do
+			timetable:setStop(i, stop)
+		end
+		objects.timetables:set(id, timetable)
+	end
+	add("A1", {{name = "X", departure = Time.hm(10, 0)}, {name = "S", arrival = Time.hm(10, 30), departure = Time.hm(10, 31)}})
+	add("B2", {{name = "S", departure = Time.hm(10, 10)}, {name = "Y", arrival = Time.hm(10, 40)}})
+	add("C3", {{name = "X", departure = Time.hm(9, 0)}, {name = "S"}, {name = "Y", arrival = Time.hm(9, 30)}})
+	add("D4", {{name = "X", departure = Time.hm(9, 50)}, {name = "S", arrival = Time.hm(10, 10)}})
+	add("E5", {{name = "X", departure = Time.hm(9, 0)}, {name = "Y", arrival = Time.hm(9, 30)}})
+	local ids = {}
+	for _, timetable in ipairs(objects:getTimetablesForStation("S")) do
+		table.insert(ids, timetable.id)
+	end
+	assert(table.concat(ids, ",") == "B2,D4,A1,C3", table.concat(ids, ","))
+end)
+
 -------------------------------------------------- Projects
 local Project = require("Project")
 
