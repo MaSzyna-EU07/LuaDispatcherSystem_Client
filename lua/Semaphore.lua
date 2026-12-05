@@ -19,6 +19,8 @@ function Semaphore:new(id, data)
 	self.image = self.speed == Speed.STOP and "s1" or "ms1"
 	---@type boolean
 	self.w24 = false
+	---@type boolean?
+	self.w26 = nil
 end
 
 function Semaphore:__tostring()
@@ -55,6 +57,13 @@ end
 ---@param w24 boolean Czy ma być wyświetlony wskaźnik W24.
 function Semaphore:setW24(w24)
 	self.w24 = w24
+end
+
+---Sets the tracks the route from this semaphore leads to out of the schematic, shown by the W26 sign, see `Itinerary.w26`.
+---The client does not show the sign yet.
+---@param w26 boolean? `true` for suburban tracks, `false` for long-distance ones, `nil` if the route does not lead out of the schematic.
+function Semaphore:setW26(w26)
+	self.w26 = w26
 end
 
 ---Returns the stop speed, `Ms1` if this is a shunting semaphore, or `S1` otherwise.
