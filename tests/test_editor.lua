@@ -265,6 +265,22 @@ T.test("the right pane is rebuilt once for each change of the selection, and not
 	_UI.onSelectedTilesChanged = onSelectedTilesChanged
 end)
 
+T.test("the platform of a track of the station is the one written on a tile of that track", function()
+	local st = Schematic("Station", "ST")
+	st.w, st.h = 3, 2
+	st:fill()
+	local function track(x, y, station, number, platform)
+		local tile = st:assertGetTile(x, y)
+		tile.id, tile.stationName, tile.stationTrack, tile.stationPlatform = "track-", station, number, platform
+	end
+	track(1, 1, "Station", "1", "1")
+	track(2, 1, "Station", "1")
+	track(1, 2, "Station", "2")
+	track(2, 2, "Other", "3", "2")
+	local platforms = st:getStationPlatforms("Station")
+	assert(platforms["1"] == "1" and platforms["2"] == nil and platforms["3"] == nil, "platforms: " .. tostring(platforms["1"]))
+end)
+
 T.test("a tile which needs the W24 sign is no target of a route from a semaphore which has none", function()
 	local st = Schematic("Test", "T")
 	st.w, st.h = 2, 1

@@ -1281,6 +1281,7 @@ function Schematic:drawTimetable()
 	love.graphics.print("Tor", 900, 540)
 	love.graphics.print("Peron", 930, 540)
 	local timetables = self:getTimetableList()
+	local platforms = self:getStationPlatforms(self.name)
 	for i, timetable in ipairs(timetables) do
 		-- Find the first stop at this station. The index is needed for the stop state.
 		local index, entry
@@ -1306,9 +1307,22 @@ function Schematic:drawTimetable()
 		love.graphics.print(departureText, 800, y)
 		love.graphics.setColor(rowColor)
 		love.graphics.print(entry.track or "", 900, y)
-		-- TODO: Port the schematic indexer over to the client and deduce platform number from there
-		love.graphics.print("", 930, y)
+		love.graphics.print(entry.track and platforms[entry.track] or "", 930, y)
 	end
+end
+
+---Returns the platform of each track of the given station on this schematic, keyed by the track number: the platform written
+---on a tile of that track (`Tile.stationPlatform`), as the server finds it. A track without a platform is left out.
+---@param stationName string The name of the station.
+---@return table<string, string>
+function Schematic:getStationPlatforms(stationName)
+	local platforms = {}
+	self:forEachTile(function(tile)
+		if tile.stationName == stationName and tile.stationTrack and tile.stationPlatform and not platforms[tile.stationTrack] then
+			platforms[tile.stationTrack] = tile.stationPlatform
+		end
+	end)
+	return platforms
 end
 
 ---Returns the text and the color of a planned time in the station timetable.

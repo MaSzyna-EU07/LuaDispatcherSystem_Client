@@ -29,7 +29,13 @@ local timetables = {
 	afterMidnight,
 }
 _Obj = {getTimetablesForStation = function() return timetables end}
-setmetatable({name = "Mrozy"}, {__index = Schematic}):drawTimetable()
+-- Track 2, where the trains stop, is at platform 1.
+local station = Schematic("Mrozy", "Mrz")
+station.w, station.h = 1, 1
+station:fill()
+local platformTile = station:assertGetTile(1, 1)
+platformTile.id, platformTile.stationName, platformTile.stationTrack, platformTile.stationPlatform = "track-", "Mrozy", "2", "1"
+station:drawTimetable()
 
 local W, Y, G, O, GR, RED, CY = "1,1,1", "1,1,0", "0,1,0", "1,0.5,0", "0.6,0.6,0.6", "1,0.3,0.3", "0,1,1"
 -- train -> {row color, arrival text, arrival color, departure text, departure color}
@@ -56,6 +62,7 @@ for y, row in pairs(rows) do
 		local got = {c(row[200]), row[700].text, c(row[700]), row[800].text, c(row[800])}
 		for k = 1, 5 do assert(got[k] == e[k], string.format("field %d: expected %s, got %s", k, e[k], got[k])) end
 		for _, x in ipairs({300, 500, 900, 930}) do assert(c(row[x]) == got[1], "column " .. x .. " not in the row color") end
+		assert(row[900].text == "2" and row[930].text == "1", "track and platform: " .. tostring(row[900].text) .. " " .. tostring(row[930].text))
 	end)
 end
 T.test("all rows drawn, no state column", function()
