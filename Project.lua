@@ -153,6 +153,18 @@ function Project:renameSchematic(shortcut, newName, newShortcut)
 	self:markUnsaved()
 end
 
+---Sets the length of the line drawn on a schematic, see `TileGrid.length`.
+---@param shortcut string The shortcut of the schematic.
+---@param length number? The length in kilometers, or `nil` if it is not given.
+function Project:setSchematicLength(shortcut, length)
+	local schematic = self:getSchematic(shortcut)
+	if not schematic or schematic.length == length then
+		return
+	end
+	schematic.length = length
+	self:markUnsaved()
+end
+
 ---Removes the schematic with the specified shortcut.
 ---@param shortcut string The schematic shortcut.
 function Project:deleteSchematic(shortcut)

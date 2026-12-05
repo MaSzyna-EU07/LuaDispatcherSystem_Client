@@ -204,6 +204,23 @@ T.test("renaming keeps the shortcut; a no-op rename does not mark unsaved", func
 	assert(marked == 1)
 end)
 
+T.test("the length of a schematic is entered in kilometers, with a dot or a comma, and setting the same one does not mark unsaved", function()
+	local parseLength = require("UISchematicList").parseLength
+	local function parse(text) local length, valid = parseLength(text) return tostring(length) .. " " .. tostring(valid) end
+	assert(parse("4.5") == "4.5 true" and parse(" 4,5 ") == "4.5 true" and parse("") == "nil true")
+	assert(parse("abc") == "nil false" and parse("0") == "nil false" and parse("-2") == "nil false")
+	local schematic = {name = "Line", shortcut = "L1"}
+	local r = setmetatable({schematicIndex = {schematic}, schematics = {L1 = schematic}}, {__index = Project})
+	local marked = 0
+	r.markUnsaved = function() marked = marked + 1 end
+	r:setSchematicLength("L1", 4.5)
+	assert(schematic.length == 4.5 and marked == 1)
+	r:setSchematicLength("L1", 4.5)
+	assert(marked == 1, "the same length")
+	r:setSchematicLength("L1", nil)
+	assert(schematic.length == nil and marked == 2)
+end)
+
 T.test("a schematic stays not synchronized while the command to load it again is not sent", function()
 	local st = Schematic("Test", "T")
 	local exported = 0

@@ -20,6 +20,9 @@ function UISchematicList:new(ui)
 	self.name = self.ui:addInput("sl", "name", 21, 1, 9, 1, self, nil, self.saveSchematic)
 	self.ui:addLabel("sl", nil, "Identyfikator", 17, 2, 8, 1)
 	self.id = self.ui:addInput("sl", "id", 25, 2, 5, 1, self, nil, self.saveSchematic)
+	self.ui:addLabel("sl", nil, "Długość [km]", 17, 3, 8, 1)
+	self.length = self.ui:addInput("sl", "length", 25, 3, 5, 1, self, nil, self.saveSchematic)
+	self.length.tip = "Długość linii narysowanej na tym schemacie w kilometrach, np. `4,5`. Puste = nie podano.\nWpisz ją dla schematów szlaków, na których narysowano mniej odstępów niż jest w rzeczywistości.\nSerwer mierzy wtedy trasy przez schemat tą długością zamiast liczbą narysowanych semaforów (1,3 km na semafor),\nco wpływa na wybór najszybszej trasy i na decyzje o wyprzedzaniu."
 	self.ui:addButton("sl", "bSave", "Zapisz zmiany", 18, 5, 11, 1, self, self.saveSchematic)
 	self.ui:addButton("sl", "bGo", "Skocz do schematu", 18, 6, 11, 1, self, self.goToSchematic)
 	self.ui:addButton("sl", "bMoveUp", "Przenieś do góry", 18, 7, 11, 1, self, self.moveSchematicUp)
@@ -60,6 +63,7 @@ function UISchematicList:select(shortcut)
 	local schematic = _Project:getSchematic(shortcut)
 	self.name.value = schematic and schematic.name or ""
 	self.id.value = shortcut or ""
+	self.length.value = schematic and schematic.length and tostring(schematic.length) or ""
 	self.schematics.value = shortcut
 end
 
@@ -68,8 +72,29 @@ function UISchematicList:addSchematic()
 	self:updateList()
 end
 
+---Reads the length of a schematic as entered: kilometers, with a dot or a comma, or nothing if it is not given.
+---Returns the length, or `nil` if it is not given, and whether the text is valid: a number greater than zero, or nothing.
+---@param text string The entered text.
+---@return number?, boolean
+function UISchematicList.parseLength(text)
+	local trimmed = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub(",", ".")
+	if trimmed == "" then
+		return nil, true
+	end
+	local length = tonumber(trimmed)
+	if not length or length <= 0 then
+		return nil, false
+	end
+	return length, true
+end
+
 ---Saves the changes made in the schematic list to the currently selected schematic.
 function UISchematicList:saveSchematic()
+	local length, valid = UISchematicList.parseLength(self.length.value)
+	if not valid then
+		_Notifications:post("Długość schematu musi być liczbą kilometrów większą od zera albo pusta!", NotificationColor.RED)
+		return
+	end
 	if self.id.value == "" then
 		_Notifications:post("Skrót schematu nie może być pusty!", NotificationColor.RED)
 		return
@@ -79,6 +104,7 @@ function UISchematicList:saveSchematic()
 		_Notifications:post(string.format("Skrót schematu `%s` jest już zajęty!", self.id.value), NotificationColor.RED)
 		return
 	end
+	_Project:setSchematicLength(self.schematics.value, length)
 	_Project:renameSchematic(self.schematics.value, self.name.value, self.id.value)
 	-- Select the renamed entry, otherwise an error will appear.
 	self.schematics.value = self.id.value
