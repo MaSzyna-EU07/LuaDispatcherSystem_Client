@@ -3,6 +3,7 @@ local T = dofile("tests/helper.lua")
 -- This file checks private functions directly (of the train pane and the project).
 ---@diagnostic disable: invisible
 local Schematic = require("Schematic")
+local PathMode = require("lua.core.Enums.PathMode")
 package.loaded["Schematic"] = Schematic
 local Objects = require("Objects")
 _Obj = Objects()
@@ -219,6 +220,21 @@ T.test("the length of a schematic is entered in kilometers, with a dot or a comm
 	assert(marked == 1, "the same length")
 	r:setSchematicLength("L1", nil)
 	assert(schematic.length == nil and marked == 2)
+end)
+
+T.test("a tile which needs the W24 sign is no target of a route from a semaphore which has none", function()
+	local st = Schematic("Test", "T")
+	st.w, st.h = 2, 1
+	st:fill()
+	local target = st:assertGetTile(2, 1)
+	target.id, target.trackID, target.trainTarget, target.targetW24 = "track-", "A", true, true
+	st.activeMode = PathMode.TRAIN
+	st.activeW24 = true
+	assert(st:isRouteTarget(target), "a semaphore with W24")
+	st.activeW24 = false
+	assert(not st:isRouteTarget(target), "a semaphore without W24")
+	target.targetW24 = false
+	assert(st:isRouteTarget(target), "a tile which does not need W24")
 end)
 
 T.test("a schematic stays not synchronized while the command to load it again is not sent", function()

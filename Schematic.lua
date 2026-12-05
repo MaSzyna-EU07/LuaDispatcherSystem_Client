@@ -846,23 +846,35 @@ function Schematic:toggleBlockade(tile)
 	end
 end
 
----Asks the server for a route from the semaphore chosen before to the given tile, if it is a target for the chosen mode.
+---Returns whether a route can be asked for from the semaphore chosen before to the given tile: it is a target for the chosen mode,
+---and it does not need the W24 sign if that semaphore has none (see `Tile.semaphoreNoW24`), as the server does not lead a route there.
+---@private
+---@param tile Tile The tile.
+---@return boolean
+function Schematic:isRouteTarget(tile)
+	return tile:isTargetForMode(self.activeMode) and tile:isTargetForW24(self.activeW24)
+end
+
+---Asks the server for a route from the semaphore chosen before to the given tile, if it can be a target of that route (see `:isRouteTarget()`).
 ---The chosen semaphore is forgotten in any case.
 ---@private
 ---@param tile Tile The target tile.
 function Schematic:requestRoute(tile)
-	if tile:isTargetForMode(self.activeMode) then
+	if self:isRouteTarget(tile) then
 		local track1 = self:assertGetActiveTile():getSemaphorePrevTrackID()
 		local track2 = tile.trackID
 		self:sync()
+		local sent
 		if track1 and track2 then
 			-- Pathfind by two tracks. Fancy!
-			_Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
+			sent = _Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 		else
 			-- Pathfind the old way, by coordinates.
-			_Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
+			sent = _Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 		end
-		_Notifications:post("Sent pathfinding request.", NotificationColor.GRAY)
+		if sent then
+			_Notifications:post("Wysłano żądanie przebiegu.", NotificationColor.GRAY)
+		end
 	end
 	self.activeX, self.activeY = nil, nil
 end
@@ -1348,7 +1360,7 @@ function Schematic:drawFrameClickable()
 	if self.activeX and self.activeY then
 		for i, column in ipairs(self.tiles) do
 			for j, tile in ipairs(column) do
-				if tile:isTargetForMode(self.activeMode) then
+				if self:isRouteTarget(tile) then
 					self:setTileFrameColor(tile, TileFrameColor.CLICKABLE)
 				end
 			end
