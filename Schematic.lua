@@ -49,6 +49,10 @@ function Schematic:new(name, shortcut)
 	self.hoverPartX, self.hoverPartY = nil, nil
 	self.hoverLineX, self.hoverLineY = nil, nil
 	self.selectedTiles = TileList()
+	---How many calls of `:changeSelection()` are going on: the UI is told about the selection only when the outermost one ends.
+	self.selectionBatch = 0
+	---Whether the selection has changed during `:changeSelection()`.
+	self.selectionChanged = false
 	self.dragX, self.dragY = nil, nil
 	self.railTool = RailTool(self)
 	self.activeX, self.activeY = nil, nil
@@ -216,6 +220,35 @@ function Schematic:coordsSnapToCenterAndEdges(x, y, margin)
 	return x, y
 end
 
+---Tells the UI that the selection of tiles has changed, so that the right pane shows the values of the tiles selected now:
+---at once, or at the end of `:changeSelection()` if it is going on.
+---@private
+function Schematic:onSelectionChanged()
+	if self.selectionBatch > 0 then
+		self.selectionChanged = true
+		return
+	end
+	_UI:onSelectedTilesChanged(self.selectedTiles)
+end
+
+---Does the given changes of the tiles or of their selection, and tells the UI about the selection once at the end, if it has changed
+---(see `:onSelectionChanged()`), as rebuilding the right pane for each tile would freeze the editor with many tiles selected.
+---@private
+---@param f fun() The changes.
+---@param always boolean? Whether the UI is told at the end anyway, e.g. as the selected tiles have moved, which the right pane shows.
+function Schematic:changeSelection(f, always)
+	self.selectionBatch = self.selectionBatch + 1
+	f()
+	self.selectionBatch = self.selectionBatch - 1
+	if always then
+		self.selectionChanged = true
+	end
+	if self.selectionBatch == 0 and self.selectionChanged then
+		self.selectionChanged = false
+		_UI:onSelectedTilesChanged(self.selectedTiles)
+	end
+end
+
 ---Destroys a tile at provided coordinates. Note that it is not replaced!
 ---Use `:setTile()` instead.
 ---@param x integer X coordinate of the tile.
@@ -305,16 +338,20 @@ end
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.
 function Schematic:selectTile(x, y)
-	self.selectedTiles:insertOnce(self:assertGetTile(x, y))
-	_UI:onSelectedTilesChanged(self.selectedTiles)
+	local added = self.selectedTiles:insertOnce(self:assertGetTile(x, y))
+	if added then
+		self:onSelectionChanged()
+	end
 end
 
 ---Unselects a tile at provided coordinates, if it is currently selected.
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.
 function Schematic:unselectTile(x, y)
-	self.selectedTiles:removeFirst(self:assertGetTile(x, y))
-	_UI:onSelectedTilesChanged(self.selectedTiles)
+	local removed = self.selectedTiles:removeFirst(self:assertGetTile(x, y))
+	if removed then
+		self:onSelectionChanged()
+	end
 end
 
 ---Selects a rectangle of tiles at provided coordinates.
@@ -323,12 +360,16 @@ end
 ---@param w integer Width of the selection, in tiles.
 ---@param h integer Height of the selection, in tiles.
 function Schematic:selectRectTiles(x, y, w, h)
+	local changed = false
 	for ox = 0, w - 1 do
 		for oy = 0, h - 1 do
-			self.selectedTiles:insertOnce(self:assertGetTile(x + ox, y + oy))
+			local added = self.selectedTiles:insertOnce(self:assertGetTile(x + ox, y + oy))
+			changed = changed or added
 		end
 	end
-	_UI:onSelectedTilesChanged(self.selectedTiles)
+	if changed then
+		self:onSelectionChanged()
+	end
 end
 
 ---Unselects a rectangle of tiles at provided coordinates.
@@ -337,26 +378,35 @@ end
 ---@param w integer Width of the selection, in tiles.
 ---@param h integer Height of the selection, in tiles.
 function Schematic:unselectRectTiles(x, y, w, h)
+	local changed = false
 	for ox = 0, w - 1 do
 		for oy = 0, h - 1 do
-			self.selectedTiles:removeFirst(self:assertGetTile(x + ox, y + oy))
+			local removed = self.selectedTiles:removeFirst(self:assertGetTile(x + ox, y + oy))
+			changed = changed or removed ~= nil
 		end
 	end
-	_UI:onSelectedTilesChanged(self.selectedTiles)
+	if changed then
+		self:onSelectionChanged()
+	end
 end
 
 ---Unselects all tiles.
 function Schematic:unselectAllTiles()
+	if self.selectedTiles:isEmpty() then
+		return
+	end
 	self.selectedTiles:empty()
-	_UI:onSelectedTilesChanged(self.selectedTiles)
+	self:onSelectionChanged()
 end
 
 ---Clears all selected tiles and replaces them with empty ones.
 function Schematic:clearSelectedTiles()
-	for i = self.selectedTiles:size(), 1, -1 do
-		local tile = assert(self.selectedTiles:get(i))
-		self:setTile(tile.x, tile.y)
-	end
+	self:changeSelection(function()
+		for i = self.selectedTiles:size(), 1, -1 do
+			local tile = assert(self.selectedTiles:get(i))
+			self:setTile(tile.x, tile.y)
+		end
+	end)
 end
 
 ---Moves a single tile selection by provided amount of tiles.
@@ -369,8 +419,10 @@ function Schematic:moveSingleSelection(dx, dy)
 	local tile = assert(self.selectedTiles:get(1))
 	local x, y = tile.x + dx, tile.y + dy
 	if self:getTile(x, y) then
-		self:unselectTile(tile.x, tile.y)
-		self:selectTile(x, y)
+		self:changeSelection(function()
+			self:unselectTile(tile.x, tile.y)
+			self:selectTile(x, y)
+		end)
 	end
 end
 
@@ -395,14 +447,16 @@ function Schematic:moveTiles(tiles, dx, dy)
 	tiles = tiles:copy()
 	tiles:sort(TILE_SORT_FUNCTIONS[dx > 0 and "xDec" or (dx < 0 and "xInc" or (dy > 0 and "yDec" or "yInc"))])
 	-- Move each tile and replace the starting tile with an empty tile.
-	for i, tile in ipairs(tiles:getItems()) do
-		local x, y = tile.x, tile.y
-		if self:isTileInBounds(x + dx, y + dy) then
-			self:setTile(x + dx, y + dy, tile, true)
-		else
-			self:setTile(x, y)
+	self:changeSelection(function()
+		for i, tile in ipairs(tiles:getItems()) do
+			local x, y = tile.x, tile.y
+			if self:isTileInBounds(x + dx, y + dy) then
+				self:setTile(x + dx, y + dy, tile, true)
+			else
+				self:setTile(x, y)
+			end
 		end
-	end
+	end, true)
 end
 
 ---Returns whether just a single tile is selected in the current rectangle selection.
@@ -456,9 +510,11 @@ function Schematic:deleteColumn(x)
 		return
 	end
 	x = x or self.w
-	for y, tile in ipairs(self.tiles[x]) do
-		self:destroyTile(x, y)
-	end
+	self:changeSelection(function()
+		for y, tile in ipairs(self.tiles[x]) do
+			self:destroyTile(x, y)
+		end
+	end)
 	table.remove(self.tiles, x)
 	self.w = self.w - 1
 	self:afterSizeChange()
@@ -472,10 +528,12 @@ function Schematic:deleteRow(y)
 		return
 	end
 	y = y or self.h
-	for x = 1, self.w do
-		self:destroyTile(x, y)
-		table.remove(self.tiles[x], y)
-	end
+	self:changeSelection(function()
+		for x = 1, self.w do
+			self:destroyTile(x, y)
+			table.remove(self.tiles[x], y)
+		end
+	end)
 	self.h = self.h - 1
 	self:afterSizeChange()
 end

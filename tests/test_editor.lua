@@ -236,6 +236,35 @@ T.test("the signs W24 and W26 of a semaphore are shown in its tooltip", function
 	assert(tooltip:find("W24", 1, true) and tooltip:find("W26: podmiejskie", 1, true), tooltip)
 end)
 
+T.test("the right pane is rebuilt once for each change of the selection, and not when it has not changed", function()
+	local st = Schematic("Test", "T")
+	st.w, st.h = 6, 2
+	st:fill()
+	local rebuilt = 0
+	local onSelectedTilesChanged = _UI.onSelectedTilesChanged
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.onSelectedTilesChanged = function() rebuilt = rebuilt + 1 end
+	local function count(f)
+		rebuilt = 0
+		f()
+		return rebuilt
+	end
+	assert(count(function() st:selectRectTiles(1, 1, 5, 1) end) == 1, "a rectangle")
+	assert(count(function() st:selectTile(1, 1) end) == 0, "a tile selected already")
+	assert(count(function() st:setTile(1, 2) end) == 0, "a tile set where nothing is selected")
+	assert(count(function() st:moveTiles(st.selectedTiles, 0, 1) end) == 1, "5 tiles moved")
+	assert(st:isTileSelected(1, 2) and st:isTileSelected(5, 2) and st.selectedTiles:size() == 5, "the moved tiles stay selected")
+	assert(count(function() st:clearSelectedTiles() end) == 1, "5 tiles deleted")
+	assert(st.selectedTiles:isEmpty())
+	assert(count(function() st:unselectAllTiles() end) == 0, "nothing to unselect")
+	st:selectTile(3, 1)
+	assert(count(function() st:moveSingleSelection(1, 0) end) == 1, "the single selection moved")
+	assert(st:isTileSelected(4, 1) and st.selectedTiles:size() == 1)
+	st:selectRectTiles(1, 1, 6, 2)
+	assert(count(function() st:deleteColumn(2) end) == 1, "a column deleted")
+	_UI.onSelectedTilesChanged = onSelectedTilesChanged
+end)
+
 T.test("a tile which needs the W24 sign is no target of a route from a semaphore which has none", function()
 	local st = Schematic("Test", "T")
 	st.w, st.h = 2, 1

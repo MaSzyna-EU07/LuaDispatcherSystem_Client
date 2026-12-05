@@ -30,13 +30,16 @@ function TileList:insert(item, n)
 	table.insert(self.items, n or #self.items + 1, item)
 end
 
----Adds an item to the list, but only if it isn't inside yet.
+---Adds an item to the list, but only if it isn't inside yet. Returns whether it has been added.
 ---@param item Tile The item to be added to this list.
 ---@param n integer? Optional, if provided, the added tile will be `n`-th on the list.
+---@return boolean
 function TileList:insertOnce(item, n)
-	if not _Utils.isValueInTable(self.items, item) then
-		table.insert(self.items, n or #self.items + 1, item)
+	if _Utils.isValueInTable(self.items, item) then
+		return false
 	end
+	table.insert(self.items, n or #self.items + 1, item)
+	return true
 end
 
 ---Removes an item from the list and returns it.
