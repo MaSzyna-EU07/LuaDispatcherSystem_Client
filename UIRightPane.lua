@@ -150,6 +150,8 @@ local SECTIONS = {
 				tip = "Wskaż skrót schematu (stacji lub szlaku), do którego prowadzi strzałka, np. `Mrz`."},
 				{field = "warpTargetID", type = "string", x = 11, w = 3,
 				tip = "Wskaż identyfikator punktu końcowego, do którego prowadzi ta strzałka na wskazanym schemacie, np. `MMz_N`."}},
+			{{field = "warpSuburban", type = "boolean", text = "Tory podmiejskie", x = 0,
+				tip = "Oznacza, że ta strzałka prowadzi na tory podmiejskie, np. linię 448 obok linii 2.\nPociągi regionalne wybierają trasy po torach podmiejskich, a pozostałe po torach dalekobieżnych,\no ile trasa po innych torach nie jest dużo szybsza.\nWystarczy zaznaczyć jedną z dwóch strzałek połączenia.\nW przyszłości posłuży też do wyświetlania wskaźników W26a i W26b."}},
 		},
 	},
 	{
