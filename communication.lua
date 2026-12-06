@@ -357,6 +357,20 @@ local COM_FUNCTIONS = {
 		},
 		silent = true,
 	},
+	-- The name of a vehicle in the scenery (since protocol 5.9), shown instead of its ID. Few, one for each vehicle, so they are logged.
+	[Protocol.Op.SIM_VEHICLE_SCENERY_NAME] = {
+		name = "simVehicleSceneryName",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "name", type = "string"}
+		},
+		handle = function(params)
+			local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
+			if vehicle then
+				vehicle:setSceneryName(params.name)
+			end
+		end,
+	},
 	[Protocol.Op.SIM_MEMCELL_VALUE] = {
 		name = "simMemcellValue",
 		params = {

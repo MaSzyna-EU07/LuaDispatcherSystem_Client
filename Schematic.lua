@@ -642,8 +642,9 @@ function Schematic:getTileTooltip(tile)
 		local track = tile:getTrack()
 		if track and not _Utils.tableIsEmpty(track.vehicles) then
 			table.insert(lines, "Pojazdy:")
-			for i, vehicle in ipairs(_Utils.tableGetSortedKeys(track.vehicles)) do
-				table.insert(lines, string.format("  - %s (%s)", vehicle, track.vehicles[vehicle]))
+			for i, id in ipairs(_Utils.tableGetSortedKeys(track.vehicles)) do
+				local vehicle = _Obj:getVehicle(id)
+				table.insert(lines, string.format("  - %s (%s)", vehicle and vehicle:getDisplayName() or id, track.vehicles[id]))
 			end
 		end
 	end
