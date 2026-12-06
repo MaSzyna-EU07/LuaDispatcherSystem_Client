@@ -163,7 +163,7 @@ T.test("all sections of the right pane are built, with the inputs named after th
 	assert(next(pane.widgets) == nil and #pane.headers == 0)
 end)
 
-T.test("the trains of a station are listed in the order of their times there, the ones without a time last", function()
+T.test("the stops of a station are listed in the order of their times there, the ones without a time last, each stop of a train", function()
 	local Timetable = require("lua.core.Timetable")
 	local Time = require("lua.core.Time")
 	local objects = Objects()
@@ -179,11 +179,14 @@ T.test("the trains of a station are listed in the order of their times there, th
 	add("C3", {{name = "X", departure = Time.hm(9, 0)}, {name = "S"}, {name = "Y", arrival = Time.hm(9, 30)}})
 	add("D4", {{name = "X", departure = Time.hm(9, 50)}, {name = "S", arrival = Time.hm(10, 10)}})
 	add("E5", {{name = "X", departure = Time.hm(9, 0)}, {name = "Y", arrival = Time.hm(9, 30)}})
+	-- F6 goes through S twice: before D4, and after A1. G7 also twice, both times without a time.
+	add("F6", {{name = "S", departure = Time.hm(10, 0)}, {name = "Y", arrival = Time.hm(10, 15), departure = Time.hm(10, 20)}, {name = "S", arrival = Time.hm(10, 35)}})
+	add("G7", {{name = "X", departure = Time.hm(9, 0)}, {name = "S"}, {name = "Y"}, {name = "S"}, {name = "X", arrival = Time.hm(9, 30)}})
 	local ids = {}
-	for _, timetable in ipairs(objects:getTimetablesForStation("S")) do
-		table.insert(ids, timetable.id)
+	for _, stop in ipairs(objects:getStationStops("S")) do
+		table.insert(ids, stop.timetable.id .. ":" .. stop.index)
 	end
-	assert(table.concat(ids, ",") == "B2,D4,A1,C3", table.concat(ids, ","))
+	assert(table.concat(ids, ",") == "F6:1,B2:1,D4:2,A1:2,F6:3,C3:2,G7:2,G7:4", table.concat(ids, ","))
 end)
 
 -------------------------------------------------- Projects

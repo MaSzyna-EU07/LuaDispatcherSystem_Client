@@ -110,37 +110,41 @@ function Objects:assertGetTimetable(name)
 	return self.timetables:assertGet(name)
 end
 
----Returns a list of timetables of trains going through the specified station, in the order of their planned times there:
----the arrival, or the departure at the first station of a train. The trains without a time there come last, and the trains
----with the same time in the order of their numbers.
+---A stop of a train at a station: its timetable, and the index of the station in it.
+---@alias StationStop {timetable: Timetable, index: integer}
+
+---Returns the stops of the trains at the specified station, one for each time a timetable goes through it, e.g. two for a train
+---which comes back the same way, in the order of their planned times: the arrival, or the departure at the first station of
+---a train. The stops without a time there come last, and the stops at the same time in the order of the train numbers,
+---and of the stops of a train.
 ---@param station string The station name.
----@return Timetable[]
-function Objects:getTimetablesForStation(station)
-    local timetables = {}
-    ---@type table<Timetable, number>
+---@return StationStop[]
+function Objects:getStationStops(station)
+    ---@type StationStop[]
+    local stops = {}
+    ---@type table<StationStop, number>
     local times = {}
     for i, id in ipairs(self:getTimetableList()) do
         local timetable = self:assertGetTimetable(id)
-        if timetable:hasStation(station) then
-            table.insert(timetables, timetable)
-            times[timetable] = math.huge
-            for j, entry in ipairs(timetable.stations) do
-                if entry.name == station then
-                    local time = entry.arrival or entry.departure
-                    times[timetable] = time and time:getInt() or math.huge
-                    break
-                end
+        for j, entry in ipairs(timetable.stations) do
+            if entry.name == station then
+                local stop = {timetable = timetable, index = j}
+                local time = entry.arrival or entry.departure
+                table.insert(stops, stop)
+                times[stop] = time and time:getInt() or math.huge
             end
         end
     end
-    table.sort(timetables, function(a, b)
+    table.sort(stops, function(a, b)
         if times[a] ~= times[b] then
             return times[a] < times[b]
         end
-        return a.id < b.id
+        if a.timetable ~= b.timetable then
+            return a.timetable.id < b.timetable.id
+        end
+        return a.index < b.index
     end)
-    -- TODO: A train should be able to appear several times on this list if it has multiple stops on the same station.
-    return timetables
+    return stops
 end
 
 ---Returns a Track based on its simulation name, or `nil` if it is not found.

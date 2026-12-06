@@ -656,12 +656,12 @@ function Schematic:getTileTooltip(tile)
 	return #lines > 0 and _Utils.strJoin(lines, "\n") or nil
 end
 
----Returns a list of timetables of trains going through the station named like this schematic.
----@return Timetable[]
-function Schematic:getTimetableList()
+---Returns the stops of the trains at the station named like this schematic, in the order of their times, see `Objects:getStationStops()`.
+---@return StationStop[]
+function Schematic:getStationStops()
 	-- TODO: Rework this so that stations and schematics are separate; stations can have different names to schematics
 	-- and there can be multiple stations on a single schematic.
-	return _Obj:getTimetablesForStation(self.name)
+	return _Obj:getStationStops(self.name)
 end
 
 ---Marks this Schematic as unsynced.
@@ -1280,21 +1280,14 @@ function Schematic:drawTimetable()
 	love.graphics.print("Odj.", 800, 540)
 	love.graphics.print("Tor", 900, 540)
 	love.graphics.print("Peron", 930, 540)
-	local timetables = self:getTimetableList()
 	local platforms = self:getStationPlatforms(self.name)
-	for i, timetable in ipairs(timetables) do
-		-- Find the first stop at this station. The index is needed for the stop state.
-		local index, entry
-		for j, stationEntry in ipairs(timetable.stations) do
-			if stationEntry.name == self.name then
-				index, entry = j, stationEntry
-				break
-			end
-		end
-		assert(index and entry, "Timetable " .. timetable.id .. " does not go through " .. self.name)
+	-- One row for each stop: a train which goes through the station more than once has a row for each time.
+	for i, stop in ipairs(self:getStationStops()) do
+		local timetable = stop.timetable
+		local entry = timetable.stations[stop.index]
 		local y = 560 + (i - 1) * 15
 		-- The row color shows the state of the train's stop at this station.
-		local rowColor = TIMETABLE_STOP_STATE_COLORS[timetable:getStopState(index)]
+		local rowColor = TIMETABLE_STOP_STATE_COLORS[timetable:getStopState(stop.index)]
 		love.graphics.setColor(rowColor)
 		love.graphics.print(timetable.id, 200, y)
 		love.graphics.print(timetable:getFirstStationName(), 300, y)

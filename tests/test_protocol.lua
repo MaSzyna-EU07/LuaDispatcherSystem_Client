@@ -162,7 +162,7 @@ T.test("timetable messages build a core Timetable", function()
 	assert(s2.name == "Kotuń" and s2.track == nil and s2.arrival == Time.dhms(1, 0, 5, 0) and s2.departure == nil)
 	assert(s2.speed == 100 and s2.km == 12.345 and s2.tracks == 1)
 	assert(s1.departureAct == Time.hm(10, 32) and s1.arrivalAct == nil and t.currentStation == 2)
-	assert(#_Obj:getTimetablesForStation("Kotuń") == 1)
+	assert(#_Obj:getStationStops("Kotuń") == 1)
 end)
 
 T.test("vehicle timetable is set, changed and cleared", function()

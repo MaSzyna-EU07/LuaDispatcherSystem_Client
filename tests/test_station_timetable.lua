@@ -1,4 +1,4 @@
--- Station timetable: row colors by stop state, actual times with delays, each element setting its own color.
+-- Station timetable: row colors by stop state, actual times with delays, each element setting its own color, a row for each stop.
 local T = dofile("tests/helper.lua")
 -- This file checks a private function directly (`Schematic:drawTimetable()`).
 ---@diagnostic disable: invisible
@@ -28,7 +28,26 @@ local timetables = {
 	halfMinute,
 	afterMidnight,
 }
-_Obj = {getTimetablesForStation = function() return timetables end}
+-- G7 goes through Mrozy twice: it has left it the first time, 2 minutes late, and stands at Mińsk before coming back.
+local twice = Timetable("G7")
+twice:setHeader("ROJ", nil, nil)
+twice:setStop(1, {name = "Siedlce", departure = Time.hm(10, 0)})
+twice:setStop(2, {name = "Mrozy", arrival = Time.hm(10, 50), departure = Time.hm(10, 51), track = "2"})
+twice:setStop(3, {name = "Mińsk", arrival = Time.hm(11, 10), departure = Time.hm(11, 20)})
+twice:setStop(4, {name = "Mrozy", arrival = Time.hm(11, 40), departure = Time.hm(11, 41), track = "2"})
+twice:setStop(5, {name = "Siedlce", arrival = Time.hm(12, 0)})
+twice:setStopProgress(1, nil, Time.hm(10, 0))
+twice:setStopProgress(2, Time.hm(10, 50), Time.hm(10, 53))
+twice:setStopProgress(3, Time.hm(11, 10), nil)
+twice:setCurrentStation(3)
+---@type StationStop[]
+local stops = {}
+for _, timetable in ipairs(timetables) do
+	table.insert(stops, {timetable = timetable, index = 2})
+end
+table.insert(stops, {timetable = twice, index = 2})
+table.insert(stops, {timetable = twice, index = 4})
+_Obj = {getStationStops = function() return stops end}
 -- Track 2, where the trains stop, is at platform 1.
 local station = Schematic("Mrozy", "Mrz")
 station.w, station.h = 1, 1
@@ -38,14 +57,16 @@ platformTile.id, platformTile.stationName, platformTile.stationTrack, platformTi
 station:drawTimetable()
 
 local W, Y, G, O, GR, RED, CY = "1,1,1", "1,1,0", "0,1,0", "1,0.5,0", "0.6,0.6,0.6", "1,0.3,0.3", "0,1,1"
--- train -> {row color, arrival text, arrival color, departure text, departure color}
+-- Each row, from the top: {train, row color, arrival text, arrival color, departure text, departure color}
 local expected = {
-	A1 = {GR, "10:20", G, "10:21 (+13)", RED},
-	B2 = {Y, "10:20 (-2)", CY, "10:21", Y},
-	C3 = {W, "10:20", W, "10:21", W},
-	D4 = {O, "10:20", O, "10:21", O},
-	E5 = {Y, "10:19.5", G, "10:21", Y},
-	F6 = {Y, "23:58 (+5)", RED, "10:21", Y},
+	{"A1", GR, "10:20", G, "10:21 (+13)", RED},
+	{"B2", Y, "10:20 (-2)", CY, "10:21", Y},
+	{"C3", W, "10:20", W, "10:21", W},
+	{"D4", O, "10:20", O, "10:21", O},
+	{"E5", Y, "10:19.5", G, "10:21", Y},
+	{"F6", Y, "23:58 (+5)", RED, "10:21", Y},
+	{"G7", GR, "10:50", G, "10:51 (+2)", RED},
+	{"G7", W, "11:40", W, "11:41", W},
 }
 local rows = {}
 for _, p in ipairs(T.printed) do
@@ -55,20 +76,23 @@ for _, p in ipairs(T.printed) do
 	end
 end
 local function c(p) return table.concat(p.color, ",") end
-for y, row in pairs(rows) do
-	local id = row[200].text
-	T.test("row " .. id, function()
-		local e = assert(expected[id], "unexpected row")
-		local got = {c(row[200]), row[700].text, c(row[700]), row[800].text, c(row[800])}
-		for k = 1, 5 do assert(got[k] == e[k], string.format("field %d: expected %s, got %s", k, e[k], got[k])) end
-		for _, x in ipairs({300, 500, 900, 930}) do assert(c(row[x]) == got[1], "column " .. x .. " not in the row color") end
+local ys = {}
+for y in pairs(rows) do table.insert(ys, y) end
+table.sort(ys)
+for i, y in ipairs(ys) do
+	local row = rows[y]
+	T.test("row " .. i .. " (" .. row[200].text .. ")", function()
+		local e = assert(expected[i], "unexpected row")
+		local got = {row[200].text, c(row[200]), row[700].text, c(row[700]), row[800].text, c(row[800])}
+		for k = 1, 6 do assert(got[k] == e[k], string.format("field %d: expected %s, got %s", k, e[k], got[k])) end
+		for _, x in ipairs({300, 500, 900, 930}) do assert(c(row[x]) == got[2], "column " .. x .. " not in the row color") end
 		assert(row[900].text == "2" and row[930].text == "1", "track and platform: " .. tostring(row[900].text) .. " " .. tostring(row[930].text))
 	end)
 end
 T.test("all rows drawn, no state column", function()
 	local count = 0
 	for _ in pairs(rows) do count = count + 1 end
-	assert(count == 6, "rows: " .. count)
+	assert(count == #expected, "rows: " .. count)
 	for _, p in ipairs(T.printed) do assert(p.x ~= 980, "state column drawn") end
 end)
 
