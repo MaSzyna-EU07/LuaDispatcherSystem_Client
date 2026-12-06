@@ -1,14 +1,13 @@
 local Class = require("lua.core.class")
-local Severity = require("lua.core.Utils.LogSeverity")
 local SemaphoreType = require("lua.core.Enums.SemaphoreType")
 local Speed = require("lua.core.Enums.Speed")
 
 ---@class Semaphore
 local Semaphore = Class:derive("Semaphore")
 
----Tworzy semafor.
----@param id string Pełna nazwa semafora, np. `"sta1_C"`.
----@param data table Dane semafora, wczytywane z pliku.
+---Creates a semaphore.
+---@param id string Full semaphore name, e.g. `"sta1_C"`.
+---@param data table The semaphore data, loaded from the file.
 function Semaphore:new(id, data)
 	self.id = id
 	self.type = data.type or SemaphoreType.SEM
@@ -25,13 +24,6 @@ end
 
 function Semaphore:__tostring()
 	return string.format("S[%s : image=%s]", self.id, self.image)
-end
-
----Sends an information about this semaphore to the log.
----@param text string The message.
----@param severity LogSeverity? Severity.
-function Semaphore:say(text, severity)
-	_Log.write(tostring(self.id) .. ": " .. text, severity)
 end
 
 ---Sets the speed on this semaphore.

@@ -96,13 +96,6 @@ function Objects:getBlockade(name)
 	return self.blockades:get(name)
 end
 
----Returns a Blockade based on its simulation name, or throws an error if it's not found.
----@param name string Blockade ID.
----@return Blockade
-function Objects:assertGetBlockade(name)
-	return self.blockades:assertGet(name)
-end
-
 ---Returns a Timetable based on its name (number), or `nil` if it's not found or no name is given.
 ---@param name string? Timetable shortcut.
 ---@return Timetable?
@@ -199,47 +192,10 @@ function Objects:getVehicle(name)
 	return self.vehicles:get(name)
 end
 
----Returns a Vehicle based on its simulation name, or throws an error if it is not found.
----@param name string For example: `"EN76-049a"`.
----@return Vehicle
-function Objects:assertGetVehicle(name)
-	return self.vehicles:assertGet(name)
-end
-
----Returns a list of blockade IDs, sorted alphabetically.
----@return string[]
-function Objects:getBlockadeList()
-	return self.blockades:getList()
-end
-
 ---Returns a list of timetable IDs, sorted alphabetically.
 ---@return string[]
 function Objects:getTimetableList()
 	return self.timetables:getList()
-end
-
----Returns a list of track IDs, sorted alphabetically.
----@return string[]
-function Objects:getTrackList()
-	return self.tracks:getList()
-end
-
----Returns a list of switch IDs, sorted alphabetically.
----@return string[]
-function Objects:getSwitchList()
-	return self.switches:getList()
-end
-
----Returns a list of semaphore IDs, sorted alphabetically.
----@return string[]
-function Objects:getSemaphoreList()
-	return self.semaphores:getList()
-end
-
----Returns a list of vehicle IDs, sorted alphabetically.
----@return string[]
-function Objects:getVehicleList()
-	return self.vehicles:getList()
 end
 
 return Objects

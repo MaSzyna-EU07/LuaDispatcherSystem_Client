@@ -24,8 +24,8 @@ local IMAGE_SPRITES = {sr1 = "s1", sr2 = "s2", sr3 = "s10"}
 ---and a `"string"` ends with a `0x00` byte.
 ---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
 ---A message: its name (for the log), its parameters, whether its calls are left out of the log, and its handler,
----which gets the parameters keyed by their names.
----@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?, handle: fun(params: table<string, any>)}
+---which gets the parameters keyed by their names. A message without a handler is only read, as the client does not need it.
+---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?, handle: fun(params: table<string, any>)?}
 ---@type table<integer, ComFunction>
 local COM_FUNCTIONS = {
 	[Protocol.Op.PRINT] = {
@@ -311,13 +311,11 @@ local COM_FUNCTIONS = {
 			{name = "fromScenery", type = "int", bytes = 1}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SIM_EVENT_END] = {
 		name = "simEventEnd",
 		params = {},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SIM_PROJECT_FILE] = {
 		name = "simProjectFile",
@@ -326,7 +324,6 @@ local COM_FUNCTIONS = {
 			{name = "contents", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SCENERY_CALLBACK] = {
 		name = "sceneryCallback",
@@ -334,19 +331,16 @@ local COM_FUNCTIONS = {
 			{name = "name", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SCENERY_CALLBACK_END] = {
 		name = "sceneryCallbackEnd",
 		params = {},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SCENERY_SCRIPT_RESUMED] = {
 		name = "sceneryScriptResumed",
 		params = {},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.CLIENT_COMMAND] = {
 		name = "clientCommand",
@@ -354,7 +348,6 @@ local COM_FUNCTIONS = {
 			{name = "command", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SIM_VEHICLE_NAME] = {
 		name = "simVehicleName",
@@ -363,7 +356,6 @@ local COM_FUNCTIONS = {
 			{name = "name", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SIM_MEMCELL_VALUE] = {
 		name = "simMemcellValue",
@@ -374,7 +366,6 @@ local COM_FUNCTIONS = {
 			{name = "num2", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SIM_EVENT_EXISTS] = {
 		name = "simEventExists",
@@ -383,7 +374,6 @@ local COM_FUNCTIONS = {
 			{name = "exists", type = "int", bytes = 1}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.DISPATCH_SIM_EVENT] = {
 		name = "dispatchSimEvent",
@@ -393,7 +383,6 @@ local COM_FUNCTIONS = {
 			{name = "delay", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SEND_VEHICLE_COMMAND] = {
 		name = "sendVehicleCommand",
@@ -404,7 +393,6 @@ local COM_FUNCTIONS = {
 			{name = "num2", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.UPDATE_SIM_MEMCELL] = {
 		name = "updateSimMemcell",
@@ -415,7 +403,6 @@ local COM_FUNCTIONS = {
 			{name = "num2", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.SPAWN_TRAINSET] = {
 		name = "spawnTrainset",
@@ -423,7 +410,6 @@ local COM_FUNCTIONS = {
 			{name = "trainset", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.WRITE_SIM_FILE] = {
 		name = "writeSimFile",
@@ -432,7 +418,6 @@ local COM_FUNCTIONS = {
 			{name = "contents", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.INIT_SIM_EVENT] = {
 		name = "initSimEvent",
@@ -440,7 +425,6 @@ local COM_FUNCTIONS = {
 			{name = "eventN", type = "string"}
 		},
 		silent = true,
-		handle = function(params) end,
 	},
 	[Protocol.Op.INIT_SCHEMATIC] = {
 		name = "initSchematic",
@@ -889,7 +873,9 @@ function com.readCall(func, params)
 		end
 		_Log.write("[COMMUNICATION] Called function: " .. func.name .. "(" .. table.concat(t, ", ") .. ")", Severity.INFO)
 	end
-	func.handle(params)
+	if func.handle then
+		func.handle(params)
+	end
 end
 
 ---Registers an object of the server under the next ID of its type.

@@ -312,13 +312,6 @@ function UI:unfocus()
 	gui:unfocus()
 end
 
----Returns the whole GUI class. This is a temporary function as all GUI interactions should happen through this class.
----@deprecated
----@return Gspot
-function UI:getGUI()
-	return gui
-end
-
 --######################################--
 ---------------- S E T U P ---------------
 --######################################--

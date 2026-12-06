@@ -53,23 +53,34 @@ function UITrainPane:new(ui)
 	self.ui:addButton("train", "run_around_stop", "Przerwij oblot", 5, 11, 5, 1, nil, function() self:sendTrackCommand("obx") end)
 end
 
----Sends a command to all trains on all selected tiles.
+---Returns the first selected tile of each track of the selected tiles of the current schematic, in the order of the selection:
+---several selected tiles can belong to the same track, and a command is sent for each track only once.
+---@private
+---@return Tile[]
+function UITrainPane:getSelectedTrackTiles()
+	local schematic = _Project:getCurrentSchematic()
+	if not schematic then
+		return {}
+	end
+	local tiles = {}
+	local found = {}
+	for i, tile in ipairs(schematic.selectedTiles:getItems()) do
+		if tile.trackID and not found[tile.trackID] then
+			found[tile.trackID] = true
+			table.insert(tiles, tile)
+		end
+	end
+	return tiles
+end
+
+---Sends a command to the trains on the tracks of the selected tiles, once per track.
 ---@private
 ---@param str string The command string.
 ---@param num1 number? The first number.
 ---@param num2 number? The second number.
 function UITrainPane:sendToCurrentTrain(str, num1, num2)
-	local schematic = _Project:getCurrentSchematic()
-	if not schematic then
-		return
-	end
-	-- Several selected tiles can belong to the same track. Send the command to each train only once.
-	local sentTracks = {}
-	for i, tile in ipairs(schematic.selectedTiles:getItems()) do
-		if tile.trackID and not sentTracks[tile.trackID] then
-			sentTracks[tile.trackID] = true
-			tile:sendTrainCommand(str, num1, num2)
-		end
+	for i, tile in ipairs(self:getSelectedTrackTiles()) do
+		tile:sendTrainCommand(str, num1, num2)
 	end
 end
 
@@ -78,16 +89,8 @@ end
 ---@private
 ---@param command string The command name.
 function UITrainPane:sendTrackCommand(command)
-	local schematic = _Project:getCurrentSchematic()
-	if not schematic then
-		return
-	end
-	local sentTracks = {}
-	for i, tile in ipairs(schematic.selectedTiles:getItems()) do
-		if tile.trackID and not sentTracks[tile.trackID] then
-			sentTracks[tile.trackID] = true
-			_Com.sendCommand(command .. " " .. tile.trackID)
-		end
+	for i, tile in ipairs(self:getSelectedTrackTiles()) do
+		_Com.sendCommand(command .. " " .. tile.trackID)
 	end
 end
 

@@ -71,7 +71,7 @@ T.test("a train command is sent once per track", function()
 	local sent = {}
 	local function tile(trackID) return {trackID = trackID, sendTrainCommand = function(_, s) table.insert(sent, trackID .. ":" .. s) end} end
 	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile("T2"), tile(nil)} end}} end}
-	UITrainPane.sendToCurrentTrain({}, "Shunt", 1, 2)
+	UITrainPane:sendToCurrentTrain("Shunt", 1, 2)
 	assert(#sent == 2 and sent[1] == "T1:Shunt" and sent[2] == "T2:Shunt")
 end)
 
@@ -81,7 +81,7 @@ T.test("the run-around is requested once per track", function()
 	_Com = {sendCommand = function(command) table.insert(sent, command) end}
 	local function tile(trackID) return {trackID = trackID} end
 	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile(nil)} end}} end}
-	UITrainPane.sendTrackCommand({}, "ob")
+	UITrainPane:sendTrackCommand("ob")
 	assert(#sent == 1 and sent[1] == "ob T1", table.concat(sent, ","))
 end)
 

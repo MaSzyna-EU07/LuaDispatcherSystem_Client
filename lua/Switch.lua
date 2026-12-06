@@ -1,5 +1,4 @@
 local Class = require("lua.core.class")
-local Severity = require("lua.core.Utils.LogSeverity")
 
 ---@class Switch
 local Switch = Class:derive("Switch")
@@ -15,13 +14,6 @@ end
 
 function Switch:__tostring()
 	return string.format("J[%s : state=%s forced=%s]", self.id, self.state, self.forced)
-end
-
----Sends an information about this switch to the log.
----@param text string The message.
----@param severity LogSeverity? Severity.
-function Switch:say(text, severity)
-	_Log.write(tostring(self.id) .. ": " .. text, severity)
 end
 
 ---Sets the Switch state.

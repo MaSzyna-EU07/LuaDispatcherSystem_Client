@@ -1,7 +1,7 @@
 local Class = require("lua.core.class")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 
--- Represents a blockade (C, Eap or Eac (SBL)) between two stations.
+---Represents a blockade (C, Eap or Eac (SBL)) between two stations.
 ---@class Blockade : Class
 ---@overload fun(id: string, data: BlockadeData): Blockade
 local Blockade = Class:derive("Blockade")
@@ -15,13 +15,6 @@ local Blockade = Class:derive("Blockade")
 function Blockade:new(id, data)
     self.id = id
     self.direction = BlockadeDirection.FORWARD
-end
-
----Sends an information about this blockade to the log.
----@param text string The message.
----@param severity LogSeverity? Severity.
-function Blockade:say(text, severity)
-	_Log.write("Blockade(" .. tostring(self.id) .. "): " .. text, severity)
 end
 
 ---Sets the direction on this blockade.

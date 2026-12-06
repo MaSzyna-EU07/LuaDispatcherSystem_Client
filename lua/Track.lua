@@ -1,11 +1,10 @@
 local Class = require("lua.core.class")
-local Severity = require("lua.core.Utils.LogSeverity")
 
 ---@class Track
 local Track = Class:derive("Track")
 
----Tworzy tor.
----@param id string Pełna nazwa toru, np. `"sta1_Iz1"`.
+---Creates a track.
+---@param id string Full track name, e.g. `"sta1_Iz1"`.
 function Track:new(id)
 	self.id = id
 	self.occupied = false
@@ -24,13 +23,6 @@ end
 ---@return boolean
 function Track:isClear()
 	return not (self.occupied or self.reserved)
-end
-
----Sends an information about this track to the log.
----@param text string The message.
----@param severity LogSeverity? Severity.
-function Track:say(text, severity)
-	_Log.write(tostring(self.id) .. ": " .. text, severity)
 end
 
 function Track:setOccupied(occupied)
