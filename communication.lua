@@ -431,6 +431,16 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- The isolated circuit past an end of a vehicle (since protocol 5.13): only read.
+	[Protocol.Op.SIM_VEHICLE_NEXT_ISOLATED] = {
+		name = "simVehicleNextIsolated",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "end", type = "int", bytes = 1},
+			{name = "name", type = "string"}
+		},
+		silent = true,
+	},
 	[Protocol.Op.SIM_MEMCELL_VALUE] = {
 		name = "simMemcellValue",
 		params = {
