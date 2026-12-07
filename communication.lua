@@ -415,6 +415,22 @@ local COM_FUNCTIONS = {
 		},
 		silent = true,
 	},
+	-- The driver's cabs of a vehicle and the cab its driver sits in (since protocol 5.12), shown with the consist.
+	[Protocol.Op.SIM_VEHICLE_CABS] = {
+		name = "simVehicleCabs",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "cabs", type = "int", bytes = 1},
+			{name = "occupied", type = "int", bytes = 1}
+		},
+		silent = true,
+		handle = function(params)
+			local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
+			if vehicle then
+				vehicle:setCabs(params.cabs % 2 == 1, params.cabs >= 2, params.occupied > 0 and params.occupied - 1 or nil)
+			end
+		end,
+	},
 	[Protocol.Op.SIM_MEMCELL_VALUE] = {
 		name = "simMemcellValue",
 		params = {

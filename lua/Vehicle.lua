@@ -13,6 +13,17 @@ function Vehicle:new(id)
     ---The name of this vehicle in the scenery, e.g. `"754_028-9'17"`, if the server has told it.
     ---@type string?
     self.sceneryName = nil
+    ---The driver's cabs of this vehicle at its front end and at its rear end, and the end of the cab its driver sits in, if the server has told them.
+    ---@type {front: boolean, rear: boolean, occupied: integer?}?
+    self.cabs = nil
+end
+
+---Sets the driver's cabs of this vehicle, see `cabs`.
+---@param front boolean Whether it has a cab at its front end.
+---@param rear boolean Whether it has a cab at its rear end.
+---@param occupied integer? The end of the cab its driver sits in: `0` the front, `1` the rear, `nil` for none.
+function Vehicle:setCabs(front, rear, occupied)
+    self.cabs = {front = front, rear = rear, occupied = occupied}
 end
 
 ---Sets the name of this vehicle in the scenery.

@@ -1309,8 +1309,10 @@ function Schematic:drawTimetable()
 end
 
 ---Returns the lines of the tooltip of a track with the consists of the trains the given vehicles are a part of (see `Objects.trainConsists`):
----for each train its number, the count of its vehicles and its length, and its vehicles in their order, the ones on the track marked with `*`
----and the ones turned the other way with `(odwr.)`. No lines if the server has not told any of these consists.
+---for each train its number, the count of its vehicles and its length, and its vehicles in their order from the front of the train, the ones
+---on the track marked with `*` and the ones turned the other way with `(odwr.)`, with their driver's cabs towards the front (`czoło`) and
+---the rear (`koniec`) of the train and the cab the driver sits in, if the server has told them (see `Schematic:getCabsText()`).
+---No lines if the server has not told any of these consists.
 ---@private
 ---@param vehicleIDs string[] The vehicles on the track.
 ---@return string[]
@@ -1334,10 +1336,43 @@ function Schematic:getConsistLines(vehicleIDs)
 		for j, entry in ipairs(consist.vehicles) do
 			local vehicle = _Obj:getVehicle(entry.id)
 			local name = vehicle and vehicle:getDisplayName() or entry.id
-			table.insert(lines, string.format("  %s%d. %s%s", onTrack[entry.id] and "*" or " ", j, name, entry.reversed and " (odwr.)" or ""))
+			local cabs = vehicle and self:getCabsText(vehicle, entry.reversed) or ""
+			table.insert(lines, string.format("  %s%d. %s%s%s", onTrack[entry.id] and "*" or " ", j, name, entry.reversed and " (odwr.)" or "", cabs))
 		end
 	end
 	return lines
+end
+
+---Returns the text of the driver's cabs of the given vehicle of a consist, towards the front (`czoło`) and the rear (`koniec`) of the train,
+---and of the cab its driver sits in, e.g. ` [kabiny: czoło, koniec; obsada: czoło]`. Empty if the vehicle has no cab or the server has not told them.
+---@private
+---@param vehicle Vehicle The vehicle.
+---@param reversed boolean Whether the vehicle is turned the other way in the consist, so that its rear end faces the front of the train.
+---@return string
+function Schematic:getCabsText(vehicle, reversed)
+	local cabs = vehicle.cabs
+	if not cabs or not (cabs.front or cabs.rear) then
+		return ""
+	end
+	-- The ends of the vehicle facing the front and the rear of the train.
+	local towardsFront, towardsRear = cabs.front, cabs.rear
+	local occupiedFront = cabs.occupied == 0
+	if reversed then
+		towardsFront, towardsRear = cabs.rear, cabs.front
+		occupiedFront = cabs.occupied == 1
+	end
+	local names = {}
+	if towardsFront then
+		table.insert(names, "<")
+	end
+	if towardsRear then
+		table.insert(names, ">")
+	end
+	local text = " [kabiny: " .. table.concat(names, ", ")
+	if cabs.occupied then
+		text = text .. "; obsada: " .. (occupiedFront and "<" or ">")
+	end
+	return text .. "]"
 end
 
 ---Returns the platform of each track of the given station on this schematic, keyed by the track number: the platform written
