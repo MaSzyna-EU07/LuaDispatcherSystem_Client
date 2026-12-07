@@ -23,12 +23,15 @@ function DrawUtils.getTrackColor(electrified, occupied, reserved, alarm)
 	return TrackColor.BASE
 end
 
----Turns the blockade state into the blockade color to be displayed on the tile.
+---Turns the blockade state into the blockade color to be displayed on the tile: a closed track has its own color, whatever the direction.
 ---@param blockadeState Blockade|BlockadeDirection? The blockade state to be displayed.
 ---@return BlockadeColor
 function DrawUtils.getBlockadeColor(blockadeState)
 	if not blockadeState then
 		return BlockadeColor.NONE
+	end
+	if type(blockadeState) == "table" and blockadeState.closed then
+		return BlockadeColor.CLOSED
 	end
 	local direction = type(blockadeState) == "table" and blockadeState.direction or blockadeState
 	if direction == BlockadeDirection.BACKWARD then

@@ -35,6 +35,7 @@ local V510 = bytes(0x05, 0x0A, 0x00, 0xFF)
 local V511 = bytes(0x05, 0x0B, 0x00, 0xFF)
 local V512 = bytes(0x05, 0x0C, 0x00, 0xFF)
 local V513 = bytes(0x05, 0x0D, 0x00, 0xFF)
+local V514 = bytes(0x05, 0x0E, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -63,10 +64,12 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V513)
 	assert(com.readData.step == "function")
+	session(V514)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x0E, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.14 must be rejected")
+	session(bytes(0x05, 0x0F, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.15 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
@@ -204,6 +207,36 @@ T.test("5.13: the isolated circuit past an end of a vehicle is read and skipped"
 	session(V513, bytes(0xF6), str("userdata: 0x1"))
 	feed(bytes(0x4E), u16(1), bytes(1), str("WWO_It4"), bytes(0xF7), str("ROJ1"))
 	assert(com.readData.step == "function" and _Obj:getTimetable("ROJ1") ~= nil, "the message after it is read")
+end)
+
+T.test("5.14: a closed track of a blockade is read, shown in its own color, and opened again", function()
+	local DrawUtils = require("utils.DrawUtils")
+	session(V514, bytes(Protocol.Op.INIT_BLOCKADE), str("B"), bytes(Protocol.Op.SET_BLOCKADE_CLOSED), u16(1), bytes(1))
+	local blockade = assert(_Obj:getBlockade("B"))
+	assert(blockade.closed == true and DrawUtils.getBlockadeColor(blockade) == BlockadeColor.CLOSED)
+	-- The tooltip of the generator says so, and Ctrl+click opens the track.
+	local Schematic = require("Schematic")
+	local sent = {}
+	local tile = setmetatable({blockadeID = "B", isBlockadeGenerator = function() return true end, getBlockade = function() return blockade end,
+		sendBlockadeClosed = function(_, closed) table.insert(sent, closed) end}, {__index = function(_, key)
+		-- The other methods of the tile say no, and its other fields are not set.
+		if key:find("^is") or key:find("^has") or key:find("^get") then
+			return function() return nil end
+		end
+	end})
+	local schematic = setmetatable({}, {__index = Schematic})
+	assert(tostring(schematic:getTileTooltip(tile)):find("Zamknięta", 1, true), tostring(schematic:getTileTooltip(tile)))
+	local isCtrlPressed = _Utils.isCtrlPressed
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.isCtrlPressed = function() return true end
+	---@diagnostic disable-next-line: invisible
+	schematic:toggleBlockade(tile)
+	_Utils.isCtrlPressed = isCtrlPressed
+	assert(#sent == 1 and sent[1] == false, "opened by Ctrl+click")
+	feed(bytes(Protocol.Op.SET_BLOCKADE_CLOSED), u16(1), bytes(0))
+	assert(blockade.closed == false and DrawUtils.getBlockadeColor(blockade) == BlockadeColor.FORWARD)
+	assert(not tostring(schematic:getTileTooltip(tile)):find("Zamknięta", 1, true))
+	assert(com.readData.step == "function")
 end)
 
 T.test("unknown object IDs do not break the parser", function()

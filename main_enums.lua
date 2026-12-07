@@ -11,7 +11,8 @@ BlockadeColor = {
 	NONE = {0, 0, 0},
 	FORWARD = {1, 1, 0},
 	BACKWARD = {1, 0, 0},
-	OFF = {0.5, 0.5, 0.5}
+	OFF = {0.5, 0.5, 0.5},
+	CLOSED = {0.7, 0.3, 1}
 }
 
 ---@enum SemaphoreColor

@@ -620,6 +620,9 @@ function Schematic:getTileTooltip(tile)
 			else
 				table.insert(lines, "    Kierunek: X")
 			end
+			if blockade.closed then
+				table.insert(lines, "    Zamknięta")
+			end
 		end
 	end
 	if tile.warp then
@@ -900,7 +903,7 @@ function Schematic:clickSemaphore(tile)
 	end
 end
 
----Turns the blockade of the given generator the other way, or with Shift, switches it off or on.
+---Turns the blockade of the given generator the other way, or with Shift, switches it off or on, or with Ctrl, closes or opens its track.
 ---@private
 ---@param tile Tile The tile of the blockade generator.
 function Schematic:toggleBlockade(tile)
@@ -908,7 +911,9 @@ function Schematic:toggleBlockade(tile)
 	if not blockade then
 		return
 	end
-	if _Utils.isShiftPressed() then
+	if _Utils.isCtrlPressed() then
+		tile:sendBlockadeClosed(not blockade.closed)
+	elseif _Utils.isShiftPressed() then
 		tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.OFF and BlockadeDirection.BACKWARD or BlockadeDirection.OFF)
 	else
 		tile:sendBlockadeDirection(blockade.direction == BlockadeDirection.FORWARD and BlockadeDirection.BACKWARD or BlockadeDirection.FORWARD)

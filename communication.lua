@@ -171,6 +171,20 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- Whether the track of a blockade is closed (since protocol 5.14).
+	[Protocol.Op.SET_BLOCKADE_CLOSED] = {
+		name = "setBlockadeClosed",
+		params = {
+			{name = "blockadeID", type = "int", bytes = 2},
+			{name = "closed", type = "int", bytes = 1}
+		},
+		handle = function(params)
+			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
+			if blockade then
+				blockade:setClosed(params.closed == 1)
+			end
+		end,
+	},
 	[Protocol.Op.SET_TRACK_RESERVATION] = {
 		name = "setTrackReservation",
 		params = {
