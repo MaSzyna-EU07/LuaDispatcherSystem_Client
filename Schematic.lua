@@ -621,7 +621,7 @@ function Schematic:getTileTooltip(tile)
 				table.insert(lines, "    Kierunek: X")
 			end
 			if blockade.closed then
-				table.insert(lines, "    Zamknięta")
+				table.insert(lines, "    Tor zamknięty")
 			end
 		end
 	end
