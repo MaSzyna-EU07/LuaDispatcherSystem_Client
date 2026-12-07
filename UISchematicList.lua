@@ -136,7 +136,7 @@ function UISchematicList:deleteSchematic()
 	if not schematic then
 		return
 	end
-	---@cast shortcut string
+	assert(shortcut)
 	local arrows = #_Project:getArrowsTo(shortcut)
 	_UI:showDialog("Usuwanie schematu", {
 		string.format("Czy na pewno usunąć schemat %s?", schematic:getFullName()),

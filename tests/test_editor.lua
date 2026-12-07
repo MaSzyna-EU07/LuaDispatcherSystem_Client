@@ -405,8 +405,8 @@ T.test("unsaved changes are asked about before an action, which is done at once 
 	assert(done == 1 and shown == nil, "no unsaved changes: done at once")
 	_Project.unsaved = true
 	commands:afterUnsavedChanges("Test", function() done = done + 1 end)
-	assert(done == 1 and shown and #shown.choices == 3, "asked")
-	---@cast shown table
+	assert(shown, "asked")
+	assert(done == 1 and #shown.choices == 3, "asked")
 	-- Without a name, "Zapisz" keeps the dialog open and does nothing.
 	assert(shown.choices[1].action() == false and done == 1 and savedCount == 0)
 	_Project.name = "Projekt"
