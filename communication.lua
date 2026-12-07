@@ -301,6 +301,29 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- The vehicles of a train in their order, with its length (since protocol 5.11).
+	[Protocol.Op.SET_TRAIN_CONSIST] = {
+		name = "setTrainConsist",
+		params = {
+			{name = "timetableID", type = "int", bytes = 2},
+			{name = "vehicles", type = "string"},
+			{name = "length", type = "string"}
+		},
+		handle = function(params)
+			local timetableID = com.ids.timetables[params.timetableID]
+			if not timetableID then
+				return
+			end
+			local vehicles = {}
+			for i, entry in ipairs(Protocol.decodeConsist(params.vehicles)) do
+				local vehicleID = com.ids.vehicles[entry.id]
+				if vehicleID then
+					table.insert(vehicles, {id = vehicleID, reversed = entry.reversed})
+				end
+			end
+			_Obj:setTrainConsist(timetableID, vehicles, Protocol.decodeOptionalNumber(params.length))
+		end,
+	},
 	-- What the server has got from the simulator and told it (since protocol 5.4), to replay a session outside the simulator.
 	-- The client does not need it, so it is only read. These messages are many, so they are left out of the log.
 	[Protocol.Op.SIM_EVENT] = {
@@ -370,6 +393,27 @@ local COM_FUNCTIONS = {
 				vehicle:setSceneryName(params.name)
 			end
 		end,
+	},
+	-- The length and the kind of drive of a vehicle, and what stands at an end of it (since protocol 5.11): only read.
+	[Protocol.Op.SIM_VEHICLE_DATA] = {
+		name = "simVehicleData",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "length", type = "string"},
+			{name = "engineType", type = "string"}
+		},
+		silent = true,
+	},
+	[Protocol.Op.SIM_VEHICLE_COUPLER] = {
+		name = "simVehicleCoupler",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "end", type = "int", bytes = 1},
+			{name = "otherID", type = "int", bytes = 2},
+			{name = "otherEnd", type = "int", bytes = 1},
+			{name = "couplings", type = "string"}
+		},
+		silent = true,
 	},
 	[Protocol.Op.SIM_MEMCELL_VALUE] = {
 		name = "simMemcellValue",

@@ -646,6 +646,9 @@ function Schematic:getTileTooltip(tile)
 				local vehicle = _Obj:getVehicle(id)
 				table.insert(lines, string.format("  - %s (%s)", vehicle and vehicle:getDisplayName() or id, track.vehicles[id]))
 			end
+			for i, line in ipairs(self:getConsistLines(_Utils.tableGetSortedKeys(track.vehicles))) do
+				table.insert(lines, line)
+			end
 		end
 	end
 	if _Debug then
@@ -1303,6 +1306,38 @@ function Schematic:drawTimetable()
 		love.graphics.print(entry.track or "", 900, y)
 		love.graphics.print(entry.track and platforms[entry.track] or "", 930, y)
 	end
+end
+
+---Returns the lines of the tooltip of a track with the consists of the trains the given vehicles are a part of (see `Objects.trainConsists`):
+---for each train its number, the count of its vehicles and its length, and its vehicles in their order, the ones on the track marked with `*`
+---and the ones turned the other way with `(odwr.)`. No lines if the server has not told any of these consists.
+---@private
+---@param vehicleIDs string[] The vehicles on the track.
+---@return string[]
+function Schematic:getConsistLines(vehicleIDs)
+	local onTrack = {}
+	local trains, listed = {}, {}
+	for i, id in ipairs(vehicleIDs) do
+		onTrack[id] = true
+		for j, timetableID in ipairs(_Obj:getTrainsOfVehicle(id)) do
+			if not listed[timetableID] then
+				listed[timetableID] = true
+				table.insert(trains, timetableID)
+			end
+		end
+	end
+	local lines = {}
+	for i, timetableID in ipairs(trains) do
+		local consist = _Obj.trainConsists[timetableID]
+		local length = consist.length and string.format(", %.1f m", consist.length) or ""
+		table.insert(lines, string.format("Skład %s (%d poj.%s):", timetableID, #consist.vehicles, length))
+		for j, entry in ipairs(consist.vehicles) do
+			local vehicle = _Obj:getVehicle(entry.id)
+			local name = vehicle and vehicle:getDisplayName() or entry.id
+			table.insert(lines, string.format("  %s%d. %s%s", onTrack[entry.id] and "*" or " ", j, name, entry.reversed and " (odwr.)" or ""))
+		end
+	end
+	return lines
 end
 
 ---Returns the platform of each track of the given station on this schematic, keyed by the track number: the platform written

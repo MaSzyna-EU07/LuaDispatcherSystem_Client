@@ -27,6 +27,10 @@ function Objects:new()
     self.semaphores = Registry("semaphore", true)
 	---@type Registry<Vehicle>
 	self.vehicles = Registry("vehicle", true)
+	---The consist of each train as the server has told it, keyed by its timetable ID: the IDs of its vehicles in their order, from one end
+	---of the train to the other, each marked if it is turned the other way, and the length of the train in metres, if known.
+	---@type table<string, {vehicles: {id: string, reversed: boolean}[], length: number?}>
+	self.trainConsists = {}
 end
 
 ---Removes all data from the simulation.
@@ -37,6 +41,31 @@ function Objects:clear()
 	self.switches:clear()
 	self.semaphores:clear()
 	self.vehicles:clear()
+	self.trainConsists = {}
+end
+
+---Sets the consist of the given train, see `trainConsists`.
+---@param timetableID string The timetable ID of the train.
+---@param vehicles {id: string, reversed: boolean}[] The vehicles, in their order.
+---@param length number? The length of the train in metres, if known.
+function Objects:setTrainConsist(timetableID, vehicles, length)
+	self.trainConsists[timetableID] = {vehicles = vehicles, length = length}
+end
+
+---Returns the timetable IDs of the trains whose consists hold the given vehicle, in alphabetical order.
+---@param vehicleID string The vehicle ID.
+---@return string[]
+function Objects:getTrainsOfVehicle(vehicleID)
+	local trains = {}
+	for i, timetableID in ipairs(_Utils.tableGetSortedKeys(self.trainConsists)) do
+		for j, entry in ipairs(self.trainConsists[timetableID].vehicles) do
+			if entry.id == vehicleID then
+				table.insert(trains, timetableID)
+				break
+			end
+		end
+	end
+	return trains
 end
 
 ---Adds a blockade to the blockade list. The index is the blockade name, e.g. "Eb-Tp".
