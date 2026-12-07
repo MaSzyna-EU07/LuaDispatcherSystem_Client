@@ -192,8 +192,8 @@ T.test("5.12: the cabs of a vehicle are read and shown with the consist towards 
 	local Schematic = require("Schematic")
 	---@diagnostic disable-next-line: invisible
 	local lines = Schematic.getConsistLines(setmetatable({}, {__index = Schematic}), {"userdata: 0x1"})
-	assert(lines[2]:find("[kabiny: czoło; obsada: czoło]", 1, true), lines[2])
-	assert(lines[3]:find("(odwr.) [kabiny: koniec]", 1, true), lines[3])
+	assert(lines[2]:find("[kabiny: <; obsada: <]", 1, true), lines[2])
+	assert(lines[3]:find("(odwr.) [kabiny: >]", 1, true), lines[3])
 	assert(com.readData.step == "function")
 end)
 

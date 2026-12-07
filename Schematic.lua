@@ -1310,8 +1310,8 @@ end
 
 ---Returns the lines of the tooltip of a track with the consists of the trains the given vehicles are a part of (see `Objects.trainConsists`):
 ---for each train its number, the count of its vehicles and its length, and its vehicles in their order from the front of the train, the ones
----on the track marked with `*` and the ones turned the other way with `(odwr.)`, with their driver's cabs towards the front (`czoło`) and
----the rear (`koniec`) of the train and the cab the driver sits in, if the server has told them (see `Schematic:getCabsText()`).
+---on the track marked with `*` and the ones turned the other way with `(odwr.)`, with their driver's cabs towards the front (`<`) and
+---the rear (`>`) of the train and the cab the driver sits in, if the server has told them (see `Schematic:getCabsText()`).
 ---No lines if the server has not told any of these consists.
 ---@private
 ---@param vehicleIDs string[] The vehicles on the track.
@@ -1343,8 +1343,8 @@ function Schematic:getConsistLines(vehicleIDs)
 	return lines
 end
 
----Returns the text of the driver's cabs of the given vehicle of a consist, towards the front (`czoło`) and the rear (`koniec`) of the train,
----and of the cab its driver sits in, e.g. ` [kabiny: czoło, koniec; obsada: czoło]`. Empty if the vehicle has no cab or the server has not told them.
+---Returns the text of the driver's cabs of the given vehicle of a consist, towards the front (`<`) and the rear (`>`) of the train,
+---and of the cab its driver sits in, e.g. ` [kabiny: <, >; obsada: <]`. Empty if the vehicle has no cab or the server has not told them.
 ---@private
 ---@param vehicle Vehicle The vehicle.
 ---@param reversed boolean Whether the vehicle is turned the other way in the consist, so that its rear end faces the front of the train.
