@@ -433,6 +433,17 @@ local COM_FUNCTIONS = {
 		},
 		silent = true,
 	},
+	-- A timetable given to a vehicle as text (since protocol 5.10), in place of the file and the command `Timetable`.
+	[Protocol.Op.SEND_VEHICLE_TIMETABLE] = {
+		name = "sendVehicleTimetable",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "text", type = "string"},
+			{name = "speed", type = "string"},
+			{name = "shift", type = "string"}
+		},
+		silent = true,
+	},
 	[Protocol.Op.INIT_SIM_EVENT] = {
 		name = "initSimEvent",
 		params = {
