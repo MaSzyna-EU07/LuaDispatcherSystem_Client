@@ -715,14 +715,12 @@ function Schematic:pathfindTest()
 	end
 	local pathfinder = Pathfinder(activeTile, hoveredTile)
 	pathfinder:setMode(self.activeMode)
-	local itineraries = pathfinder:findPathAndGetItineraries()
-	if not itineraries then
+	local route = pathfinder:findRoute()
+	if not route then
 		self.pathTest = nil
 		return
 	end
-	for i, itinerary in ipairs(itineraries) do
-		itinerary:examine()
-	end
+	route:examine()
 	self.pathTest = pathfinder:getPath(hoveredTile)
 end
 
