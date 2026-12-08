@@ -285,7 +285,7 @@ T.test("5.17: the trains admitted onto the closed track of a blockade are read a
 		end
 	end})
 	local text = tostring(setmetatable({}, {__index = Schematic}):getTileTooltip(tile))
-	assert(text:find("Dopuszczone: WRK1, WRK2", 1, true), text)
+	assert(text:find("Dopuszczone poc.: WRK1, WRK2", 1, true), text)
 	feed(bytes(Protocol.Op.SET_BLOCKADE_ADMITTED), u16(1), str(""))
 	assert(#blockade.admitted == 0 and com.readData.step == "function")
 end)
