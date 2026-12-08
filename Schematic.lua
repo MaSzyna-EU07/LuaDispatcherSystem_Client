@@ -33,6 +33,8 @@ function Schematic:new(name, shortcut)
 	TileGrid.new(self, shortcut)
 	self.x, self.y = 5, 61
 	self.TILE_SIZE = 14
+	---For how many seconds a tile with a problem with a route is highlighted, see `:highlightTile()`.
+	self.PROBLEM_HIGHLIGHT_TIME = 3
 	self.CANVAS_MARGIN = 2
 
 	if type(name) == "table" then
@@ -58,7 +60,7 @@ function Schematic:new(name, shortcut)
 	self.activeX, self.activeY = nil, nil
 	self.activeMode = PathMode.TRAIN
 	self.activeW24 = true
-	---@alias TileHighlight {x: integer, y: integer, type: integer, t: number, delQueue: boolean?}
+	---@alias TileHighlight {x: integer, y: integer, type: integer, t: number, duration: number, delQueue: boolean?}
 	---@type TileHighlight[]
 	self.tileHighlights = {}
 	---@type table<Tile, TileColorEntry>
@@ -112,7 +114,7 @@ function Schematic:update(dt)
 	-- Update the tile highlights.
 	for i, highlight in ipairs(self.tileHighlights) do
 		highlight.t = highlight.t + dt
-		if highlight.t >= 1 then
+		if highlight.t >= highlight.duration then
 			highlight.delQueue = true
 		end
 	end
@@ -474,9 +476,10 @@ end
 ---Briefly highlights the given tile.
 ---@param x integer X coordinate of the tile that should be highlighted.
 ---@param y integer Y coordinate of the tile that should be highlighted.
----@param type integer The highlight type.
+---@param type integer The highlight type, see `Protocol.HighlightType`: a problem with a route is shown for longer.
 function Schematic:highlightTile(x, y, type)
-	table.insert(self.tileHighlights, {x = x, y = y, t = 0, type = type})
+	local duration = type == Protocol.HighlightType.PROBLEM and self.PROBLEM_HIGHLIGHT_TIME or 1
+	table.insert(self.tileHighlights, {x = x, y = y, t = 0, type = type, duration = duration})
 end
 
 ---Adds a new column at the specified position and fills it with empty tiles.
@@ -1221,7 +1224,12 @@ end
 function Schematic:drawTileHighlights()
 	for i, highlight in ipairs(self.tileHighlights) do
 		local x, y = self:coordsToCanvasPos(highlight.x, highlight.y)
-		love.graphics.setColor(1, 1, 1, _Utils.mapc(1, 0, 0, 0.4, highlight.t))
+		if highlight.type == Protocol.HighlightType.PROBLEM then
+			-- A problem with a route pulses in red, twice a second.
+			love.graphics.setColor(1, 0, 0, 0.3 + 0.3 * math.cos(highlight.t * math.pi * 4))
+		else
+			love.graphics.setColor(1, 1, 1, _Utils.mapc(1, 0, 0, 0.4, highlight.t))
+		end
 		love.graphics.rectangle("fill", x, y, self.TILE_SIZE, self.TILE_SIZE)
 	end
 end

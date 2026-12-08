@@ -36,6 +36,7 @@ local V511 = bytes(0x05, 0x0B, 0x00, 0xFF)
 local V512 = bytes(0x05, 0x0C, 0x00, 0xFF)
 local V513 = bytes(0x05, 0x0D, 0x00, 0xFF)
 local V514 = bytes(0x05, 0x0E, 0x00, 0xFF)
+local V515 = bytes(0x05, 0x0F, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -66,10 +67,12 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V514)
 	assert(com.readData.step == "function")
+	session(V515)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x0F, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.15 must be rejected")
+	session(bytes(0x05, 0x10, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.16 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
@@ -225,7 +228,7 @@ T.test("5.14: a closed track of a blockade is read, shown in its own color, and 
 		end
 	end})
 	local schematic = setmetatable({}, {__index = Schematic})
-	assert(tostring(schematic:getTileTooltip(tile)):find("Zamknięta", 1, true), tostring(schematic:getTileTooltip(tile)))
+	assert(tostring(schematic:getTileTooltip(tile)):find("Tor zamknięty", 1, true), tostring(schematic:getTileTooltip(tile)))
 	local isCtrlPressed = _Utils.isCtrlPressed
 	---@diagnostic disable-next-line: duplicate-set-field
 	_Utils.isCtrlPressed = function() return true end
@@ -235,8 +238,16 @@ T.test("5.14: a closed track of a blockade is read, shown in its own color, and 
 	assert(#sent == 1 and sent[1] == false, "opened by Ctrl+click")
 	feed(bytes(Protocol.Op.SET_BLOCKADE_CLOSED), u16(1), bytes(0))
 	assert(blockade.closed == false and DrawUtils.getBlockadeColor(blockade) == BlockadeColor.FORWARD)
-	assert(not tostring(schematic:getTileTooltip(tile)):find("Zamknięta", 1, true))
+	assert(not tostring(schematic:getTileTooltip(tile)):find("Tor zamknięty", 1, true))
 	assert(com.readData.step == "function")
+end)
+
+T.test("5.15: a tile with a problem with a route is highlighted for longer than a flash", function()
+	local Schematic = require("Schematic")
+	local schematic = setmetatable({tileHighlights = {}, PROBLEM_HIGHLIGHT_TIME = 3}, {__index = Schematic})
+	schematic:highlightTile(4, 5, Protocol.HighlightType.PROBLEM)
+	schematic:highlightTile(6, 7, Protocol.HighlightType.FLASH)
+	assert(schematic.tileHighlights[1].duration == 3 and schematic.tileHighlights[2].duration == 1)
 end)
 
 T.test("unknown object IDs do not break the parser", function()
