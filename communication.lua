@@ -171,6 +171,20 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- The trains admitted onto the closed track of a blockade (since protocol 5.17), separated by commas.
+	[Protocol.Op.SET_BLOCKADE_ADMITTED] = {
+		name = "setBlockadeAdmitted",
+		params = {
+			{name = "blockadeID", type = "int", bytes = 2},
+			{name = "trains", type = "string"}
+		},
+		handle = function(params)
+			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
+			if blockade then
+				blockade:setAdmitted(params.trains ~= "" and _Utils.strSplit(params.trains, ",") or {})
+			end
+		end,
+	},
 	-- Whether the track of a blockade is closed (since protocol 5.14).
 	[Protocol.Op.SET_BLOCKADE_CLOSED] = {
 		name = "setBlockadeClosed",

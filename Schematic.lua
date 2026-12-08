@@ -635,6 +635,9 @@ function Schematic:getTileTooltip(tile)
 			if blockade.closed then
 				table.insert(lines, "    Tor zamknięty")
 			end
+			if #blockade.admitted > 0 then
+				table.insert(lines, "    Dopuszczone poc.: " .. table.concat(blockade.admitted, ", "))
+			end
 		end
 	end
 	if tile.warp then

@@ -38,6 +38,7 @@ local V513 = bytes(0x05, 0x0D, 0x00, 0xFF)
 local V514 = bytes(0x05, 0x0E, 0x00, 0xFF)
 local V515 = bytes(0x05, 0x0F, 0x00, 0xFF)
 local V516 = bytes(0x05, 0x10, 0x00, 0xFF)
+local V517 = bytes(0x05, 0x11, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -72,10 +73,12 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V516)
 	assert(com.readData.step == "function")
+	session(V517)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x11, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.17 must be rejected")
+	session(bytes(0x05, 0x12, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.18 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
@@ -269,6 +272,22 @@ T.test("5.16: the length of an isolated circuit is read, and shown with a statio
 	tile.trackLength = 350
 	local text = tostring(schematic:getTileTooltip(tile))
 	assert(text:find("Długość: 350 m", 1, true) and not text:find("obwód", 1, true), text)
+end)
+
+T.test("5.17: the trains admitted onto the closed track of a blockade are read and shown in the tooltip of its generator", function()
+	session(V517, bytes(Protocol.Op.INIT_BLOCKADE), str("B"), bytes(Protocol.Op.SET_BLOCKADE_ADMITTED), u16(1), str("WRK1,WRK2"))
+	local blockade = assert(_Obj:getBlockade("B"))
+	assert(#blockade.admitted == 2 and blockade.admitted[1] == "WRK1" and blockade.admitted[2] == "WRK2")
+	local Schematic = require("Schematic")
+	local tile = setmetatable({blockadeID = "B", isBlockadeGenerator = function() return true end, getBlockade = function() return blockade end}, {__index = function(_, key)
+		if key:find("^is") or key:find("^has") or key:find("^get") then
+			return function() return nil end
+		end
+	end})
+	local text = tostring(setmetatable({}, {__index = Schematic}):getTileTooltip(tile))
+	assert(text:find("Dopuszczone: WRK1, WRK2", 1, true), text)
+	feed(bytes(Protocol.Op.SET_BLOCKADE_ADMITTED), u16(1), str(""))
+	assert(#blockade.admitted == 0 and com.readData.step == "function")
 end)
 
 T.test("unknown object IDs do not break the parser", function()

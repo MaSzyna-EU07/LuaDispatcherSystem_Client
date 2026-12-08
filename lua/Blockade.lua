@@ -17,6 +17,9 @@ function Blockade:new(id, data)
     self.direction = BlockadeDirection.FORWARD
     ---Whether the track of this blockade is closed, so that the server lets no train onto it.
     self.closed = false
+    ---The trains admitted onto the closed track of this blockade, e.g. work trains (since protocol 5.17).
+    ---@type string[]
+    self.admitted = {}
 end
 
 ---Sets the direction on this blockade.
@@ -29,6 +32,12 @@ end
 ---@param closed boolean Whether it is closed.
 function Blockade:setClosed(closed)
     self.closed = closed
+end
+
+---Sets the trains admitted onto the closed track of this blockade.
+---@param timetableIDs string[] The timetable IDs of the trains.
+function Blockade:setAdmitted(timetableIDs)
+    self.admitted = timetableIDs
 end
 
 return Blockade
