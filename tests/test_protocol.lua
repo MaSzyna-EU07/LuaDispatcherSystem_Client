@@ -37,6 +37,7 @@ local V512 = bytes(0x05, 0x0C, 0x00, 0xFF)
 local V513 = bytes(0x05, 0x0D, 0x00, 0xFF)
 local V514 = bytes(0x05, 0x0E, 0x00, 0xFF)
 local V515 = bytes(0x05, 0x0F, 0x00, 0xFF)
+local V516 = bytes(0x05, 0x10, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -69,10 +70,12 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V515)
 	assert(com.readData.step == "function")
+	session(V516)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x10, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.16 must be rejected")
+	session(bytes(0x05, 0x11, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.17 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
@@ -248,6 +251,24 @@ T.test("5.15: a tile with a problem with a route is highlighted for longer than 
 	schematic:highlightTile(4, 5, Protocol.HighlightType.PROBLEM)
 	schematic:highlightTile(6, 7, Protocol.HighlightType.FLASH)
 	assert(schematic.tileHighlights[1].duration == 3 and schematic.tileHighlights[2].duration == 1)
+end)
+
+T.test("5.16: the length of an isolated circuit is read, and shown with a station track whose usable length is not given", function()
+	session(V516, bytes(Protocol.Op.INIT_TRACK), str("St_It1"), bytes(Protocol.Op.SIM_ISOLATED_LENGTH), str("St_It1"), str("412.5"))
+	local track = assert(_Obj:getTrack("St_It1"))
+	assert(track.simLength == 412.5, tostring(track.simLength))
+	assert(com.readData.step == "function")
+	local Schematic = require("Schematic")
+	local tile = setmetatable({stationName = "St", stationTrack = "1", trackID = "St_It1", getTrack = function() return track end}, {__index = function(_, key)
+		if key:find("^is") or key:find("^has") or key:find("^get") then
+			return function() return nil end
+		end
+	end})
+	local schematic = setmetatable({}, {__index = Schematic})
+	assert(tostring(schematic:getTileTooltip(tile)):find("Długość: 412 m (obwód)", 1, true), tostring(schematic:getTileTooltip(tile)))
+	tile.trackLength = 350
+	local text = tostring(schematic:getTileTooltip(tile))
+	assert(text:find("Długość: 350 m", 1, true) and not text:find("obwód", 1, true), text)
 end)
 
 T.test("unknown object IDs do not break the parser", function()

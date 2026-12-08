@@ -23,6 +23,14 @@ local FIELD_TYPES = {
 		read = function(pane, text) return pane:prepareSemaphoreID(text) end,
 		show = function(pane, value) return value or "" end,
 	},
+	-- A length in metres, with a dot or a comma; nothing or anything else is no length.
+	length = {
+		read = function(pane, text)
+			local length = tonumber((text:gsub(",", ".")))
+			return length and length > 0 and length or nil
+		end,
+		show = function(pane, value) return value and tostring(value) or "" end,
+	},
 	speed = {
 		read = function(pane, text) return tonumber(text) or math.huge end,
 		show = function(pane, value) return value and value ~= math.huge and tostring(value) or "" end,
@@ -80,6 +88,9 @@ local SECTIONS = {
 				{label = "Peron:", x = 7, w = 3},
 				{field = "stationPlatform", type = "string", x = 10, w = 4,
 				tip = "Numer peronu w tym punkcie końcowym.\nWykorzystywany do planowania tras zgodnie z numerem toru wpisanym w rozkładzie jazdy,\na także do generowania zapowiedzi stacyjnych."}},
+			{{label = "Dł. użyteczna [m]:", x = 0, w = 8},
+				{field = "trackLength", type = "length", x = 8, w = 6,
+				tip = "Długość użyteczna toru w metrach, między semaforami lub ukresami.\nSerwer sprawdza nią, czy pociąg zmieści się na torze postoju, zastępczym lub do wyprzedzania.\nPuste = długość obwodu izolowanego z symulatora, jeśli ją podaje."}},
 			{{field = "targetW24", type = "boolean", text = "W24", x = 0,
 				tip = "Jeżeli przebieg przechodzi przez ten punkt, to na semaforze wyświetlony zostanie wskaźnik W24.\nZaleca się ustawienie tego tylko na kafelkach wyjazdowych."}},
 		},

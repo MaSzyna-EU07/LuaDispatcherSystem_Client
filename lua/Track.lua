@@ -13,6 +13,9 @@ function Track:new(id)
 	self.semaphore = nil
 	---@type table<string, integer>
 	self.vehicles = {}
+	---The length of the isolated circuit of this track in metres, as the simulator gives it, if it does (since protocol 5.16).
+	---@type number?
+	self.simLength = nil
 end
 
 function Track:__tostring()

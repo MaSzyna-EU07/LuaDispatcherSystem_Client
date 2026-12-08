@@ -599,6 +599,15 @@ function Schematic:getTileTooltip(tile)
 		end
 		table.insert(lines, str)
 	end
+	-- The length of a station track: its usable length given in the editor, or the length of its isolated circuit, which may be longer.
+	if tile.stationTrack then
+		local track = tile:getTrack()
+		if tile.trackLength then
+			table.insert(lines, string.format("Długość: %d m", tile.trackLength))
+		elseif track and track.simLength then
+			table.insert(lines, string.format("Długość: %d m (obwód)", track.simLength))
+		end
+	end
 	if tile:isSwitch() and tile.switchID then
 		table.insert(lines, "Rozjazd: " .. tile.switchID)
 	end

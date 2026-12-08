@@ -455,6 +455,21 @@ local COM_FUNCTIONS = {
 		},
 		silent = true,
 	},
+	-- The length of an isolated circuit, as the simulator gives it (since protocol 5.16): the length of its track, if it is known.
+	[Protocol.Op.SIM_ISOLATED_LENGTH] = {
+		name = "simIsolatedLength",
+		params = {
+			{name = "name", type = "string"},
+			{name = "length", type = "string"}
+		},
+		silent = true,
+		handle = function(params)
+			local track = _Obj:getTrack(params.name)
+			if track then
+				track.simLength = Protocol.decodeOptionalNumber(params.length)
+			end
+		end,
+	},
 	[Protocol.Op.SIM_MEMCELL_VALUE] = {
 		name = "simMemcellValue",
 		params = {
