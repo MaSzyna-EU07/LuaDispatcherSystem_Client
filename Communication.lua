@@ -2,6 +2,7 @@ local Class = require("lua.core.class")
 local Severity = require("lua.core.Utils.LogSeverity")
 local Protocol = require("lua.core.Protocol")
 local NotificationColor = require("lua.core.Enums.NotificationColor")
+local LogFileReader = require("LogFileReader")
 
 ---The communication with the server: reading its log file of the session (see `Protocol`) and handling its messages, and sending it
 ---the commands, written to its command file.
@@ -656,10 +657,9 @@ local COM_FUNCTIONS = {
 
 ---Creates the communication, not connected to any server yet (see `:init()`).
 function Communication:new()
-	---@type string?
-	self.path = nil -- Full path to the log file that is being read
-	---@type file*?
-	self.file = nil -- The file handle to the current log file
+	---The log file of the session of the server being read, see `LogFileReader`, or `nil` until it is known (see `:init()`).
+	---@type LogFileReader?
+	self.logFile = nil
 
 	-- The state of reading the log file, set by `Communication:reset()`.
 
@@ -754,26 +754,27 @@ end
 function Communication:init(path, findRecent)
 	_Obj:clear()
 	self:reset()
+	-- Close the previously opened log file.
+	if self.logFile then
+		self.logFile:close()
+		self.logFile = nil
+	end
+	local logPath = path
 	if findRecent then
-		self.path = self:findMostRecentLogFile(path)
-		if self.path then
-			_Log.write("[COMMUNICATION] Log file: " .. self.path, Severity.INFO)
-		else
+		local found, problem = LogFileReader.findMostRecent(path)
+		if not found then
+			_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, problem)
 			self.fail = true
 			_Log.write("[COMMUNICATION] Log file: " .. path .. "log.txt does not contain log file information. Are you starting the simulator right now?", Severity.ERROR)
 			return
 		end
-	else
-		self.path = path
+		logPath = found
+		_Log.write("[COMMUNICATION] Log file: " .. logPath, Severity.INFO)
 	end
+	self.logFile = LogFileReader(logPath)
 	-- The connection is established once the header and the version of the file have been read.
-	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. self.path .. "`")
+	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. logPath .. "`")
 	_UI.bottomPane:setTime(nil)
-	-- Close the previously opened log file.
-	if self.file then
-		self.file:close()
-		self.file = nil
-	end
 	self:readBytesFromLog()
 	_UI:onComInit()
 end
@@ -782,54 +783,24 @@ function Communication:update(dt)
 	if self.fail then
 		return
 	end
-	if self.path then
+	if self.logFile then
 		self:readBytesFromLog()
 		_UI:onComUpdated()
 	end
 end
 
----Returns the path to the log file based on what's in the `log.txt` file in the main simulator directory.
----If the log doesn't exist or has no traces of Lua Dispatcher running, returns `nil`.
----@param path string Path to the main simulator directory.
----@return string?
-function Communication:findMostRecentLogFile(path)
-	local logPath = path .. "log.txt"
-	local log = _Utils.loadFile(logPath)
-	if not log then
-		-- Possibly incorrect simulator path (or the simulator has never been started yet).
-		_Log.write("File not found: " .. logPath, Severity.FAIL)
-		_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Brak pliku `" .. logPath .. "`")
+function Communication:readBytesFromLog()
+	local logFile = assert(self.logFile, "Call `Communication:init()` first.")
+	local bytes = logFile:read()
+	if not bytes then
+		-- This is checked in every frame, so it is reported only once.
+		if not self.fileMissingReported then
+			_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL)
+			_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Oczekiwanie na start serwera, log: `" .. logFile.path .. "`")
+			self.fileMissingReported = true
+		end
 		return
 	end
-	local line = _Utils.strFindLine(log, "lua: log: LuaDispatcher -> [INFO] [COMMUNICATION] File Name:")
-	if line then
-		-- Take everything after the label, as the file name contains the scenario name, which can contain spaces.
-		-- Trailing whitespace is dropped too: log.txt contains Windows-esque \r\n line endings. But only sometimes.
-		local filename = line:match("File Name: (.-)%s*$")
-		if filename and filename ~= "" then
-			return path .. filename
-		end
-	end
-	_Log.write("File " .. logPath .. " doesn't appear to have launched Lua Dispatcher!", Severity.FAIL)
-	_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Plik `" .. logPath .. "` nie zawiera informacji o uruchomieniu Lua Dispatchera.")
-end
-
-function Communication:readBytesFromLog()
-	assert(self.path, "Call `Communication:init()` first.")
-	if not self.file then
-		-- Attempt to open the file.
-		self.file = io.open(self.path, "rb")
-		if not self.file then
-			-- This is checked in every frame, so it is reported only once.
-			if not self.fileMissingReported then
-				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL)
-				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Oczekiwanie na start serwera, log: `" .. self.path .. "`")
-				self.fileMissingReported = true
-			end
-			return
-		end
-	end
-	local bytes = self.file:read("*a")
 	if #bytes > 0 then
 		_Log.write("[COMMUNICATION] Read " .. #bytes .. " bytes", Severity.INFO)
 		-- Drop what has been handled already, so that the pending data does not keep growing.
@@ -880,7 +851,7 @@ function Communication:updateStatus()
 	if not self.caughtUp then
 		local percent = math.floor(self.handled / math.max(self.initialSize or 1, 1) * 100)
 		text, color = string.format("Wczytywanie %d%%", percent), {1, 1, 0}
-		tooltip = string.format("Wczytano %d z %d KB logu `%s`.", math.floor(self.handled / 1024), math.floor((self.initialSize or 0) / 1024), tostring(self.path))
+		tooltip = string.format("Wczytano %d z %d KB logu `%s`.", math.floor(self.handled / 1024), math.floor((self.initialSize or 0) / 1024), tostring(self.logFile and self.logFile.path))
 	elseif left > BACKLOG_SHOWN then
 		text, color = string.format("Zaległe %d KB", math.ceil(left / 1024)), {1, 1, 0}
 		tooltip = "Serwer zapisał naraz dużo danych, np. po postawieniu składu, i są one wczytywane."
@@ -889,7 +860,7 @@ function Communication:updateStatus()
 		text, color = string.format("Brak taktu %d s", seconds), {1, 1, 0}
 		tooltip = string.format("Serwer nie zapisał taktu od %d s. Symulator jest wyłączony, wstrzymany albo zajęty wykonywaniem komendy.", seconds)
 	else
-		text, color, tooltip = "Połączono!", {0, 1, 0}, "Plik: `" .. tostring(self.path) .. "`"
+		text, color, tooltip = "Połączono!", {0, 1, 0}, "Plik: `" .. tostring(self.logFile and self.logFile.path) .. "`"
 	end
 	if text ~= self.shownStatus then
 		self.shownStatus = text
@@ -908,7 +879,7 @@ function Communication:readByte(b)
 		local expectedByte = Protocol.HEADER[self.readData.byteCounter]
 		if bv ~= expectedByte then
 			_Log.write("[COMMUNICATION] Verification failed! (" .. bv .. " != " .. expectedByte .. ")", Severity.ERROR)
-			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(self.path) .. "` nie jest plikiem logu serwera.")
+			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(self.logFile and self.logFile.path) .. "` nie jest plikiem logu serwera.")
 			-- The rest of the file would fail the same way, so it is not read until the connection is made again.
 			self.readData.step = "invalid"
 			return
@@ -1048,7 +1019,7 @@ end
 ---the server cannot be told anything.
 ---@return boolean
 function Communication:isConnected()
-	return self.path ~= nil and (self.readData.step == "function" or self.readData.step == "param")
+	return self.logFile ~= nil and (self.readData.step == "function" or self.readData.step == "param")
 end
 
 ---Sends a command to the server, writing it to the command file next to its log file, which the server reads.
@@ -1067,7 +1038,7 @@ function Communication:sendCommand(command)
 		return false
 	end
 	_Log.write("[COMMUNICATION] Command: " .. command, Severity.INFO)
-	local spl = _Utils.strSplit(self.path, "/")
+	local spl = _Utils.strSplit(assert(self.logFile).path, "/")
 	spl[#spl] = nil
 	local commandFilePath = _Utils.strJoin(spl, "/") .. "/command.txt"
 	_Utils.saveFile(commandFilePath, command .. "\n", true)
