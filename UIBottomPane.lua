@@ -54,7 +54,7 @@ end
 
 function UIBottomPane:comReset()
 	if _Settings.simPath then
-		_Com.init(_Settings.simPath, true)
+		_Com:init(_Settings.simPath, true)
 	end
 end
 
@@ -83,7 +83,7 @@ function UIBottomPane:sendToCurrentTrack(command)
 end
 
 function UIBottomPane:sendCommand(input)
-	_Com.sendCommand(input.value)
+	_Com:sendCommand(input.value)
 	input.value = ""
 end
 

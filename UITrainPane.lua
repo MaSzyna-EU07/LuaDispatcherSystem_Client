@@ -90,7 +90,7 @@ end
 ---@param command string The command name.
 function UITrainPane:sendTrackCommand(command)
 	for i, tile in ipairs(self:getSelectedTrackTiles()) do
-		_Com.sendCommand(command .. " " .. tile.trackID)
+		_Com:sendCommand(command .. " " .. tile.trackID)
 	end
 end
 

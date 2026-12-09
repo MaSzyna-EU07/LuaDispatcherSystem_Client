@@ -1,5 +1,5 @@
 -- Reads a log file of the server (.dsl) with the parser of the client and prints the objects, the IDs, the notifications and the log
--- it has produced, to compare them before and after a change of `communication.lua` (see "Tools" in README.md).
+-- it has produced, to compare them before and after a change of `Communication.lua` (see "Tools" in README.md).
 -- Usage, from the root of the repository: luajit tools/snapshot_log.lua <file.dsl> > before.txt
 if not arg[1] then
 	io.stderr:write("Usage: luajit tools/snapshot_log.lua <file.dsl>\n")
@@ -17,14 +17,14 @@ _Notifications = {post = function(_, text, color) w("NOTIFY", tostring(text), to
 _Project = {getSchematic = function(_, id) w("HIGHLIGHT schematic", tostring(id)) return nil end}
 local Objects = require("Objects")
 _Obj = Objects()
-local com = dofile("communication.lua")
+local com = dofile("Communication.lua")()
 _Com = com
 
 -- The whole file at once, not in portions as in the interface.
 com.FRAME_BUDGET = math.huge
-com.init(arg[1], false)
+com:init(arg[1], false)
 -- A second read, as the client does each frame: the data written since is new, so notifications are posted.
-com.update(0)
+com:update(0)
 
 local function ser(v, depth)
 	depth = depth or 0

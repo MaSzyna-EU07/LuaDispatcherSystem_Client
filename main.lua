@@ -6,7 +6,6 @@ _Log = require("lua.core.Utils.LogUtils")
 -- TODO: Maybe Severity should land here as a global after all?
 _Draw = require("utils.DrawUtils")
 _V = require("vectorutils")
-_Com = require("communication")
 local Settings = require("Settings")
 local Objects = require("Objects")
 local Commands = require("Commands")
@@ -18,6 +17,7 @@ local ProjectManager = require("ProjectManager")
 local Project = require("Project")
 local Picker = require("Picker")
 local TileDatabase = require("lua.core.TileDatabase")
+local Communication = require("Communication")
 
 _WWIDTH, _WHEIGHT = 1600, 900
 _MouseX, _MouseY = 0, 0
@@ -26,6 +26,7 @@ _Font = love.graphics.newFont("data/dejavusans.ttf", 12)
 _Debug = false
 
 _Settings = Settings()
+_Com = Communication()
 _Obj = Objects()
 _Commands = Commands()
 _UI = UI()
@@ -41,7 +42,7 @@ function love.load()
 	_Settings:load()
 	_UI:setup()
 	if _Settings.simPath then
-		_Com.init(_Settings.simPath, true)
+		_Com:init(_Settings.simPath, true)
 	end
 	if _Settings.project then
 		_Project:load(_Settings.project)
@@ -59,7 +60,7 @@ function love.update(dt)
 	_Picker:update(dt)
 	_Project:update(dt)
 	_UI:update(dt)
-	_Com.update(dt)
+	_Com:update(dt)
 end
 
 function love.draw()

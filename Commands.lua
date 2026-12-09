@@ -76,7 +76,7 @@ function Commands:pasteCommands(text)
 			trainset = line
 		elseif line == "endtrainset" then
 			if trainset then
-				local result = _Com.sendCommand("st " .. trainset .. " endtrainset")
+				local result = _Com:sendCommand("st " .. trainset .. " endtrainset")
 				if result then
 					_Notifications:post("Wysłano trainset", NotificationColor.GREEN)
 				end
@@ -86,7 +86,7 @@ function Commands:pasteCommands(text)
 			if trainset then
 				trainset = trainset .. " " .. line
 			else
-				local result = _Com.sendCommand(line)
+				local result = _Com:sendCommand(line)
 				if result then
 					_Notifications:post("Wysłano komendę: `" .. line .. "`")
 				end

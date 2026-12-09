@@ -700,7 +700,7 @@ function Schematic:sync(force)
 	end
 	_Project:sync()
 	-- Synchronized only once the server has been told to load it again: a command which has not been sent is sent the next time.
-	local sent = _Com.sendCommand("r " .. self.shortcut)
+	local sent = _Com:sendCommand("r " .. self.shortcut)
 	if sent then
 		self.synced = true
 	end
@@ -954,10 +954,10 @@ function Schematic:requestRoute(tile)
 		local sent
 		if track1 and track2 then
 			-- Pathfind by two tracks. Fancy!
-			sent = _Com.sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
+			sent = _Com:sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 		else
 			-- Pathfind the old way, by coordinates.
-			sent = _Com.sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
+			sent = _Com:sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 		end
 		if sent then
 			_Notifications:post("Wysłano żądanie przebiegu.", NotificationColor.GRAY)

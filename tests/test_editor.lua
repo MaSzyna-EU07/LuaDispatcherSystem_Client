@@ -78,7 +78,7 @@ end)
 T.test("the run-around is requested once per track", function()
 	local UITrainPane = require("UITrainPane")
 	local sent = {}
-	_Com = {sendCommand = function(command) table.insert(sent, command) end}
+	_Com = {sendCommand = function(_, command) table.insert(sent, command) end}
 	local function tile(trackID) return {trackID = trackID} end
 	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile("T1"), tile("T1"), tile(nil)} end}} end}
 	UITrainPane:sendTrackCommand("ob")
@@ -483,7 +483,7 @@ T.test("the clipboard is sent as commands only when no input is being typed in",
 	_UI.getFocus = getFocus
 	local sent = {}
 	local com = _Com
-	_Com = {sendCommand = function(text) table.insert(sent, text) return true end}
+	_Com = {sendCommand = function(_, text) table.insert(sent, text) return true end}
 	commands:pasteCommands("# comment\r\ntc T1 Shunt\r\n\r\ntrainset none t1 0 0\r\nnode a\r\nendtrainset\r\n")
 	_Com = com
 	assert(#sent == 2 and sent[1] == "tc T1 Shunt" and sent[2] == "st trainset none t1 0 0 node a endtrainset", table.concat(sent, " | "))

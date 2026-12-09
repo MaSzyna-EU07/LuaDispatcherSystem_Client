@@ -2,7 +2,7 @@
 local T = dofile("tests/helper.lua")
 local Objects = require("Objects")
 _Obj = Objects()
-local com = dofile("communication.lua")
+local com = dofile("Communication.lua")()
 
 local statuses, logged = {}, {}
 _UI.bottomPane = {setStatus = function(_, text) table.insert(statuses, text) end, setTime = function() end}
@@ -32,29 +32,29 @@ end
 T.test("connected only once the header and the version have been read", function()
 	reset()
 	write(HEADER:sub(1, 6))
-	com.init(path, false)
+	com:init(path, false)
 	assert(statuses[#statuses] == "Łączenie...", tostring(statuses[#statuses]))
 	write(HEADER .. notify("x"), "wb")
 	-- The file is rewritten as a whole: reconnect to read it from the start.
-	com.init(path, false)
+	com:init(path, false)
 	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
 end)
 
 T.test("a missing file is reported once while waiting for it", function()
 	reset()
-	com.init(path, false)
-	for _ = 1, 5 do com.update(0) end
+	com:init(path, false)
+	for _ = 1, 5 do com:update(0) end
 	assert(count(logged, "Log file not found") == 1 and count(statuses, "Oczekiwanie") == 1)
 	write(HEADER)
-	com.update(0)
+	com:update(0)
 	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
 end)
 
 T.test("a file with a wrong header is reported once and not read further", function()
 	reset()
 	write(bytes(0x01, 0x02, 0x03, 0x04, 0x05, 0x06) .. notify("x"))
-	com.init(path, false)
-	com.update(0)
+	com:init(path, false)
+	com:update(0)
 	assert(com.readData.step == "invalid")
 	assert(count(logged, "Verification failed") == 1, count(logged, "Verification failed") .. " errors")
 	assert(statuses[#statuses] == "Błąd! (Nagłówek)", tostring(statuses[#statuses]))
@@ -63,10 +63,10 @@ end)
 T.test("notifications: old ones are only printed, new ones are shown", function()
 	reset()
 	write(HEADER .. notify("old"))
-	com.init(path, false)
+	com:init(path, false)
 	assert(#T.notifications == 0, "a notification from before the connection must not be shown")
 	write(notify("new"), "ab")
-	com.update(0)
+	com:update(0)
 	assert(#T.notifications == 1 and T.notifications[1] == "new", tostring(T.notifications[1]))
 end)
 
@@ -77,10 +77,10 @@ T.test("a big log file is read in portions: the progress is shown, its old notif
 	local data = HEADER
 	for i = 1, 20 do data = data .. notify("old " .. i) end
 	write(data)
-	com.init(path, false)
+	com:init(path, false)
 	local frames = 1
 	while not com.caughtUp do
-		com.update(0)
+		com:update(0)
 		frames = frames + 1
 		assert(frames < 100, "the file is never read through")
 	end
@@ -88,17 +88,17 @@ T.test("a big log file is read in portions: the progress is shown, its old notif
 	assert(#T.notifications == 0, "a notification from before the connection must not be shown")
 	assert(count(statuses, "Wczytywanie ") >= 3 and statuses[#statuses] == "Połączono!", table.concat(statuses, ", "))
 	write(notify("new"), "ab")
-	com.update(0)
+	com:update(0)
 	assert(#T.notifications == 1 and T.notifications[1] == "new", tostring(T.notifications[1]))
 	-- A lot of data written at once is shown as catching up.
 	local more = {}
 	for i = 1, 10000 do more[i] = notify("burst") end
 	write(table.concat(more), "ab")
-	com.update(0)
+	com:update(0)
 	assert(statuses[#statuses]:find("Zaległe ", 1, true), tostring(statuses[#statuses]))
 	com.FRAME_BUDGET, com.CHUNK_SIZE = budget, chunk
 	for i = 1, 100 do
-		com.update(0)
+		com:update(0)
 	end
 	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
 end)
@@ -111,19 +111,19 @@ T.test("the time without a tick of the server is shown, and a tick clears it", f
 	---@diagnostic disable-next-line: duplicate-set-field
 	com.now = function() return clock end
 	write(HEADER)
-	com.init(path, false)
+	com:init(path, false)
 	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
 	clock = 1002
-	com.update(0)
+	com:update(0)
 	assert(statuses[#statuses] == "Połączono!", "3 s may pass without a tick")
 	clock = 1005
-	com.update(0)
+	com:update(0)
 	assert(statuses[#statuses] == "Brak taktu 5 s", tostring(statuses[#statuses]))
 	local shown = #statuses
-	com.update(0)
+	com:update(0)
 	assert(#statuses == shown, "the same status is not set again in every frame")
 	write(bytes(0xFF), "ab")
-	com.update(0)
+	com:update(0)
 	assert(statuses[#statuses] == "Połączono!", tostring(statuses[#statuses]))
 	com.now = now
 end)
@@ -133,12 +133,12 @@ T.test("a long text, written in two parts, is read whole and fast", function()
 	-- As the project file since protocol 5.6: hundreds of KB in one text.
 	local text = string.rep("0123456789", 30000)
 	write(HEADER .. bytes(0x02, 0x00) .. text:sub(1, 100000))
-	com.init(path, false)
-	com.update(0)
+	com:init(path, false)
+	com:update(0)
 	local started = os.clock()
 	write(text:sub(100001) .. "\0", "ab")
 	for i = 1, 100 do
-		com.update(0)
+		com:update(0)
 	end
 	assert(os.clock() - started < 1, "reading a long text takes " .. (os.clock() - started) .. " s")
 	assert(#T.notifications == 1 and T.notifications[1] == text, "the text is not read whole: " .. #(T.notifications[1] or ""))
@@ -160,23 +160,23 @@ T.test("commands are sent only when connected, and the user is told when one is 
 	com.lastRefusedAt = nil
 	-- The header has not been read yet.
 	write(HEADER:sub(1, 6))
-	com.init(path, false)
-	assert(com.sendCommand("s A 1") == false and #written == 0, "sent before the header was read")
+	com:init(path, false)
+	assert(com:sendCommand("s A 1") == false and #written == 0, "sent before the header was read")
 	assert(#T.notifications == 1 and T.notifications[1]:find("nie zostało wysłane", 1, true), tostring(T.notifications[1]))
 	clock = clock + 1
-	assert(com.sendCommand("s A 1") == false and #T.notifications == 1, "a notification a second after the last one")
+	assert(com:sendCommand("s A 1") == false and #T.notifications == 1, "a notification a second after the last one")
 	clock = clock + 1
-	assert(com.sendCommand("s A 1") == false and #T.notifications == 2, "no notification two seconds after the last one")
+	assert(com:sendCommand("s A 1") == false and #T.notifications == 2, "no notification two seconds after the last one")
 	-- Not a log file of the server, and a log file of a newer protocol.
 	for _, data in ipairs({"not a log file", bytes(0x70, 0xA0, 0xE0, 0x07, 0x05, 0x7F, 0x00, 0xFF)}) do
 		write(data)
-		com.init(path, false)
-		assert(com.sendCommand("s A 1") == false and #written == 0, "sent to a file which cannot be read")
+		com:init(path, false)
+		assert(com:sendCommand("s A 1") == false and #written == 0, "sent to a file which cannot be read")
 	end
 	-- Connected.
 	write(HEADER)
-	com.init(path, false)
-	assert(com.sendCommand("s A 1") == true and written[1] == "s A 1\n", tostring(written[1]))
+	com:init(path, false)
+	assert(com:sendCommand("s A 1") == true and written[1] == "s A 1\n", tostring(written[1]))
 	_Utils.saveFile, com.now = saveFile, now
 end)
 

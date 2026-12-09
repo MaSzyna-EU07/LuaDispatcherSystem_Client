@@ -4,7 +4,7 @@ local Objects = require("Objects")
 local Time = require("lua.core.Time")
 local Protocol = require("lua.core.Protocol")
 _Obj = Objects()
-local com = dofile("communication.lua")
+local com = dofile("Communication.lua")()
 
 local function str(s) return s .. "\0" end
 local function bytes(...) return string.char(...) end
@@ -14,13 +14,13 @@ local HEADER = string.char(unpack(Protocol.HEADER))
 ---Starts a new stream with the given version and feeds the given bytes.
 local function session(version, ...)
 	_Obj:clear()
-	com.reset()
+	com:reset()
 	local data = HEADER .. version .. table.concat({...})
-	for i = 1, #data do com.readByte(data:sub(i, i)) end
+	for i = 1, #data do com:readByte(data:sub(i, i)) end
 end
 local function feed(...)
 	local data = table.concat({...})
-	for i = 1, #data do com.readByte(data:sub(i, i)) end
+	for i = 1, #data do com:readByte(data:sub(i, i)) end
 end
 local V51 = bytes(0x05, 0x01, 0x00, 0xFF)
 local V52 = bytes(0x05, 0x02, 0x00, 0xFF)
@@ -359,7 +359,7 @@ T.test("log file name with spaces in the scenario name", function()
 	local f = assert(io.open(dir .. "/log.txt", "w"))
 	f:write("x\r\nlua: log: LuaDispatcher -> [INFO] [COMMUNICATION] File Name: logs/my scenario@2026-11-29_10-00-00.dsl\r\ny\r\n")
 	f:close()
-	local found = com.findMostRecentLogFile(dir .. "/")
+	local found = com:findMostRecentLogFile(dir .. "/")
 	os.remove(dir .. "/log.txt")
 	os.remove(dir)
 	assert(found == dir .. "/logs/my scenario@2026-11-29_10-00-00.dsl", tostring(found))

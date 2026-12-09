@@ -1,14 +1,22 @@
+local Class = require("lua.core.class")
 local Severity = require("lua.core.Utils.LogSeverity")
 local Protocol = require("lua.core.Protocol")
 local NotificationColor = require("lua.core.Enums.NotificationColor")
 
-local com = {}
+---The communication with the server: reading its log file of the session (see `Protocol`) and handling its messages, and sending it
+---the commands, written to its command file.
+---@class Communication : Class
+---@overload fun(): Communication
+local Communication = Class:derive("Communication")
+
+---Maps the IDs of the objects of one kind to their names.
+---@alias ComIDToName table<integer, string>
 
 ---How long the reading of the log file may take in one frame, in seconds. What is left is read in the next frames,
 ---so that a big log file (e.g. on connecting) does not stop the interface.
-com.FRAME_BUDGET = 0.008
+Communication.FRAME_BUDGET = 0.008
 ---How many bytes are read between the checks of the time taken.
-com.CHUNK_SIZE = 4096
+Communication.CHUNK_SIZE = 4096
 ---How many bytes left to read are shown as catching up, e.g. after the simulator has stood while spawning a trainset.
 local BACKLOG_SHOWN = 64 * 1024
 ---After how many seconds without a tick of the server it is shown. The server sends one each second of the simulation time.
@@ -24,8 +32,8 @@ local IMAGE_SPRITES = {sr1 = "s1", sr2 = "s2", sr3 = "s10"}
 ---and a `"string"` ends with a `0x00` byte.
 ---@alias ComFunctionParam {name: string, type: "string"|"int"|"time", bytes: integer?}
 ---A message: its name (for the log), its parameters, whether its calls are left out of the log, and its handler,
----which gets the parameters keyed by their names. A message without a handler is only read, as the client does not need it.
----@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?, handle: fun(params: table<string, any>)?}
+---which gets the communication and the parameters keyed by their names. A message without a handler is only read, as the client does not need it.
+---@alias ComFunction {name: string, params: ComFunctionParam[], silent: boolean?, handle: fun(com: Communication, params: table<string, any>)?}
 ---@type table<integer, ComFunction>
 local COM_FUNCTIONS = {
 	[Protocol.Op.PRINT] = {
@@ -33,7 +41,7 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "message", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			print("[LOG] " .. params.message)
 		end,
 	},
@@ -43,7 +51,7 @@ local COM_FUNCTIONS = {
 			{name = "color", type = "int", bytes = 1},
 			{name = "message", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			if com.caughtUp then
 				_Notifications:post(params.message, Protocol.decodeNotificationColor(params.color))
 			else
@@ -61,10 +69,10 @@ local COM_FUNCTIONS = {
 			{name = "y", type = "int", bytes = 1},
 			{name = "type", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			-- Do not display the highlight when this is the initial read.
 			if com.caughtUp then
-				com.highlightTile(params.schematicID, params.x, params.y, params.type)
+				com:highlightTile(params.schematicID, params.x, params.y, params.type)
 			end
 		end,
 	},
@@ -73,7 +81,7 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "seed", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			com.randomSeed = params.seed
 		end,
 	},
@@ -83,7 +91,7 @@ local COM_FUNCTIONS = {
 			{name = "time", type = "time"}
 		},
 		silent = true,
-		handle = function(params)
+		handle = function(com, params)
 			com.time = params.time
 			_UI.bottomPane:setTime(params.time)
 		end,
@@ -94,7 +102,7 @@ local COM_FUNCTIONS = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "state", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
 			if track then
 				local occupied, reserved = Protocol.decodeTrackState(params.state)
@@ -109,7 +117,7 @@ local COM_FUNCTIONS = {
 			{name = "switchID", type = "int", bytes = 2},
 			{name = "state", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local switch = _Obj:getSwitch(com.ids.switches[params.switchID])
 			if switch then
 				local state, forced = Protocol.decodeSwitchState(params.state, com.version)
@@ -126,7 +134,7 @@ local COM_FUNCTIONS = {
 			{name = "nextSpeed", type = "int", bytes = 1},
 			{name = "state", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
 			if semaphore then
 				local speed = Protocol.decodeSpeed(params.speed, false, com.version)
@@ -148,7 +156,7 @@ local COM_FUNCTIONS = {
 			{name = "semaphoreID", type = "int", bytes = 2},
 			{name = "signs", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
 			if semaphore then
 				local w24, w26 = Protocol.decodeSemaphoreSigns(params.signs)
@@ -163,7 +171,7 @@ local COM_FUNCTIONS = {
 			{name = "blockadeID", type = "int", bytes = 2},
 			{name = "direction", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
 			if blockade then
 				-- The byte is the value of `BlockadeDirection`.
@@ -178,7 +186,7 @@ local COM_FUNCTIONS = {
 			{name = "blockadeID", type = "int", bytes = 2},
 			{name = "trains", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
 			if blockade then
 				blockade:setAdmitted(params.trains ~= "" and _Utils.strSplit(params.trains, ",") or {})
@@ -192,7 +200,7 @@ local COM_FUNCTIONS = {
 			{name = "blockadeID", type = "int", bytes = 2},
 			{name = "closed", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
 			if blockade then
 				blockade:setClosed(params.closed == 1)
@@ -205,7 +213,7 @@ local COM_FUNCTIONS = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "semaphoreID", type = "int", bytes = 2}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
 			-- Semaphore ID 0 means that the reservation has been cancelled.
 			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
@@ -220,7 +228,7 @@ local COM_FUNCTIONS = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "vehicleID", type = "int", bytes = 2}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
 			local vehicleN = params.vehicleID and com.ids.vehicles[params.vehicleID]
 			if track and vehicleN then
@@ -234,7 +242,7 @@ local COM_FUNCTIONS = {
 			{name = "trackID", type = "int", bytes = 2},
 			{name = "vehicleID", type = "int", bytes = 2}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
 			local vehicleN = params.vehicleID and com.ids.vehicles[params.vehicleID]
 			if track and vehicleN then
@@ -251,7 +259,7 @@ local COM_FUNCTIONS = {
 			{name = "line", type = "string"},
 			{name = "stopCount", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
 			if timetable then
 				-- The stop count is not needed, as the stops are sent one by one afterwards.
@@ -272,7 +280,7 @@ local COM_FUNCTIONS = {
 			{name = "km", type = "string"},
 			{name = "tracks", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
 			if timetable then
 				timetable:setStop(params.index, {
@@ -295,7 +303,7 @@ local COM_FUNCTIONS = {
 			{name = "arrivalAct", type = "time"},
 			{name = "departureAct", type = "time"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
 			if timetable then
 				timetable:setStopProgress(params.index, params.arrivalAct, params.departureAct)
@@ -308,7 +316,7 @@ local COM_FUNCTIONS = {
 			{name = "timetableID", type = "int", bytes = 2},
 			{name = "index", type = "int", bytes = 1}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local timetable = _Obj:getTimetable(com.ids.timetables[params.timetableID])
 			if timetable then
 				timetable:setCurrentStation(params.index)
@@ -321,7 +329,7 @@ local COM_FUNCTIONS = {
 			{name = "vehicleID", type = "int", bytes = 2},
 			{name = "timetableID", type = "int", bytes = 2}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
 			if vehicle then
 				-- ID 0 means no timetable, and it is never registered.
@@ -337,7 +345,7 @@ local COM_FUNCTIONS = {
 			{name = "vehicles", type = "string"},
 			{name = "length", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local timetableID = com.ids.timetables[params.timetableID]
 			if not timetableID then
 				return
@@ -415,7 +423,7 @@ local COM_FUNCTIONS = {
 			{name = "vehicleID", type = "int", bytes = 2},
 			{name = "name", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
 			if vehicle then
 				vehicle:setSceneryName(params.name)
@@ -452,7 +460,7 @@ local COM_FUNCTIONS = {
 			{name = "occupied", type = "int", bytes = 1}
 		},
 		silent = true,
-		handle = function(params)
+		handle = function(com, params)
 			local vehicle = _Obj:getVehicle(com.ids.vehicles[params.vehicleID])
 			if vehicle then
 				vehicle:setCabs(params.cabs % 2 == 1, params.cabs >= 2, params.occupied > 0 and params.occupied - 1 or nil)
@@ -477,7 +485,7 @@ local COM_FUNCTIONS = {
 			{name = "length", type = "string"}
 		},
 		silent = true,
-		handle = function(params)
+		handle = function(com, params)
 			local track = _Obj:getTrack(params.name)
 			if track then
 				track.simLength = Protocol.decodeOptionalNumber(params.length)
@@ -569,9 +577,9 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "schematicN", type = "string"}
 		},
-		handle = function(params)
+		handle = function(com, params)
 			-- Only the ID is needed, e.g. to highlight a tile. The schematics themselves come from the project.
-			com.initObject(com.ids.schematics, params.schematicN)
+			com:initObject(com.ids.schematics, params.schematicN)
 		end,
 	},
 	[Protocol.Op.INIT_TRACK] = {
@@ -579,8 +587,8 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "trackN", type = "string"}
 		},
-		handle = function(params)
-			com.initObject(com.ids.tracks, params.trackN)
+		handle = function(com, params)
+			com:initObject(com.ids.tracks, params.trackN)
 			_Obj:addTrack(params.trackN)
 		end,
 	},
@@ -589,8 +597,8 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "switchN", type = "string"}
 		},
-		handle = function(params)
-			com.initObject(com.ids.switches, params.switchN)
+		handle = function(com, params)
+			com:initObject(com.ids.switches, params.switchN)
 			_Obj:addSwitch(params.switchN)
 		end,
 	},
@@ -600,8 +608,8 @@ local COM_FUNCTIONS = {
 			{name = "semaphoreN", type = "string"},
 			{name = "type", type = "int", bytes = 1}
 		},
-		handle = function(params)
-			com.initObject(com.ids.semaphores, params.semaphoreN)
+		handle = function(com, params)
+			com:initObject(com.ids.semaphores, params.semaphoreN)
 			_Obj:addSemaphore(params.semaphoreN, {type = params.type})
 		end,
 	},
@@ -610,8 +618,8 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "blockadeN", type = "string"}
 		},
-		handle = function(params)
-			com.initObject(com.ids.blockades, params.blockadeN)
+		handle = function(com, params)
+			com:initObject(com.ids.blockades, params.blockadeN)
 			_Obj:addBlockade(params.blockadeN, {}) -- TODO: Fill in the blockade data?
 		end,
 	},
@@ -620,8 +628,8 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "vehicleN", type = "string"}
 		},
-		handle = function(params)
-			com.initObject(com.ids.vehicles, params.vehicleN)
+		handle = function(com, params)
+			com:initObject(com.ids.vehicles, params.vehicleN)
 			_Obj:addVehicle(params.vehicleN)
 		end,
 	},
@@ -630,8 +638,8 @@ local COM_FUNCTIONS = {
 		params = {
 			{name = "timetableN", type = "string"}
 		},
-		handle = function(params)
-			com.initObject(com.ids.timetables, params.timetableN)
+		handle = function(com, params)
+			com:initObject(com.ids.timetables, params.timetableN)
 			_Obj:addTimetable(params.timetableN)
 		end,
 	},
@@ -639,98 +647,103 @@ local COM_FUNCTIONS = {
 		name = "nextTick",
 		params = {},
 		silent = true,
-		handle = function(params)
+		handle = function(com, params)
 			-- The server sends this once per second of the simulation time.
-			com.lastTickAt = com.now()
+			com.lastTickAt = com:now()
 		end,
 	}
 }
 
----@type string?
-com.path = nil -- Full path to the log file that is being read
----@type file*?
-com.file = nil -- The file handle to the current log file
+---Creates the communication, not connected to any server yet (see `:init()`).
+function Communication:new()
+	---@type string?
+	self.path = nil -- Full path to the log file that is being read
+	---@type file*?
+	self.file = nil -- The file handle to the current log file
 
--- The state of reading the log file, set by `com.reset()`.
+	-- The state of reading the log file, set by `Communication:reset()`.
 
----`true` if in failure state.
----@type boolean
-com.fail = nil
----`false` while reading what the log file contained when it was opened, `true` for the data written since.
----Notifications and highlights are displayed only for the latter, so that a reconnection does not flood the user with old ones.
----@type boolean
-com.caughtUp = nil
----Whether the missing log file has been reported already, so that it is not reported in every frame while waiting for it.
----@type boolean
-com.fileMissingReported = nil
----The bytes read from the log file and not handled yet, from `pendingPos` on. See `com.FRAME_BUDGET`.
----@type string
-com.pending = nil
----@type integer
-com.pendingPos = nil
----How many bytes of the log file have been handled.
----@type integer
-com.handled = nil
----How many bytes the log file had when it was first read. Until they are handled, the data is old, see `com.caughtUp`.
----@type integer?
-com.initialSize = nil
----When the last tick of the server (or the connection) has been read, see `com.now()`.
----@type number?
-com.lastTickAt = nil
----The status last shown on the bottom pane by `com.updateStatus()`, so that it is not set again in every frame.
----The texts are short, as the label is narrow; the tooltips tell more.
----@type string?
-com.shownStatus = nil
+	---`true` if in failure state.
+	---@type boolean
+	self.fail = nil
+	---`false` while reading what the log file contained when it was opened, `true` for the data written since.
+	---Notifications and highlights are displayed only for the latter, so that a reconnection does not flood the user with old ones.
+	---@type boolean
+	self.caughtUp = nil
+	---Whether the missing log file has been reported already, so that it is not reported in every frame while waiting for it.
+	---@type boolean
+	self.fileMissingReported = nil
+	---The bytes read from the log file and not handled yet, from `pendingPos` on. See `Communication.FRAME_BUDGET`.
+	---@type string
+	self.pending = nil
+	---@type integer
+	self.pendingPos = nil
+	---How many bytes of the log file have been handled.
+	---@type integer
+	self.handled = nil
+	---How many bytes the log file had when it was first read. Until they are handled, the data is old, see `caughtUp`.
+	---@type integer?
+	self.initialSize = nil
+	---When the last tick of the server (or the connection) has been read, see `Communication:now()`.
+	---@type number?
+	self.lastTickAt = nil
+	---The status last shown on the bottom pane by `Communication:updateStatus()`, so that it is not set again in every frame.
+	---The texts are short, as the label is narrow; the tooltips tell more.
+	---@type string?
+	self.shownStatus = nil
 
----Contains all byte parsing state.
----
----`step` is one of the following:
---- - `"validate"` - Checks the header (bytes 1-4)
---- - `"version"` - Fetches the version (bytes 5-8) and puts them into `com.version`
---- - `"function"` - Fetches the function byte (`COM_FUNCTIONS`)
---- - `"param"` - Fetches the function parameters based on the list of parameters
---- - `"unsupported"` - The server uses a newer protocol version than this client supports. All further bytes are ignored.
---- - `"invalid"` - The file does not start with the expected header, so it is not a log file of the server. All further bytes are ignored.
----`text` holds the pieces of the text parameter being read, see `com.appendText()`.
----@type {step: "validate"|"version"|"function"|"param"|"unsupported"|"invalid", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?, text: string[]?}
-com.readData = nil
+	---Contains all byte parsing state.
+	---
+	---`step` is one of the following:
+	--- - `"validate"` - Checks the header (bytes 1-4)
+	--- - `"version"` - Fetches the version (bytes 5-8) and puts them into `version`
+	--- - `"function"` - Fetches the function byte (`COM_FUNCTIONS`)
+	--- - `"param"` - Fetches the function parameters based on the list of parameters
+	--- - `"unsupported"` - The server uses a newer protocol version than this client supports. All further bytes are ignored.
+	--- - `"invalid"` - The file does not start with the expected header, so it is not a log file of the server. All further bytes are ignored.
+	---`text` holds the pieces of the text parameter being read, see `Communication:appendText()`.
+	---@type {step: "validate"|"version"|"function"|"param"|"unsupported"|"invalid", byteCounter: integer, funcID: integer?, params: (integer|string|Time)[]?, paramCounter: integer?, text: string[]?}
+	self.readData = nil
 
----Version data as read from the log file.
----@type [integer, integer, integer, integer]
-com.version = nil
----The simulation time, as last sent by the server, or `nil` if it has not sent it (yet, or before protocol 5.4).
----@type Time?
-com.time = nil
----The seed of the random decisions of the session, as sent by the server, or `nil` if it has not sent it.
----@type string?
-com.randomSeed = nil
----Maps the IDs of the objects to their names. The IDs of each type of objects go from 1 up, in the order the objects are registered.
----@alias ComIDToName table<integer, string>
----@type {schematics: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
-com.ids = nil
+	---Version data as read from the log file.
+	---@type [integer, integer, integer, integer]
+	self.version = nil
+	---The simulation time, as last sent by the server, or `nil` if it has not sent it (yet, or before protocol 5.4).
+	---@type Time?
+	self.time = nil
+	---The seed of the random decisions of the session, as sent by the server, or `nil` if it has not sent it.
+	---@type string?
+	self.randomSeed = nil
+	---Maps the IDs of the objects to their names. The IDs of each type of objects go from 1 up, in the order the objects are registered.
+	---@type {schematics: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
+	self.ids = nil
+
+	---When the user has last been told that a command has not been sent, see `Communication:sendCommand()`.
+	---@type number?
+	self.lastRefusedAt = nil
+	self:reset()
+end
 
 ---Resets the state of reading the log file, so that a log file can be read from its start.
-function com.reset()
-	com.fail = false
-	com.caughtUp = false
-	com.fileMissingReported = false
-	com.readData = {step = "validate", byteCounter = 0}
-	com.version = {0, 0, 0, 0}
-	com.ids = {schematics = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
-	com.time = nil
-	com.randomSeed = nil
-	com.pending = ""
-	com.pendingPos = 1
-	com.handled = 0
-	com.initialSize = nil
-	com.lastTickAt = nil
-	com.shownStatus = nil
+function Communication:reset()
+	self.fail = false
+	self.caughtUp = false
+	self.fileMissingReported = false
+	self.readData = {step = "validate", byteCounter = 0}
+	self.version = {0, 0, 0, 0}
+	self.ids = {schematics = {}, tracks = {}, switches = {}, semaphores = {}, blockades = {}, vehicles = {}, timetables = {}}
+	self.time = nil
+	self.randomSeed = nil
+	self.pending = ""
+	self.pendingPos = 1
+	self.handled = 0
+	self.initialSize = nil
+	self.lastTickAt = nil
+	self.shownStatus = nil
 end
-com.reset()
-
 ---Returns the real time in seconds, for the time since the last tick of the server.
 ---@return number
-function com.now()
+function Communication:now()
 	local time = love and love.timer and love.timer.getTime and love.timer.getTime()
 	return type(time) == "number" and time or os.time()
 end
@@ -738,39 +751,39 @@ end
 ---Initializes the communication with the server.
 ---@param path string Path to the MaSzyna's main directory where the server runs. if `findRecent` is true. Must have a trailing slash if `findRecent` is `true`. If `findRecent` is `false`, specifies the path to the `.dsl` log file.
 ---@param findRecent boolean If `true`, `path` is the path to the main MaSzyna directory. From there, the DSL log file path is extracted from the `log.txt` file which should be the current simulator session.
-function com.init(path, findRecent)
+function Communication:init(path, findRecent)
 	_Obj:clear()
-	com.reset()
+	self:reset()
 	if findRecent then
-		com.path = com.findMostRecentLogFile(path)
-		if com.path then
-			_Log.write("[COMMUNICATION] Log file: " .. com.path, Severity.INFO)
+		self.path = self:findMostRecentLogFile(path)
+		if self.path then
+			_Log.write("[COMMUNICATION] Log file: " .. self.path, Severity.INFO)
 		else
-			com.fail = true
+			self.fail = true
 			_Log.write("[COMMUNICATION] Log file: " .. path .. "log.txt does not contain log file information. Are you starting the simulator right now?", Severity.ERROR)
 			return
 		end
 	else
-		com.path = path
+		self.path = path
 	end
 	-- The connection is established once the header and the version of the file have been read.
-	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. com.path .. "`")
+	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. self.path .. "`")
 	_UI.bottomPane:setTime(nil)
 	-- Close the previously opened log file.
-	if com.file then
-		com.file:close()
-		com.file = nil
+	if self.file then
+		self.file:close()
+		self.file = nil
 	end
-	com.readBytesFromLog()
+	self:readBytesFromLog()
 	_UI:onComInit()
 end
 
-function com.update(dt)
-	if com.fail then
+function Communication:update(dt)
+	if self.fail then
 		return
 	end
-	if com.path then
-		com.readBytesFromLog()
+	if self.path then
+		self:readBytesFromLog()
 		_UI:onComUpdated()
 	end
 end
@@ -779,7 +792,7 @@ end
 ---If the log doesn't exist or has no traces of Lua Dispatcher running, returns `nil`.
 ---@param path string Path to the main simulator directory.
 ---@return string?
-function com.findMostRecentLogFile(path)
+function Communication:findMostRecentLogFile(path)
 	local logPath = path .. "log.txt"
 	local log = _Utils.loadFile(logPath)
 	if not log then
@@ -801,128 +814,128 @@ function com.findMostRecentLogFile(path)
 	_UI.bottomPane:setStatus("Błąd! (Log)", {1, 0, 0}, "Plik `" .. logPath .. "` nie zawiera informacji o uruchomieniu Lua Dispatchera.")
 end
 
-function com.readBytesFromLog()
-	assert(com.path, "Call `com.init()` first.")
-	if not com.file then
+function Communication:readBytesFromLog()
+	assert(self.path, "Call `Communication:init()` first.")
+	if not self.file then
 		-- Attempt to open the file.
-		com.file = io.open(com.path, "rb")
-		if not com.file then
+		self.file = io.open(self.path, "rb")
+		if not self.file then
 			-- This is checked in every frame, so it is reported only once.
-			if not com.fileMissingReported then
+			if not self.fileMissingReported then
 				_Log.write("[COMMUNICATION] Log file not found, waiting for it", Severity.FAIL)
-				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Oczekiwanie na start serwera, log: `" .. com.path .. "`")
-				com.fileMissingReported = true
+				_UI.bottomPane:setStatus("Oczekiwanie...", {1, 1, 0}, "Oczekiwanie na start serwera, log: `" .. self.path .. "`")
+				self.fileMissingReported = true
 			end
 			return
 		end
 	end
-	local bytes = com.file:read("*a")
+	local bytes = self.file:read("*a")
 	if #bytes > 0 then
 		_Log.write("[COMMUNICATION] Read " .. #bytes .. " bytes", Severity.INFO)
 		-- Drop what has been handled already, so that the pending data does not keep growing.
-		com.pending = com.pending:sub(com.pendingPos) .. bytes
-		com.pendingPos = 1
+		self.pending = self.pending:sub(self.pendingPos) .. bytes
+		self.pendingPos = 1
 	end
 	-- What the file contains when it is first read is old; what comes later is new.
-	com.initialSize = com.initialSize or #com.pending
+	self.initialSize = self.initialSize or #self.pending
 	local started = os.clock()
-	while com.pendingPos <= #com.pending do
-		local i = com.pendingPos
-		local last = math.min(i + com.CHUNK_SIZE - 1, #com.pending)
+	while self.pendingPos <= #self.pending do
+		local i = self.pendingPos
+		local last = math.min(i + self.CHUNK_SIZE - 1, #self.pending)
 		while i <= last do
-			if com.isReadingText() then
+			if self:isReadingText() then
 				-- The rest of a text up to its end at once, as a text can be long (e.g. the project file since protocol 5.6).
-				local stop = com.pending:find("\0", i, true)
-				com.appendText(com.pending:sub(i, (stop or #com.pending + 1) - 1))
-				i = stop or #com.pending + 1
+				local stop = self.pending:find("\0", i, true)
+				self:appendText(self.pending:sub(i, (stop or #self.pending + 1) - 1))
+				i = stop or #self.pending + 1
 				if stop then
-					com.readByte("\0")
+					self:readByte("\0")
 					i = i + 1
 				end
 				last = math.max(last, i - 1)
 			else
-				com.readByte(com.pending:sub(i, i))
+				self:readByte(self.pending:sub(i, i))
 				i = i + 1
 			end
 		end
-		com.handled = com.handled + i - com.pendingPos
-		com.pendingPos = i
-		com.caughtUp = com.caughtUp or com.handled >= com.initialSize
-		if os.clock() - started >= com.FRAME_BUDGET then
+		self.handled = self.handled + i - self.pendingPos
+		self.pendingPos = i
+		self.caughtUp = self.caughtUp or self.handled >= self.initialSize
+		if os.clock() - started >= self.FRAME_BUDGET then
 			break
 		end
 	end
-	com.caughtUp = com.caughtUp or com.handled >= com.initialSize
-	com.updateStatus()
+	self.caughtUp = self.caughtUp or self.handled >= self.initialSize
+	self:updateStatus()
 end
 
 ---Shows the state of reading the log file on the bottom pane, once the server is connected: loading what the file contained
 ---when it was opened, catching up with a lot of data written at once, waiting for a tick, or connected.
-function com.updateStatus()
-	if com.readData.step ~= "function" and com.readData.step ~= "param" then
+function Communication:updateStatus()
+	if self.readData.step ~= "function" and self.readData.step ~= "param" then
 		return
 	end
-	local left = #com.pending - com.pendingPos + 1
+	local left = #self.pending - self.pendingPos + 1
 	local text, color, tooltip
-	if not com.caughtUp then
-		local percent = math.floor(com.handled / math.max(com.initialSize or 1, 1) * 100)
+	if not self.caughtUp then
+		local percent = math.floor(self.handled / math.max(self.initialSize or 1, 1) * 100)
 		text, color = string.format("Wczytywanie %d%%", percent), {1, 1, 0}
-		tooltip = string.format("Wczytano %d z %d KB logu `%s`.", math.floor(com.handled / 1024), math.floor((com.initialSize or 0) / 1024), tostring(com.path))
+		tooltip = string.format("Wczytano %d z %d KB logu `%s`.", math.floor(self.handled / 1024), math.floor((self.initialSize or 0) / 1024), tostring(self.path))
 	elseif left > BACKLOG_SHOWN then
 		text, color = string.format("Zaległe %d KB", math.ceil(left / 1024)), {1, 1, 0}
 		tooltip = "Serwer zapisał naraz dużo danych, np. po postawieniu składu, i są one wczytywane."
-	elseif com.lastTickAt and com.now() - com.lastTickAt > TICK_TIMEOUT then
-		local seconds = math.floor(com.now() - com.lastTickAt)
+	elseif self.lastTickAt and self:now() - self.lastTickAt > TICK_TIMEOUT then
+		local seconds = math.floor(self:now() - self.lastTickAt)
 		text, color = string.format("Brak taktu %d s", seconds), {1, 1, 0}
 		tooltip = string.format("Serwer nie zapisał taktu od %d s. Symulator jest wyłączony, wstrzymany albo zajęty wykonywaniem komendy.", seconds)
 	else
-		text, color, tooltip = "Połączono!", {0, 1, 0}, "Plik: `" .. tostring(com.path) .. "`"
+		text, color, tooltip = "Połączono!", {0, 1, 0}, "Plik: `" .. tostring(self.path) .. "`"
 	end
-	if text ~= com.shownStatus then
-		com.shownStatus = text
+	if text ~= self.shownStatus then
+		self.shownStatus = text
 		_UI.bottomPane:setStatus(text, color, tooltip)
 	end
 end
 
-function com.readByte(b)
+function Communication:readByte(b)
 	local bv = string.byte(b)
 
-	if com.readData.step == "unsupported" or com.readData.step == "invalid" then
+	if self.readData.step == "unsupported" or self.readData.step == "invalid" then
 		return
-	elseif com.readData.step == "validate" then
-		com.readData.byteCounter = com.readData.byteCounter + 1
+	elseif self.readData.step == "validate" then
+		self.readData.byteCounter = self.readData.byteCounter + 1
 		-- check if the byte is correct
-		local expectedByte = Protocol.HEADER[com.readData.byteCounter]
+		local expectedByte = Protocol.HEADER[self.readData.byteCounter]
 		if bv ~= expectedByte then
 			_Log.write("[COMMUNICATION] Verification failed! (" .. bv .. " != " .. expectedByte .. ")", Severity.ERROR)
-			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(com.path) .. "` nie jest plikiem logu serwera.")
+			_UI.bottomPane:setStatus("Błąd! (Nagłówek)", {1, 0, 0}, "Plik `" .. tostring(self.path) .. "` nie jest plikiem logu serwera.")
 			-- The rest of the file would fail the same way, so it is not read until the connection is made again.
-			com.readData.step = "invalid"
+			self.readData.step = "invalid"
 			return
 		end
 		-- end validation once 4 bytes were read
-		if com.readData.byteCounter == 4 then
+		if self.readData.byteCounter == 4 then
 			_Log.write("[COMMUNICATION] Verification successful!", Severity.INFO)
-			com.readData.step = "version"
-			com.readData.byteCounter = 0
+			self.readData.step = "version"
+			self.readData.byteCounter = 0
 		end
-	elseif com.readData.step == "version" then
-		com.readData.byteCounter = com.readData.byteCounter + 1
-		com.version[com.readData.byteCounter] = bv
+	elseif self.readData.step == "version" then
+		self.readData.byteCounter = self.readData.byteCounter + 1
+		self.version[self.readData.byteCounter] = bv
 		-- end once 4 bytes were read
-		if com.readData.byteCounter == 4 then
-			_Log.write(string.format("[COMMUNICATION] Server version: %s.%s.%s/%s", com.version[1], com.version[2], com.version[3], com.version[4]), Severity.INFO)
-			if not Protocol.canRead(com.version) then
-				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", com.version[1], com.version[2], Protocol.VERSION[1], Protocol.VERSION[2]), Severity.ERROR)
-				_UI.bottomPane:setStatus("Błąd! (Wersja)", {1, 0, 0}, string.format("Serwer używa protokołu %s.%s, a klient obsługuje najwyżej %s.%s. Zaktualizuj klienta!", com.version[1], com.version[2], Protocol.VERSION[1], Protocol.VERSION[2]))
-				com.readData.step = "unsupported"
+		if self.readData.byteCounter == 4 then
+			_Log.write(string.format("[COMMUNICATION] Server version: %s.%s.%s/%s", self.version[1], self.version[2], self.version[3], self.version[4]), Severity.INFO)
+			if not Protocol.canRead(self.version) then
+				_Log.write(string.format("[COMMUNICATION] Unsupported server protocol version %s.%s, this client supports up to %s.%s. Update the client!", self.version[1], self.version[2], Protocol.VERSION[1], Protocol.VERSION[2]), Severity.ERROR)
+				_UI.bottomPane:setStatus("Błąd! (Wersja)", {1, 0, 0}, string.format("Serwer używa protokołu %s.%s, a klient obsługuje najwyżej %s.%s. Zaktualizuj klienta!", self.version[1], self.version[2], Protocol.VERSION[1], Protocol.VERSION[2]))
+				self.readData.step = "unsupported"
 				return
 			end
-			-- The status is shown by `com.updateStatus()`. The time without a tick is counted from here until the first tick.
-			com.lastTickAt = com.now()
-			com.readData.step = "function"
+			-- The status is shown by `Communication:updateStatus()`. The time without a tick is counted from here until the first tick.
+			self.lastTickAt = self:now()
+			self.readData.step = "function"
 		end
-	elseif com.readData.step == "function" then
+	elseif self.readData.step == "function" then
 		local func = COM_FUNCTIONS[bv]
 		if not func then
 			_Log.write("[COMMUNICATION] Unknown function code: " .. tostring(bv) .. ", skipping to the next byte. Beware, this may break the whole program!", Severity.FAIL)
@@ -930,27 +943,27 @@ function com.readByte(b)
 		end
 
 		if #func.params > 0 then -- don't read parameters if they don't exist
-			com.readData.funcID = bv
-			com.readData.step = "param"
-			com.readData.params = {}
-			com.readData.paramCounter = 1
-			com.readData.byteCounter = 0
+			self.readData.funcID = bv
+			self.readData.step = "param"
+			self.readData.params = {}
+			self.readData.paramCounter = 1
+			self.readData.byteCounter = 0
 		else
-			com.readCall(func, {})
+			self:readCall(func, {})
 		end
-	elseif com.readData.step == "param" then
-		local func = COM_FUNCTIONS[com.readData.funcID]
-		local param = func.params[com.readData.paramCounter]
+	elseif self.readData.step == "param" then
+		local func = COM_FUNCTIONS[self.readData.funcID]
+		local param = func.params[self.readData.paramCounter]
 		local paramFinish = false
 
 		if param.type == "int" or param.type == "time" then
 			-- Integers come the highest byte first.
-			com.readData.byteCounter = com.readData.byteCounter + 1
-			local n = (com.readData.params[com.readData.paramCounter] or 0) * 256 + bv
-			com.readData.params[com.readData.paramCounter] = n
-			if com.readData.byteCounter == (param.type == "time" and 3 or param.bytes) then
+			self.readData.byteCounter = self.readData.byteCounter + 1
+			local n = (self.readData.params[self.readData.paramCounter] or 0) * 256 + bv
+			self.readData.params[self.readData.paramCounter] = n
+			if self.readData.byteCounter == (param.type == "time" and 3 or param.bytes) then
 				if param.type == "time" then
-					com.readData.params[com.readData.paramCounter] = Protocol.decodeTime(n)
+					self.readData.params[self.readData.paramCounter] = Protocol.decodeTime(n)
 				end
 				paramFinish = true
 			end
@@ -958,52 +971,52 @@ function com.readByte(b)
 		elseif param.type == "string" then
 			if bv == 0 then
 				-- The text is joined only at its end, as joining it byte by byte would take a time growing with the square of its length.
-				com.readData.params[com.readData.paramCounter] = table.concat(com.readData.text or {})
-				com.readData.text = nil
+				self.readData.params[self.readData.paramCounter] = table.concat(self.readData.text or {})
+				self.readData.text = nil
 				paramFinish = true
 			else
-				com.appendText(b)
+				self:appendText(b)
 			end
 		end
 
 		if paramFinish then
-			if com.readData.paramCounter == #func.params then -- check if this was the last parameter
-				com.readData.step = "function"
+			if self.readData.paramCounter == #func.params then -- check if this was the last parameter
+				self.readData.step = "function"
 				-- now pack all that together and execute in a separate function
 				local params = {}
 				for i, param in ipairs(func.params) do
-					params[param.name] = com.readData.params[i]
+					params[param.name] = self.readData.params[i]
 				end
-				com.readCall(func, params)
+				self:readCall(func, params)
 			else
-				com.readData.paramCounter = com.readData.paramCounter + 1
-				com.readData.byteCounter = 0
+				self.readData.paramCounter = self.readData.paramCounter + 1
+				self.readData.byteCounter = 0
 			end
 		end
 	end
 end
 
----Returns whether the parser is in the middle of a text parameter, see `com.appendText()`.
+---Returns whether the parser is in the middle of a text parameter, see `Communication:appendText()`.
 ---@return boolean
-function com.isReadingText()
-	if com.readData.step ~= "param" then
+function Communication:isReadingText()
+	if self.readData.step ~= "param" then
 		return false
 	end
-	local param = COM_FUNCTIONS[com.readData.funcID].params[com.readData.paramCounter]
+	local param = COM_FUNCTIONS[self.readData.funcID].params[self.readData.paramCounter]
 	return param.type == "string"
 end
 
 ---Adds the given piece to the text parameter being read. The pieces are joined when the text ends.
 ---@param piece string The piece, without the `0x00` byte which ends the text.
-function com.appendText(piece)
-	com.readData.text = com.readData.text or {}
-	table.insert(com.readData.text, piece)
+function Communication:appendText(piece)
+	self.readData.text = self.readData.text or {}
+	table.insert(self.readData.text, piece)
 end
 
 ---Writes the call of a message to the log, unless the message is silent, and handles it.
 ---@param func ComFunction The message.
 ---@param params table<string, integer|string|Time> The parameters of the message, keyed by their names.
-function com.readCall(func, params)
+function Communication:readCall(func, params)
 	if not func.silent then
 		local t = {}
 		for i, param in ipairs(func.params) do
@@ -1012,57 +1025,53 @@ function com.readCall(func, params)
 		_Log.write("[COMMUNICATION] Called function: " .. func.name .. "(" .. table.concat(t, ", ") .. ")", Severity.INFO)
 	end
 	if func.handle then
-		func.handle(params)
+		func.handle(self, params)
 	end
 end
 
 ---Registers an object of the server under the next ID of its type.
 ---@param idTable ComIDToName The IDs of that type of objects.
 ---@param name string The name of the object.
-function com.initObject(idTable, name)
+function Communication:initObject(idTable, name)
 	table.insert(idTable, name)
 end
 
-function com.highlightTile(schematicID, x, y, type)
-	local schematic = _Project:getSchematic(com.ids.schematics[schematicID])
+function Communication:highlightTile(schematicID, x, y, type)
+	local schematic = _Project:getSchematic(self.ids.schematics[schematicID])
 	if schematic then
 		schematic:highlightTile(x, y, type)
 	end
 end
 
----When the user has last been told that a command has not been sent, see `com.sendCommand()`.
----@type number?
-com.lastRefusedAt = nil
-
 ---Returns whether the client is connected to a server: the log file of the server has been opened, and its header and version
 ---have been read and are supported. Until then, e.g. with a file which is not a log file of the server, or of a newer protocol,
 ---the server cannot be told anything.
 ---@return boolean
-function com.isConnected()
-	return com.path ~= nil and (com.readData.step == "function" or com.readData.step == "param")
+function Communication:isConnected()
+	return self.path ~= nil and (self.readData.step == "function" or self.readData.step == "param")
 end
 
 ---Sends a command to the server, writing it to the command file next to its log file, which the server reads.
----If the client is not connected (see `com.isConnected()`), the command is not sent, and the user is told so,
+---If the client is not connected (see `Communication:isConnected()`), the command is not sent, and the user is told so,
 ---at most once every `REFUSED_NOTIFICATION_INTERVAL` seconds. Returns whether the command has been sent.
 ---@param command string The command.
 ---@return boolean
-function com.sendCommand(command)
-	if not com.isConnected() then
+function Communication:sendCommand(command)
+	if not self:isConnected() then
 		_Log.write("[COMMUNICATION] Command not sent, not connected: " .. command, Severity.ERROR)
-		local now = com.now()
-		if not com.lastRefusedAt or now - com.lastRefusedAt >= REFUSED_NOTIFICATION_INTERVAL then
-			com.lastRefusedAt = now
+		local now = self:now()
+		if not self.lastRefusedAt or now - self.lastRefusedAt >= REFUSED_NOTIFICATION_INTERVAL then
+			self.lastRefusedAt = now
 			_Notifications:post("Brak połączenia z serwerem! Polecenie nie zostało wysłane.", NotificationColor.RED)
 		end
 		return false
 	end
 	_Log.write("[COMMUNICATION] Command: " .. command, Severity.INFO)
-	local spl = _Utils.strSplit(com.path, "/")
+	local spl = _Utils.strSplit(self.path, "/")
 	spl[#spl] = nil
 	local commandFilePath = _Utils.strJoin(spl, "/") .. "/command.txt"
 	_Utils.saveFile(commandFilePath, command .. "\n", true)
 	return true
 end
 
-return com
+return Communication
