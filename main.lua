@@ -17,7 +17,7 @@ local ProjectManager = require("ProjectManager")
 local Project = require("Project")
 local Picker = require("Picker")
 local TileDatabase = require("lua.core.TileDatabase")
-local Communication = require("Communication")
+local Communication = require("Communication.Communication")
 
 _WWIDTH, _WHEIGHT = 1600, 900
 _MouseX, _MouseY = 0, 0

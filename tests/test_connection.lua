@@ -2,7 +2,7 @@
 local T = dofile("tests/helper.lua")
 local Objects = require("Objects")
 _Obj = Objects()
-local com = dofile("Communication.lua")()
+local com = dofile("Communication/Communication.lua")()
 
 local statuses, logged = {}, {}
 _UI.bottomPane = {setStatus = function(_, text) table.insert(statuses, text) end, setTime = function() end}
@@ -149,9 +149,10 @@ T.test("commands are sent only when connected, and the user is told when one is 
 	reset()
 	local written = {}
 	local saveFile = _Utils.saveFile
+	local files = {}
 	-- Catches the command file instead of writing it, and is put back below.
 	---@diagnostic disable-next-line: duplicate-set-field
-	_Utils.saveFile = function(file, data) table.insert(written, data) end
+	_Utils.saveFile = function(file, data) table.insert(written, data) table.insert(files, file) end
 	local now = com.now
 	local clock = 1000
 	-- A clock the test moves on, which is put back below.
@@ -177,6 +178,8 @@ T.test("commands are sent only when connected, and the user is told when one is 
 	write(HEADER)
 	com:init(path, false)
 	assert(com:sendCommand("s A 1") == true and written[1] == "s A 1\n", tostring(written[1]))
+	-- The command file is next to the log file.
+	assert(files[1] == path:match("^(.*)/[^/]*$") .. "/command.txt", tostring(files[1]))
 	_Utils.saveFile, com.now = saveFile, now
 end)
 

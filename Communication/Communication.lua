@@ -2,7 +2,8 @@ local Class = require("lua.core.class")
 local Severity = require("lua.core.Utils.LogSeverity")
 local Protocol = require("lua.core.Protocol")
 local NotificationColor = require("lua.core.Enums.NotificationColor")
-local LogFileReader = require("LogFileReader")
+local LogFileReader = require("Communication.LogFileReader")
+local CommandFileWriter = require("Communication.CommandFileWriter")
 
 ---The communication with the server: reading its log file of the session (see `Protocol`) and handling its messages, and sending it
 ---the commands, written to its command file.
@@ -660,6 +661,9 @@ function Communication:new()
 	---The log file of the session of the server being read, see `LogFileReader`, or `nil` until it is known (see `:init()`).
 	---@type LogFileReader?
 	self.logFile = nil
+	---The command file of the server, next to its log file, see `CommandFileWriter`, or `nil` until the log file is known.
+	---@type CommandFileWriter?
+	self.commandFile = nil
 
 	-- The state of reading the log file, set by `Communication:reset()`.
 
@@ -758,6 +762,7 @@ function Communication:init(path, findRecent)
 	if self.logFile then
 		self.logFile:close()
 		self.logFile = nil
+		self.commandFile = nil
 	end
 	local logPath = path
 	if findRecent then
@@ -772,6 +777,7 @@ function Communication:init(path, findRecent)
 		_Log.write("[COMMUNICATION] Log file: " .. logPath, Severity.INFO)
 	end
 	self.logFile = LogFileReader(logPath)
+	self.commandFile = CommandFileWriter(logPath)
 	-- The connection is established once the header and the version of the file have been read.
 	_UI.bottomPane:setStatus("Łączenie...", {1, 1, 0}, "Plik: `" .. logPath .. "`")
 	_UI.bottomPane:setTime(nil)
@@ -1022,7 +1028,7 @@ function Communication:isConnected()
 	return self.logFile ~= nil and (self.readData.step == "function" or self.readData.step == "param")
 end
 
----Sends a command to the server, writing it to the command file next to its log file, which the server reads.
+---Sends a command to the server, writing it to its command file (see `CommandFileWriter`).
 ---If the client is not connected (see `Communication:isConnected()`), the command is not sent, and the user is told so,
 ---at most once every `REFUSED_NOTIFICATION_INTERVAL` seconds. Returns whether the command has been sent.
 ---@param command string The command.
@@ -1038,10 +1044,7 @@ function Communication:sendCommand(command)
 		return false
 	end
 	_Log.write("[COMMUNICATION] Command: " .. command, Severity.INFO)
-	local spl = _Utils.strSplit(assert(self.logFile).path, "/")
-	spl[#spl] = nil
-	local commandFilePath = _Utils.strJoin(spl, "/") .. "/command.txt"
-	_Utils.saveFile(commandFilePath, command .. "\n", true)
+	assert(self.commandFile):write(command)
 	return true
 end
 
