@@ -8,6 +8,7 @@ local PathMode = require("lua.core.Enums.PathMode")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 local TimetableStopState = require("lua.core.Enums.TimetableStopState")
 local Protocol = require("lua.core.Protocol")
+local LineQueueView = require("LineQueueView")
 
 ---Colors of the station timetable rows, depending on the state of the train's stop at that station.
 ---@type table<TimetableStopState, [number, number, number]>
@@ -637,6 +638,12 @@ function Schematic:getTileTooltip(tile)
 			end
 			if #blockade.admitted > 0 then
 				table.insert(lines, "    Dopuszczone poc.: " .. table.concat(blockade.admitted, ", "))
+			end
+			if #blockade.queue > 0 then
+				table.insert(lines, "    Czekają na wjazd:")
+				for i, entry in ipairs(blockade.queue) do
+					table.insert(lines, "      - " .. LineQueueView.getEntryText(entry))
+				end
 			end
 		end
 	end

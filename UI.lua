@@ -3,6 +3,7 @@ local class = require "lua.core.class"
 local gui = require("Gspot")
 local UIProjectList = require("UIProjectList")
 local UISchematicList = require("UISchematicList")
+local UILineQueues = require("UILineQueues")
 local UIDialog = require("UIDialog")
 local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
@@ -322,6 +323,7 @@ function UI:setup()
 
 	self.projectList = UIProjectList(self)
 	self.schematicList = UISchematicList(self)
+	self.lineQueues = UILineQueues(self)
 	self.dialog = UIDialog(self)
 	self.topPane = UITopPane(self)
 	self.rightPane = UIRightPane(self)
@@ -337,6 +339,7 @@ end
 function UI:hideWindows()
 	self.projectList:hide()
 	self.schematicList:hide()
+	self.lineQueues:hide()
 	self.dialog:hide()
 end
 
@@ -348,6 +351,12 @@ end
 function UI:showSchematicList()
 	self:hideWindows()
 	self.schematicList:show()
+end
+
+---Shows the window of the lines, see `UILineQueues`.
+function UI:showLineQueues()
+	self:hideWindows()
+	self.lineQueues:show()
 end
 
 ---Shows a dialog over the other windows, see `UIDialog:show()`.
@@ -401,6 +410,7 @@ end
 
 function UI:update(dt)
 	gui:update(dt)
+	self.lineQueues:update(dt)
 end
 
 function UI:draw()

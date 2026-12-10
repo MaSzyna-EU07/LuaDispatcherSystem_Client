@@ -20,6 +20,9 @@ function Blockade:new(id, data)
     ---The trains admitted onto the closed track of this blockade, e.g. work trains (since protocol 5.17).
     ---@type string[]
     self.admitted = {}
+    ---The trains waiting to go onto this blockade, in the order they go, and why each one waits (since protocol 5.18).
+    ---@type LineQueueEntry[]
+    self.queue = {}
 end
 
 ---Sets the direction on this blockade.
@@ -38,6 +41,12 @@ end
 ---@param timetableIDs string[] The timetable IDs of the trains.
 function Blockade:setAdmitted(timetableIDs)
     self.admitted = timetableIDs
+end
+
+---Sets the trains waiting to go onto this blockade.
+---@param entries LineQueueEntry[] The trains, in the order they go.
+function Blockade:setQueue(entries)
+    self.queue = entries
 end
 
 return Blockade
