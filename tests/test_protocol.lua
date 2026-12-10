@@ -317,10 +317,10 @@ end)
 T.test("5.19: the statuses of a train are read for each schematic, and forgotten when the train is no longer handled there", function()
 	local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
 	session(V519, bytes(Protocol.Op.INIT_TIMETABLE), str("R1"),
-		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, TrainWaitReason.TRACK_TAKEN), str("Rembertów t4"), time(nil), time(Time.hm(10, 49)),
+		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, TrainWaitReason.TRACK_TAKEN), str("Rembertów, tor 4"), time(nil), time(Time.hm(10, 49)),
 		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("WAt"), bytes(0, TrainWaitReason.DEPARTURE), str(""), time(Time.hm(11, 0)), time(Time.hm(10, 50)))
 	local rem, wat = _Obj.trainStatuses.R1.Rem, _Obj.trainStatuses.R1.WAt
-	assert(rem.entered and rem.reason == TrainWaitReason.TRACK_TAKEN and rem.by == "Rembertów t4" and rem.time == nil and rem.since == Time.hm(10, 49))
+	assert(rem.entered and rem.reason == TrainWaitReason.TRACK_TAKEN and rem.by == "Rembertów, tor 4" and rem.time == nil and rem.since == Time.hm(10, 49))
 	assert(not wat.entered and wat.by == nil and wat.time == Time.hm(11, 0))
 	feed(bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, 0xFF), str(""), time(nil), time(nil))
 	assert(_Obj.trainStatuses.R1.Rem == nil and _Obj.trainStatuses.R1.WAt ~= nil and com.readData.step == "function")

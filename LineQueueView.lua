@@ -1,5 +1,6 @@
 local LineWaitReason = require("lua.core.Enums.LineWaitReason")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
+local Protocol = require("lua.core.Protocol")
 
 ---The text of the trains waiting to go onto the blockades (see `Blockade.queue`), as the tooltips of the blockades and the window
 ---of the lines (see `UITrainList`) show it: each train with where it stands and why it waits.
@@ -81,7 +82,7 @@ function LineQueueView.getLocationText(timetableID)
 	end
 	local name = tile.stationName
 	if name then
-		return tile.stationTrack and string.format("%s, tor %s", name, tile.stationTrack) or name
+		return Protocol.encodeStationTrack(name, tile.stationTrack)
 	end
 	return tostring(tile.trackID)
 end

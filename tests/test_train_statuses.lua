@@ -21,7 +21,7 @@ T.test("the main status is one a train should not be in on its schematic, then o
 	_Obj:setTrainStatus("R1", "WAt", status(TrainWaitReason.TRAIN_IN_FRONT, false, 5))
 	local main, schematic = TrainStatusView.getMainStatus("R1")
 	assert(schematic == "WAt" and main and main.reason == TrainWaitReason.TRAIN_IN_FRONT)
-	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.TRACK_TAKEN, true, 8, "Rembertów t4"))
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.TRACK_TAKEN, true, 8, "Rembertów, tor 4"))
 	main, schematic = TrainStatusView.getMainStatus("R1")
 	assert(schematic == "Rem", "on its schematic first")
 	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.DEPARTURE, true, 8, nil, Time.hm(10, 20)))
@@ -88,7 +88,7 @@ T.test("a line too long for the window is cut at a whole character, with an elli
 	local text, cut = UITrainList.fitText("Rembertów", font, 9)
 	assert(cut and text == "Rember…", text)
 	-- "ó" goes whole, not only its last byte.
-	text = UITrainList.fitText("Rembertów t4", font, 11)
+	text = UITrainList.fitText("Rembertów, tor 4", font, 11)
 	assert(text == "Rembert…", text)
 end)
 
@@ -129,6 +129,14 @@ T.test("the window draws the cells of each line in their columns, in its color, 
 	train.cells = {"R1", "przebiegi ustawione", string.rep("10:00 ", 12)}
 	train:draw({x = 100, y = 20, w = 1260, h = 20})
 	assert(T.printed[7].text:find("…$") and train.tip == "R1: przebiegi ustawione", T.printed[7].text)
+end)
+
+T.test("a reason naming a station track tells the track of the station", function()
+	_Obj = Objects()
+	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Warszawa Rembertów, tor 4")) == "czeka na tor 4 stacji Warszawa Rembertów, zajęty")
+	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Warszawa Rembertów, tor 4")) == "brak wolnej drogi na tor 4 stacji Warszawa Rembertów")
+	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Rem-Sul")) == "brak wolnej drogi do Rem-Sul", "an exit")
+	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Sulejówek")) == "czeka na Sulejówek, zajęty", "a station without a track")
 end)
 
 T.finish()

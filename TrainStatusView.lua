@@ -1,6 +1,7 @@
 local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
 local LineWaitReason = require("lua.core.Enums.LineWaitReason")
 local LineQueueView = require("LineQueueView")
+local Protocol = require("lua.core.Protocol")
 
 ---What the dispatcher of a schematic does with a train, or why the train waits there, as the server has told it (`SET_TRAIN_STATUS`):
 ---whether the train has been on the schematic, the reason, the train, station, track or semaphore it names, the time it gives,
@@ -22,7 +23,7 @@ local REASONS = {
 	[TrainWaitReason.LETS_PASS] = "przepuszcza %s",
 	[TrainWaitReason.OVERTAKING_LATER] = "o przepuszczaniu zdecyduje bliżej stacji",
 	[TrainWaitReason.TRAIN_IN_FRONT] = "przed nim przy wjeździe jest inny pociąg",
-	[TrainWaitReason.TRACK_TAKEN] = "czeka na tor %s, zajęty",
+	[TrainWaitReason.TRACK_TAKEN] = "czeka na %s, zajęty",
 	[TrainWaitReason.BEST_ROUTE] = "czeka na lepszą drogę, zwalnia ją %s",
 	[TrainWaitReason.LEAVING_FIRST] = "najpierw wyjeżdża %s",
 	[TrainWaitReason.WAITS_IN_FRONT] = "czeka przed stacją, brak miejsca do czekania",
@@ -32,6 +33,14 @@ local REASONS = {
 	[TrainWaitReason.RETURN_PENDING] = "czeka na rozkład powrotny o %t",
 	[TrainWaitReason.CANNOT_GO_ON] = "nie może jechać dalej: %s",
 	[TrainWaitReason.CAB_PROBLEM] = "nie można zmienić kabiny",
+}
+
+---What the reasons which name a place say when that place is a station track (see `Protocol.decodeStationTrack()`), with `%t` for the track
+---and `%s` for the station: e.g. "czeka na tor 4 stacji Warszawa Rembertów, zajęty".
+---@type table<TrainWaitReason, string>
+local STATION_TRACK_REASONS = {
+	[TrainWaitReason.TRACK_TAKEN] = "czeka na tor %t stacji %s, zajęty",
+	[TrainWaitReason.NO_ROUTE] = "brak wolnej drogi na tor %t stacji %s",
 }
 
 ---The colors of the statuses in the window of the trains: blue for a train whose routes are set, yellow for one waiting for another train,
@@ -104,7 +113,16 @@ end
 ---@param status ClientTrainStatus The status.
 ---@return string
 function TrainStatusView.getReasonText(timetableID, status)
-	local text = REASONS[status.reason] or "?"
+	local station, track = nil, nil
+	if status.by then
+		station, track = Protocol.decodeStationTrack(status.by)
+	end
+	local text
+	if station and track and STATION_TRACK_REASONS[status.reason] then
+		text = STATION_TRACK_REASONS[status.reason]:gsub("%%s", function() return station end):gsub("%%t", function() return track end)
+		return text
+	end
+	text = REASONS[status.reason] or "?"
 	text = text:gsub("%%s", function() return status.by or "?" end):gsub("%%t", function() return status.time and status.time:str() or "?" end)
 	if status.reason == TrainWaitReason.LINE and status.by then
 		local blockade = _Obj:getBlockade(status.by)
