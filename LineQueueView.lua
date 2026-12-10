@@ -38,24 +38,7 @@ end
 ---@param timetableID string The timetable ID of the train.
 ---@return Tile?, Schematic?
 function LineQueueView.findTrain(timetableID)
-	local consist = {}
-	for i, vehicle in ipairs(_Obj.trainConsists[timetableID] and _Obj.trainConsists[timetableID].vehicles or {}) do
-		consist[vehicle.id] = true
-	end
-	-- The tracks the train is on, the one with its driver first.
-	local trackIDs, driverTrackID = {}, nil
-	for i, trackID in ipairs(_Obj.tracks:getList()) do
-		local track = _Obj.tracks:get(trackID)
-		for vehicleID, _ in pairs(track and track.vehicles or {}) do
-			local vehicle = _Obj:getVehicle(vehicleID)
-			if vehicle and vehicle.timetableID == timetableID then
-				driverTrackID = driverTrackID or trackID
-			end
-			if consist[vehicleID] or vehicle and vehicle.timetableID == timetableID then
-				trackIDs[trackID] = true
-			end
-		end
-	end
+	local trackIDs, driverTrackID = LineQueueView.getTrainTracks(timetableID)
 	local found, foundSchematic, foundRank = nil, nil, math.huge
 	for i, schematic in ipairs(_Project and _Project:getSchematics() or {}) do
 		schematic:forEachTile(function(tile)
@@ -70,6 +53,31 @@ function LineQueueView.findTrain(timetableID)
 		end)
 	end
 	return found, foundSchematic
+end
+
+---Returns the tracks the given train is on, as a set of their IDs in lowercase (as `Objects.tracks` keeps them): the tracks with its driver
+---(see `Vehicle.timetableID`) or with another vehicle of its consist (see `Objects.trainConsists`), and the first track with its driver, if any.
+---@param timetableID string The timetable ID of the train.
+---@return table<string, true>, string?
+function LineQueueView.getTrainTracks(timetableID)
+	local consist = {}
+	for i, vehicle in ipairs(_Obj.trainConsists[timetableID] and _Obj.trainConsists[timetableID].vehicles or {}) do
+		consist[vehicle.id] = true
+	end
+	local trackIDs, driverTrackID = {}, nil
+	for i, trackID in ipairs(_Obj.tracks:getList()) do
+		local track = _Obj.tracks:get(trackID)
+		for vehicleID, _ in pairs(track and track.vehicles or {}) do
+			local vehicle = _Obj:getVehicle(vehicleID)
+			if vehicle and vehicle.timetableID == timetableID then
+				driverTrackID = driverTrackID or trackID
+			end
+			if consist[vehicleID] or vehicle and vehicle.timetableID == timetableID then
+				trackIDs[trackID] = true
+			end
+		end
+	end
+	return trackIDs, driverTrackID
 end
 
 ---Returns where the given train stands, as shown: the station and its track, e.g. `"Warszawa Rembertów, tor 3"`, the track ID, or `"?"`.

@@ -1,6 +1,7 @@
 -- What the dispatchers do with the trains, as the window of the trains and the tooltips of the tracks show it (`TrainStatusView`):
 -- the main status of each train, the trains waiting longest first, and the reasons in Polish.
 local T = dofile("tests/helper.lua")
+---@diagnostic disable: invisible
 local Objects = require("Objects")
 local Time = require("lua.core.Time")
 local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
@@ -137,6 +138,52 @@ T.test("a reason naming a station track tells the track of the station", functio
 	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Warszawa Rembertów, tor 4")) == "brak wolnej drogi na tor 4 stacji Warszawa Rembertów")
 	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Rem-Sul")) == "brak wolnej drogi do Rem-Sul", "an exit")
 	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Sulejówek")) == "czeka na Sulejówek, zajęty", "a station without a track")
+end)
+
+T.test("a train is marked at once for a problem, and for waiting for another train only after it has waited long, never otherwise", function()
+	_Obj = Objects()
+	local C = TrainStatusView.COLORS
+	local wait = TrainStatusView.MARK_AFTER
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.CANNOT_GO_ON, true, 0, "its way out cannot be found"))
+	assert(TrainStatusView.getMarkColor("R1", Time.hm(10, 0)) == C.PROBLEM, "at once")
+	_Obj:setTrainStatus("R2", "Rem", status(TrainWaitReason.LETS_PASS, true, 0, "IC1"))
+	assert(TrainStatusView.getMarkColor("R2", Time.hm(10, 0) + wait - 1) == nil, "not long enough")
+	assert(TrainStatusView.getMarkColor("R2", Time.hm(10, 0) + wait) == C.WAITS_FOR_TRAIN, "long enough")
+	assert(TrainStatusView.getMarkColor("R2", nil) == nil, "the time not known")
+	_Obj:setTrainStatus("R3", "Rem", status(TrainWaitReason.ROUTES_SET, true, 0))
+	_Obj:setTrainStatus("R4", "Rem", status(TrainWaitReason.DEPARTURE, true, 0, nil, Time.hm(10, 1)))
+	assert(TrainStatusView.getMarkColor("R3", Time.hm(12, 0)) == nil and TrainStatusView.getMarkColor("R4", Time.hm(12, 0)) == nil, "never")
+end)
+
+T.test("the tracks of a train marked are its tracks with its driver and its consist, red going before yellow, and their tiles get a frame", function()
+	_Obj = Objects()
+	local C = TrainStatusView.COLORS
+	-- R1 (a problem): its locomotive LOK on T1, its car WAG on T2. R2 (waiting long): its locomotive on T2.
+	for _, id in ipairs({"T1", "T2", "T3"}) do _Obj:addTrack(id) end
+	_Obj:addVehicle("LOK"):setTimetable("R1")
+	_Obj:addVehicle("WAG")
+	_Obj:addVehicle("LOK2"):setTimetable("R2")
+	_Obj:setTrainConsist("R1", {{id = "LOK", reversed = false}, {id = "WAG", reversed = false}})
+	_Obj:assertGetTrack("T1"):incVehicle("LOK")
+	_Obj:assertGetTrack("T2"):incVehicle("WAG")
+	_Obj:assertGetTrack("T2"):incVehicle("LOK2")
+	_Obj:setTrainStatus("R1", "ST", status(TrainWaitReason.CAB_PROBLEM, true, 0))
+	_Obj:setTrainStatus("R2", "ST", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Stacja, tor 2"))
+	local tracks = TrainStatusView.findMarkedTracks(Time.hm(10, 30))
+	assert(tracks.t1 == C.PROBLEM and tracks.t2 == C.PROBLEM and tracks.t3 == nil, "red on the track of both")
+	-- The schematic ST with a tile of each track: the tiles of T1 and T2 get the frames once the marks have been found.
+	local Schematic = require("Schematic")
+	local station = Schematic("Stacja", "ST")
+	station.w, station.h = 3, 1
+	station:fill()
+	for x, id in ipairs({"T1", "T2", "T3"}) do
+		station:assertGetTile(x, 1).trackID = id
+	end
+	_Com = {time = Time.hm(10, 30)}
+	TrainStatusView.updateMarks(1)
+	station:drawFrameTrains()
+	local frame = station:getTileFrameColor(station:assertGetTile(1, 1))
+	assert(frame and frame.border == C.PROBLEM and station:getTileFrameColor(station:assertGetTile(3, 1)) == nil)
 end)
 
 T.finish()

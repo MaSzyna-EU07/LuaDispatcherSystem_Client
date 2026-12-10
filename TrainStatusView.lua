@@ -51,6 +51,16 @@ TrainStatusView.COLORS = {
 	PROBLEM = {1, 0.4, 0.4},
 }
 
+---After how many seconds of the simulation time a train waiting for another train is marked on the schematics, see `:getMarkColor()`.
+TrainStatusView.MARK_AFTER = 5 * 60
+---How often the tracks marked on the schematics are found again, in seconds of real time, see `:updateMarks()`.
+local MARK_REFRESH_TIME = 1
+
+---The tracks marked on the schematics, with their colors, see `:getMarkedTracks()`, and the real time since they have been found last.
+---@type table<string, number[]>
+local markedTracks = {}
+local markTime = math.huge
+
 ---The reasons a train waits for another train.
 ---@type table<TrainWaitReason, true>
 local WAITS_FOR_TRAIN = {
@@ -105,6 +115,60 @@ function TrainStatusView.getColor(timetableID, status)
 		end
 	end
 	return WAITS_FOR_TRAIN[status.reason] and TrainStatusView.COLORS.WAITS_FOR_TRAIN or nil
+end
+
+---Returns the color the given train is marked with on the schematics, or `nil` if it is not marked: its main status (see `:getMainStatus()`)
+---with a problem (red) at once, and its main status of waiting for another train (yellow) once it has waited longer than `MARK_AFTER`
+---by the given simulation time. A train in another status is never marked.
+---@param timetableID string The timetable ID of the train.
+---@param now Time? The current simulation time, if known.
+---@return number[]?
+function TrainStatusView.getMarkColor(timetableID, now)
+	local status = TrainStatusView.getMainStatus(timetableID)
+	local color = status and TrainStatusView.getColor(timetableID, status)
+	if color == TrainStatusView.COLORS.PROBLEM then
+		return color
+	end
+	if color == TrainStatusView.COLORS.WAITS_FOR_TRAIN and status and status.since and now and now:getInt() - status.since:getInt() >= TrainStatusView.MARK_AFTER then
+		return color
+	end
+	return nil
+end
+
+---Returns the tracks to mark on the schematics, keyed by their IDs in lowercase, with their colors: the tracks of each train marked
+---(see `:getMarkColor()`, `LineQueueView.getTrainTracks()`), red going before yellow on a track of two trains.
+---@param now Time? The current simulation time, if known.
+---@return table<string, number[]>
+function TrainStatusView.findMarkedTracks(now)
+	local tracks = {}
+	for i, timetableID in ipairs(_Utils.tableGetSortedKeys(_Obj.trainStatuses)) do
+		local color = TrainStatusView.getMarkColor(timetableID, now)
+		if color then
+			for trackID, _ in pairs(LineQueueView.getTrainTracks(timetableID)) do
+				if tracks[trackID] ~= TrainStatusView.COLORS.PROBLEM then
+					tracks[trackID] = color
+				end
+			end
+		end
+	end
+	return tracks
+end
+
+---Finds the tracks to mark on the schematics again (see `:findMarkedTracks()`) every `MARK_REFRESH_TIME` seconds, and at once the first time,
+---as going through all the trains and their vehicles each frame would take too long.
+---@param dt number Time delta in seconds.
+function TrainStatusView.updateMarks(dt)
+	markTime = markTime + dt
+	if markTime >= MARK_REFRESH_TIME then
+		markTime = 0
+		markedTracks = TrainStatusView.findMarkedTracks(_Com and _Com.time)
+	end
+end
+
+---Returns the tracks marked on the schematics as found last, see `:updateMarks()`.
+---@return table<string, number[]>
+function TrainStatusView.getMarkedTracks()
+	return markedTracks
 end
 
 ---Returns the text of the given status of the given train, in Polish. A train waiting to go onto a blockade gets the reason its queue tells

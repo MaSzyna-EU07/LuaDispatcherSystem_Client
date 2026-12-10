@@ -67,6 +67,8 @@ function Schematic:new(name, shortcut)
 	self.tileHighlights = {}
 	---@type table<Tile, TileColorEntry>
 	self.tileFrameColors = {}
+	---The time the frames of the trains marked pulse by, in seconds, see `:drawFrameTrains()`.
+	self.markPulseTime = 0
 	---@type table<Tile, Tooltip>
 	self.tileTooltips = {}
 	self.tileTooltipsEnabled = false
@@ -101,6 +103,7 @@ function Schematic:update(dt)
 		end
 	end
 	self.railTool:update(dt)
+	self.markPulseTime = self.markPulseTime + dt
 
 	-- Update the tooltip.
 	local hoveredTile = self:getHoveredTile()
@@ -1120,6 +1123,8 @@ end
 ---Draws the Schematic's components.
 function Schematic:draw()
 	self:resetTileFrameColors()
+	-- The trains marked first, so that the frames of the editor go over them.
+	self:drawFrameTrains()
 	self:drawFrameHover()
 	self:drawFrameSelection()
 	self:drawFrameActive()
@@ -1564,6 +1569,24 @@ function Schematic:drawFrameClickable()
 			end
 		end
 	end
+end
+
+---Sets the frame color for the tiles of the tracks of the trains marked (see `TrainStatusView.getMarkedTracks()`): the color of the status
+---of the train, the red one pulsing slowly, once in two seconds, so that a problem is seen.
+---@private
+function Schematic:drawFrameTrains()
+	local marked = TrainStatusView.getMarkedTracks()
+	if not next(marked) then
+		return
+	end
+	local pulse = 0.2 + 0.15 * math.cos(self.markPulseTime * math.pi)
+	self:forEachTile(function(tile)
+		local color = tile.trackID and marked[tile.trackID:lower()]
+		if color then
+			local alpha = color == TrainStatusView.COLORS.PROBLEM and pulse or 0.2
+			self:setTileFrameColor(tile, {border = color, fill = {color[1], color[2], color[3], alpha}})
+		end
+	end)
 end
 
 ---Sets the frame color for the currently hovered tile.

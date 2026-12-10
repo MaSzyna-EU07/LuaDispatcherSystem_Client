@@ -422,6 +422,7 @@ function UI:update(dt)
 	gui:update(dt)
 	self.lineQueues:update(dt)
 	self.trains:update(dt)
+	TrainStatusView.updateMarks(dt)
 end
 
 function UI:draw()
