@@ -28,15 +28,17 @@ local LINE_WIDTH = WIDTH - 1
 
 ---Returns the left edge and the width of each of the given columns, in tiles from the left edge of the line, see `UITrainListColumn`.
 ---@param columns UITrainListColumn[] The columns.
+---@param lineWidth integer? The width of the line, in tiles: the one of this window by default.
 ---@return {x: integer, width: integer}[]
-function UITrainList.getColumnSpans(columns)
+function UITrainList.getColumnSpans(columns, lineWidth)
+	lineWidth = lineWidth or LINE_WIDTH
 	local fixed = 0
 	for i, column in ipairs(columns) do
 		fixed = fixed + (column.width or 0)
 	end
 	local spans, x = {}, 0
 	for i, column in ipairs(columns) do
-		local width = column.width or math.max(LINE_WIDTH - fixed, 1)
+		local width = column.width or math.max(lineWidth - fixed, 1)
 		spans[i] = {x = x, width = width}
 		x = x + width
 	end
@@ -74,12 +76,12 @@ end
 ---@field headerColor number[]?
 ---@field draw fun(this: UITrainListEntry, pos: table)
 
----Draws a line of the list, see `UITrainListLine`: its background as a button, the accent color for a header, and its cells from the left
+---Draws a line of a list, see `UITrainListLine`, also of another window (see `UITimetableEditor`): its background as a button, the accent color for a header, and its cells from the left
 ---of their columns, or the whole text of a header across the line, in its color, each cut to fit, with the whole text of the line
 ---shown when hovering over it if anything has been cut.
 ---@param this UITrainListEntry The entry of the line.
 ---@param pos table The position of the entry.
-local function drawLine(this, pos)
+function UITrainList.drawLine(this, pos)
 	local selected = this.parent and this.value == this.parent.value
 	if this == this.Gspot.mousein then
 		love.graphics.setColor(selected and this.style.focus or this.style.hilite)
@@ -175,7 +177,7 @@ function UITrainList:refresh()
 			entry.spans[j] = {x = span.x * self.ui.U, width = span.width * self.ui.U}
 		end
 		entry.headerColor = line.header and self.ui.accentColor or nil
-		entry.draw = drawLine
+		entry.draw = UITrainList.drawLine
 	end
 end
 

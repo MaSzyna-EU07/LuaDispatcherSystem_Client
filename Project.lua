@@ -1,6 +1,7 @@
 local class = require "lua.core.class"
 local Schematic = require("Schematic")
 local ProjectMigration = require("lua.core.ProjectMigration")
+local TimetableFile = require("lua.core.TimetableFile")
 
 ---@class Project : Class
 ---@overload fun(): Project
@@ -24,6 +25,11 @@ function Project:new()
 	---The text of that file as exported to the server last, see `:exportTimetables()`.
 	---@type string?
 	self.exportedTimetables = nil
+	---Whether the timetables have been changed in the editor (see `UITimetableEditor`) since they have been saved last.
+	self.timetablesUnsaved = false
+	---The text of the file of the timetables as saved from the editor last, see `:saveTimetables()`.
+	---@type string?
+	self.savedTimetables = nil
 
 	self:updateSchematicLists()
 end
@@ -93,7 +99,8 @@ function Project:loadTimetables()
 	end
 end
 
----Copies the file of the timetables of this project to the server, if it has changed since it has been copied last, and reads it again.
+---Copies the file of the timetables of this project to the server, if it has changed since it has been copied last, and reads it again
+---if it has been changed outside the editor: not saved from it, and with no changes of the editor not saved yet, which would be lost.
 ---Nothing is done without the simulator directory or without the file.
 function Project:exportTimetables()
 	local path = self:getTimetablesPath()
@@ -104,7 +111,9 @@ function Project:exportTimetables()
 	end
 	_Utils.saveFile(serverPath, text)
 	self.exportedTimetables = text
-	self:loadTimetables()
+	if not self.timetablesUnsaved and text ~= self.savedTimetables then
+		self:loadTimetables()
+	end
 	_Notifications:post("Wyeksportowano rozkłady!")
 end
 
@@ -339,6 +348,12 @@ function Project:isUnsaved()
 	return self.unsaved
 end
 
+---Marks the timetables of this project as changed in the editor, and so this project as unsaved, see `:save()`.
+function Project:markTimetablesUnsaved()
+	self.timetablesUnsaved = true
+	self:markUnsaved()
+end
+
 ---Marks this project as unsaved and unsynced.
 function Project:markUnsaved()
 	self.unsaved = true
@@ -382,8 +397,22 @@ function Project:save(name)
 	end
 	self.unsaved = false
 	_Utils.saveJson(assert(self:getSavePath()), self:serialize())
+	self:saveTimetables()
 	_Notifications:post("Zapisano projekt!")
 	_UI.topPane:update()
+end
+
+---Saves the timetables of this project to their file (see `:getTimetablesPath()`), if they have been changed in the editor, in a fixed order,
+---so that the file changes only where they have changed (see `TimetableFile.encode()`).
+function Project:saveTimetables()
+	local path = self:getTimetablesPath()
+	if not self.timetablesUnsaved or not self.timetables or not path then
+		return
+	end
+	local text = TimetableFile.encode(self.timetables)
+	_Utils.saveFile(path, text)
+	self.savedTimetables = text
+	self.timetablesUnsaved = false
 end
 
 ---Exports this project to the simulator directory under the current name.
@@ -417,6 +446,8 @@ function Project:load(name)
 	end
 	self:deserialize(data)
 	self.exportedTimetables = nil
+	self.savedTimetables = nil
+	self.timetablesUnsaved = false
 	self:loadTimetables()
 	self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
 	self:resetStateFlags()

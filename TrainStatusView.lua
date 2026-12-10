@@ -2,6 +2,7 @@ local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
 local LineWaitReason = require("lua.core.Enums.LineWaitReason")
 local LineQueueView = require("LineQueueView")
 local Protocol = require("lua.core.Protocol")
+local TimetableFile = require("lua.core.TimetableFile")
 
 ---What the dispatcher of a schematic does with a train, or why the train waits there, as the server has told it (`SET_TRAIN_STATUS`):
 ---whether the train has been on the schematic, the reason, the train, station, track or semaphore it names, the time it gives,
@@ -257,7 +258,7 @@ function TrainStatusView.getCirculation(timetableID)
 			if number == timetableID then
 				local next = numbers[j + 1]
 				local nextData = next and timetables[next]
-				return tostring(circulation.id), next, nextData and nextData.start and tostring(nextData.start) or nil
+				return tostring(circulation.id), next, nextData and nextData.start and TimetableFile.formatStart(nextData.start) or nil
 			end
 		end
 	end

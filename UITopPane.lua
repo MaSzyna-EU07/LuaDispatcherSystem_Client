@@ -17,7 +17,9 @@ function UITopPane:new(ui)
 	lines.tip = "Pokaż listę pociągów czekających na wyjazd na szlak."
 	local trains = self.ui:addButton("top", "bTrains", "Pociągi", 20, 0, 4, 1, self.ui, self.ui.showTrains)
 	trains.tip = "Pokaż listę wszystkich pociągów."
-	self.projectLabel = self.ui:addLabel("top", "lProject", "", 24, 0, 20, 1)
+	local timetables = self.ui:addButton("top", "bTimetables", "Rozkłady", 24, 0, 4, 1, self.ui, self.ui.showTimetables)
+	timetables.tip = "Edytuj rozkłady jazdy i obiegi pociągów projektu."
+	self.projectLabel = self.ui:addLabel("top", "lProject", "", 28, 0, 20, 1)
 
 	self:update()
 end

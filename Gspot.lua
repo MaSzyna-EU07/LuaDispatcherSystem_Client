@@ -388,7 +388,11 @@ Gspot.rem = function(this, element)
 	if element == this.mousein then this.mousein = nil end
 	if element == this.drag then this.drag = nil end
 	if element == this.focus then this:unfocus() end
-	return table.remove(this.elements, this.getindex(this.elements, element))
+	-- An element removed already, e.g. a child removed with its parent before: `table.remove()` without the index would remove the last element.
+	local index = this.getindex(this.elements, element)
+	if index then
+		return table.remove(this.elements, index)
+	end
 end
 
 Gspot.setfocus = function(this, element)
@@ -675,7 +679,10 @@ Gspot.util = {
 
 	remchild = function(this, child)
 		child.pos = child:getpos()
-		table.remove(this.children, this.Gspot.getindex(this.children, child))
+		local index = this.Gspot.getindex(this.children, child)
+		if index then
+			table.remove(this.children, index)
+		end
 		child.parent = nil
 		setmetatable(child.style, {__index = this.Gspot.style})
 	end,
