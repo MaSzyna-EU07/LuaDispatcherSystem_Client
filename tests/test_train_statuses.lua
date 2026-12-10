@@ -42,7 +42,7 @@ T.test("the window shows the trains waiting longest first, then the ones in a st
 	assert(#lines == 3 and lines[1].timetableID == "T3" and lines[2].timetableID == "R2" and lines[3].timetableID == "A1")
 	assert(lines[1].text == "T3, ?: WWT: zmiana kabiny do 10:07, od 10:04", lines[1].text)
 	assert(lines[2].text == "R2 (R), ?: Rem: przepuszcza IC1, od 10:10", lines[2].text)
-	assert(table.concat(assert(lines[2].cells), "|") == "R2|R|?|Rem|przepuszcza IC1|10:10", table.concat(lines[2].cells or {}, "|"))
+	assert(table.concat(assert(lines[2].cells), "|") == "R2|R|?|Rem|przepuszcza IC1|10:10|", table.concat(lines[2].cells or {}, "|"))
 	assert(#TrainStatusView.COLUMNS == #lines[2].cells, "a cell for each column")
 	_Obj = Objects()
 	assert(#TrainStatusView.getWindowLines() == 1 and TrainStatusView.getWindowLines()[1].timetableID == nil, "no train")
@@ -184,6 +184,45 @@ T.test("the tracks of a train marked are its tracks with its driver and its cons
 	station:drawFrameTrains()
 	local frame = station:getTileFrameColor(station:assertGetTile(1, 1))
 	assert(frame and frame.border == C.PROBLEM and station:getTileFrameColor(station:assertGetTile(3, 1)) == nil)
+end)
+
+T.test("a train of a circulation of the timetables of the project shows the timetable coming next, or that it is the last one", function()
+	_Obj = Objects()
+	local previous = _Project
+	_Project = {getSchematics = function() return {} end, timetables = {timetables = {R2 = {start = "10:10"}, R3 = {start = "06:00+1"}},
+		circulations = {{id = "C1", timetables = {"R1", "R2", "R3"}}}}}
+	local circulation, next, start = TrainStatusView.getCirculation("R1")
+	assert(circulation == "C1" and next == "R2" and start == "10:10")
+	assert(TrainStatusView.getNextText("R2") == "R3 06:00+1" and TrainStatusView.getNextText("R3") == "koniec" and TrainStatusView.getNextText("X9") == "")
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.ARRIVING, true, 0, "A"))
+	local lines = TrainStatusView.getTooltipLines("R1")
+	assert(lines[#lines] == "  obieg C1, dalej R2 o 10:10", tostring(lines[#lines]))
+	assert(TrainStatusView.getWindowLines()[1].cells[7] == "R2 10:10")
+	_Project = previous
+end)
+
+T.test("the file of the timetables is copied to the server when it has changed, and read again", function()
+	local Project = require("Project")
+	local project = Project()
+	local dir = os.tmpname()
+	os.remove(dir)
+	local localPath, serverPath = dir .. "_local.json", dir .. "_server.json"
+	project.getTimetablesPath = function() return localPath end
+	project.getServerTimetablesPath = function() return serverPath end
+	local previous = _Settings
+	_Settings = {simPath = "/"}
+	_Utils.saveFile(localPath, '{"version": 1, "timetables": {}, "circulations": [{"id": "C1", "timetables": []}]}')
+	project:exportTimetables()
+	assert(_Utils.loadFile(serverPath) == _Utils.loadFile(localPath) and project.timetables and project.timetables.circulations[1].id == "C1")
+	os.remove(serverPath)
+	project:exportTimetables()
+	assert(_Utils.loadFile(serverPath) == nil, "not copied again while it is the same")
+	_Utils.saveFile(localPath, '{"version": 1, "timetables": {}, "circulations": []}')
+	project:exportTimetables()
+	assert(_Utils.loadFile(serverPath) and #project.timetables.circulations == 0, "changed: copied")
+	os.remove(localPath)
+	os.remove(serverPath)
+	_Settings = previous
 end)
 
 T.finish()

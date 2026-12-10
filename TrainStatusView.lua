@@ -237,7 +237,44 @@ TrainStatusView.COLUMNS = {
 	{title = "Schemat", width = 4},
 	{title = "Stan"},
 	{title = "Od", width = 3},
+	{title = "Dalej", width = 7},
 }
+
+---Returns the circulation of the given train in the timetables of the project (see `Project.timetables`), and the timetable which comes after
+---the given one in it with its start, e.g. `"C1", "R2", "10:10"`, or `nil` if the train is of no circulation. The next timetable is `nil`
+---for the last one of the circulation.
+---@param timetableID string The timetable ID of the train.
+---@return string?, string?, string?
+function TrainStatusView.getCirculation(timetableID)
+	local data = _Project and _Project.timetables
+	if not data then
+		return nil
+	end
+	local timetables = type(data.timetables) == "table" and data.timetables or {}
+	for i, circulation in ipairs(type(data.circulations) == "table" and data.circulations or {}) do
+		local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+		for j, number in ipairs(numbers) do
+			if number == timetableID then
+				local next = numbers[j + 1]
+				local nextData = next and timetables[next]
+				return tostring(circulation.id), next, nextData and nextData.start and tostring(nextData.start) or nil
+			end
+		end
+	end
+	return nil
+end
+
+---Returns the text of the timetable which comes after the given one in its circulation, e.g. `"R2 10:10"`, `"koniec"` for the last one,
+---or an empty text for a train of no circulation, see `:getCirculation()`.
+---@param timetableID string The timetable ID of the train.
+---@return string
+function TrainStatusView.getNextText(timetableID)
+	local circulation, next, start = TrainStatusView.getCirculation(timetableID)
+	if not circulation then
+		return ""
+	end
+	return next and string.format("%s %s", next, start or "?") or "koniec"
+end
 
 ---Returns the lines of the window of the trains: a line for each train with a status, with its cells (see `TrainStatusView.COLUMNS`), with its number and category, where it stands
 ---and its main status (see `:getMainStatus()`), the trains in a status they should not be in first, the ones waiting longest first,
@@ -276,6 +313,7 @@ function TrainStatusView.getWindowLines()
 					schematic,
 					TrainStatusView.getReasonText(timetableID, status),
 					status.since and status.since:str() or "",
+					TrainStatusView.getNextText(timetableID),
 				},
 				timetableID = timetableID,
 				color = TrainStatusView.getColor(timetableID, status),
@@ -296,6 +334,10 @@ function TrainStatusView.getTooltipLines(timetableID)
 	local statuses = _Obj.trainStatuses[timetableID] or {}
 	for i, schematic in ipairs(_Utils.tableGetSortedKeys(statuses)) do
 		table.insert(lines, "  " .. TrainStatusView.getStatusText(timetableID, schematic, statuses[schematic]))
+	end
+	local circulation, next, start = TrainStatusView.getCirculation(timetableID)
+	if circulation then
+		table.insert(lines, next and string.format("  obieg %s, dalej %s o %s", circulation, next, start or "?") or string.format("  obieg %s, ostatni rozkład", circulation))
 	end
 	if #lines > 0 then
 		table.insert(lines, 1, string.format("Pociąg %s:", timetableID))

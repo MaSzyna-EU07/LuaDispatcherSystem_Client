@@ -17,6 +17,13 @@ function Project:new()
 	self.schematicIndex = {}
 	---@type table<string, Schematic>
 	self.schematics = {}
+	---The timetables and the circulations of the trains of this project, from the file next to it (see `:getTimetablesPath()`), if there is one:
+	---`{version, timetables, circulations, trainsets}`, as the server takes them (see `Circulations` of the server).
+	---@type table?
+	self.timetables = nil
+	---The text of that file as exported to the server last, see `:exportTimetables()`.
+	---@type string?
+	self.exportedTimetables = nil
 
 	self:updateSchematicLists()
 end
@@ -49,6 +56,56 @@ function Project:getServerSavePath()
 		return
 	end
 	return _Settings.simPath .. "scenery/luascript/" .. self.name .. ".json"
+end
+
+---Returns the path to the file of the timetables and circulations of this project, e.g. `projects/lk2dev_timetables.json`,
+---or `nil` if the project is unnamed. The file is written by hand, until there is an editor of the timetables.
+---@return string?
+function Project:getTimetablesPath()
+	if not self.name then
+		return
+	end
+	return "projects/" .. self.name .. "_timetables.json"
+end
+
+---Returns the path to the file of the timetables of this project on the server side, or `nil` if the project is unnamed.
+---@return string?
+function Project:getServerTimetablesPath()
+	if not self.name then
+		return
+	end
+	return _Settings.simPath .. "scenery/luascript/" .. self.name .. "_timetables.json"
+end
+
+---Reads the file of the timetables of this project again (see `timetables`). A file which cannot be read is told, and leaves no timetables.
+function Project:loadTimetables()
+	local path = self:getTimetablesPath()
+	local text = path and _Utils.loadFile(path)
+	self.timetables = nil
+	if not text then
+		return
+	end
+	local success, data = pcall(_Utils.decodeJson, text, path)
+	if success and type(data) == "table" then
+		self.timetables = data
+	else
+		_Notifications:post("Nie można odczytać pliku rozkładów: " .. tostring(path), NotificationColor.RED)
+	end
+end
+
+---Copies the file of the timetables of this project to the server, if it has changed since it has been copied last, and reads it again.
+---Nothing is done without the simulator directory or without the file.
+function Project:exportTimetables()
+	local path = self:getTimetablesPath()
+	local text = path and _Utils.loadFile(path)
+	local serverPath = self:getServerTimetablesPath()
+	if not _Settings.simPath or not text or not serverPath or text == self.exportedTimetables then
+		return
+	end
+	_Utils.saveFile(serverPath, text)
+	self.exportedTimetables = text
+	self:loadTimetables()
+	_Notifications:post("Wyeksportowano rozkłady!")
 end
 
 ---Returns the schematic by its shortcut, or `nil` if it doesn't exist.
@@ -295,11 +352,12 @@ function Project:isSynced()
 	return self.synced
 end
 
----Exports this project if it is currently not synchronized with the server.
+---Exports this project if it is currently not synchronized with the server, and its timetables if they have changed (see `:exportTimetables()`).
 function Project:sync()
 	if not self.synced then
 		self:export()
 	end
+	self:exportTimetables()
 end
 
 ---Returns `true` if the project is unsaved and the user did not choose "don't save" yet.
@@ -358,6 +416,8 @@ function Project:load(name)
 		return
 	end
 	self:deserialize(data)
+	self.exportedTimetables = nil
+	self:loadTimetables()
 	self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
 	self:resetStateFlags()
 	_UI.topPane:update()
