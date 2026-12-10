@@ -376,6 +376,34 @@ local COM_FUNCTIONS = {
 			_Obj:setTrainConsist(timetableID, vehicles, Protocol.decodeOptionalNumber(params.length))
 		end,
 	},
+	-- What the dispatcher of a schematic does with a train, or why the train waits there (since protocol 5.19), see `TrainWaitReason`.
+	-- No reason means that the train is no longer handled there.
+	[Protocol.Op.SET_TRAIN_STATUS] = {
+		name = "setTrainStatus",
+		params = {
+			{name = "timetableID", type = "int", bytes = 2},
+			{name = "schematic", type = "string"},
+			{name = "entered", type = "int", bytes = 1},
+			{name = "reason", type = "int", bytes = 1},
+			{name = "by", type = "string"},
+			{name = "time", type = "time"},
+			{name = "since", type = "time"}
+		},
+		handle = function(com, params)
+			local timetableID = com.ids.timetables[params.timetableID]
+			if not timetableID then
+				return
+			end
+			local reason = Protocol.decodeOptionalEnum(params.reason)
+			_Obj:setTrainStatus(timetableID, params.schematic, reason and {
+				entered = params.entered == 1,
+				reason = reason,
+				by = params.by ~= "" and params.by or nil,
+				time = params.time,
+				since = params.since,
+			} or nil)
+		end,
+	},
 	-- What the server has got from the simulator and told it (since protocol 5.4), to replay a session outside the simulator.
 	-- The client does not need it, so it is only read. These messages are many, so they are left out of the log.
 	[Protocol.Op.SIM_EVENT] = {

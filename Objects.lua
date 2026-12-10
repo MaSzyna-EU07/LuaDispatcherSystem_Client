@@ -31,6 +31,10 @@ function Objects:new()
 	---of the train to the other, each marked if it is turned the other way, and the length of the train in metres, if known.
 	---@type table<string, {vehicles: {id: string, reversed: boolean}[], length: number?}>
 	self.trainConsists = {}
+	---What the dispatcher of each schematic does with each train, or why the train waits there, as the server has told it
+	---(see `SET_TRAIN_STATUS`), keyed by the timetable ID of the train and the shortcut of the schematic.
+	---@type table<string, table<string, ClientTrainStatus>>
+	self.trainStatuses = {}
 end
 
 ---Removes all data from the simulation.
@@ -42,6 +46,19 @@ function Objects:clear()
 	self.semaphores:clear()
 	self.vehicles:clear()
 	self.trainConsists = {}
+	self.trainStatuses = {}
+end
+
+---Sets what the dispatcher of the given schematic does with the given train, see `trainStatuses`, or forgets it.
+---@param timetableID string The timetable ID of the train.
+---@param schematic string The shortcut of the schematic.
+---@param status ClientTrainStatus? The status, or `nil` if the train is no longer handled there.
+function Objects:setTrainStatus(timetableID, schematic, status)
+	self.trainStatuses[timetableID] = self.trainStatuses[timetableID] or {}
+	self.trainStatuses[timetableID][schematic] = status
+	if not next(self.trainStatuses[timetableID]) then
+		self.trainStatuses[timetableID] = nil
+	end
 end
 
 ---Sets the consist of the given train, see `trainConsists`.

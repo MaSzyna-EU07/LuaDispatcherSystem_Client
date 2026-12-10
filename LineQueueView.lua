@@ -2,7 +2,7 @@ local LineWaitReason = require("lua.core.Enums.LineWaitReason")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 
 ---The text of the trains waiting to go onto the blockades (see `Blockade.queue`), as the tooltips of the blockades and the window
----of the lines (see `UILineQueues`) show it: each train with where it stands and why it waits.
+---of the lines (see `UITrainList`) show it: each train with where it stands and why it waits.
 local LineQueueView = {}
 
 ---What each reason says, with `%s` for the train or the station it names.
@@ -71,7 +71,7 @@ function LineQueueView.findTrain(timetableID)
 	return found, foundSchematic
 end
 
----Returns where the given train stands, as shown: the station and its track, e.g. `"Warszawa Rembertów t3"`, the track ID, or `"?"`.
+---Returns where the given train stands, as shown: the station and its track, e.g. `"Warszawa Rembertów, tor 3"`, the track ID, or `"?"`.
 ---@param timetableID string The timetable ID of the train.
 ---@return string
 function LineQueueView.getLocationText(timetableID)
@@ -81,7 +81,7 @@ function LineQueueView.getLocationText(timetableID)
 	end
 	local name = tile.stationName
 	if name then
-		return tile.stationTrack and string.format("%s t%s", name, tile.stationTrack) or name
+		return tile.stationTrack and string.format("%s, tor %s", name, tile.stationTrack) or name
 	end
 	return tostring(tile.trackID)
 end
@@ -117,6 +117,46 @@ end
 function LineQueueView.getBlockadeText(blockade)
 	local direction = blockade.direction == BlockadeDirection.FORWARD and "P" or blockade.direction == BlockadeDirection.BACKWARD and "N" or "X"
 	return string.format("Blokada %s, kierunek %s%s", blockade.id, direction, blockade.closed and ", tor zamknięty" or "")
+end
+
+---The columns of the window of the lines, see `LineQueueView.getWindowLines()`.
+---@type UITrainListColumn[]
+LineQueueView.COLUMNS = {
+	{title = "Pociąg", width = 7},
+	{title = "Kat.", width = 3},
+	{title = "Kier.", width = 3},
+	{title = "Od", width = 3},
+	{title = "Położenie", width = 13},
+	{title = "Przyczyna"},
+}
+
+---Returns the lines of the window of the lines: a header for each blockade with trains waiting, and a line for each of the trains,
+---with its timetable ID and its cells (see `LineQueueView.COLUMNS`), or a single line if no train waits.
+---@return UITrainListLine[]
+function LineQueueView.getWindowLines()
+	local lines = {}
+	for i, blockade in ipairs(LineQueueView.getBlockadesWithQueues()) do
+		table.insert(lines, {text = LineQueueView.getBlockadeText(blockade), header = true})
+		for j, entry in ipairs(blockade.queue) do
+			local timetable = _Obj:getTimetable(entry.timetableID)
+			table.insert(lines, {
+				text = "    " .. LineQueueView.getEntryText(entry),
+				cells = {
+					entry.timetableID,
+					timetable and timetable.category or "",
+					entry.direction == BlockadeDirection.BACKWARD and "N" or "P",
+					entry.since and entry.since:str() or "",
+					LineQueueView.getLocationText(entry.timetableID),
+					LineQueueView.getReasonText(entry),
+				},
+				timetableID = entry.timetableID,
+			})
+		end
+	end
+	if #lines == 0 then
+		table.insert(lines, {text = "Żaden pociąg nie czeka na wjazd na szlak."})
+	end
+	return lines
 end
 
 return LineQueueView

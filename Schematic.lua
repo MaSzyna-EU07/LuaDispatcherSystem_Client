@@ -9,6 +9,7 @@ local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 local TimetableStopState = require("lua.core.Enums.TimetableStopState")
 local Protocol = require("lua.core.Protocol")
 local LineQueueView = require("LineQueueView")
+local TrainStatusView = require("TrainStatusView")
 
 ---Colors of the station timetable rows, depending on the state of the train's stop at that station.
 ---@type table<TimetableStopState, [number, number, number]>
@@ -673,6 +674,11 @@ function Schematic:getTileTooltip(tile)
 			end
 			for i, line in ipairs(self:getConsistLines(_Utils.tableGetSortedKeys(track.vehicles))) do
 				table.insert(lines, line)
+			end
+			for i, timetableID in ipairs(self:getTrainsOnTrack(track)) do
+				for j, line in ipairs(TrainStatusView.getTooltipLines(timetableID)) do
+					table.insert(lines, line)
+				end
 			end
 		end
 	end
@@ -1371,6 +1377,25 @@ function Schematic:getConsistLines(vehicleIDs)
 		end
 	end
 	return lines
+end
+
+---Returns the timetable IDs of the trains with vehicles on the given track, in alphabetical order: the train of each vehicle with a driver,
+---and the trains whose consists hold the other vehicles (see `Objects:getTrainsOfVehicle()`).
+---@private
+---@param track Track The track.
+---@return string[]
+function Schematic:getTrainsOnTrack(track)
+	local found = {}
+	for vehicleID, _ in pairs(track.vehicles) do
+		local vehicle = _Obj:getVehicle(vehicleID)
+		if vehicle and vehicle.timetableID then
+			found[vehicle.timetableID] = true
+		end
+		for i, timetableID in ipairs(_Obj:getTrainsOfVehicle(vehicleID)) do
+			found[timetableID] = true
+		end
+	end
+	return _Utils.tableGetSortedKeys(found)
 end
 
 ---Returns the text of the driver's cabs of the given vehicle of a consist, towards the front (`<`) and the rear (`>`) of the train,

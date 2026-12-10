@@ -3,7 +3,9 @@ local class = require "lua.core.class"
 local gui = require("Gspot")
 local UIProjectList = require("UIProjectList")
 local UISchematicList = require("UISchematicList")
-local UILineQueues = require("UILineQueues")
+local UITrainList = require("UITrainList")
+local LineQueueView = require("LineQueueView")
+local TrainStatusView = require("TrainStatusView")
 local UIDialog = require("UIDialog")
 local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
@@ -323,7 +325,8 @@ function UI:setup()
 
 	self.projectList = UIProjectList(self)
 	self.schematicList = UISchematicList(self)
-	self.lineQueues = UILineQueues(self)
+	self.lineQueues = UITrainList(self, "lq", "Lista szlaków i pociągów czekających na wjazd", LineQueueView.COLUMNS, LineQueueView.getWindowLines)
+	self.trains = UITrainList(self, "tr", "Lista pociągów - Najdłużej czekające na górze", TrainStatusView.COLUMNS, TrainStatusView.getWindowLines)
 	self.dialog = UIDialog(self)
 	self.topPane = UITopPane(self)
 	self.rightPane = UIRightPane(self)
@@ -340,6 +343,7 @@ function UI:hideWindows()
 	self.projectList:hide()
 	self.schematicList:hide()
 	self.lineQueues:hide()
+	self.trains:hide()
 	self.dialog:hide()
 end
 
@@ -353,10 +357,16 @@ function UI:showSchematicList()
 	self.schematicList:show()
 end
 
----Shows the window of the lines, see `UILineQueues`.
+---Shows the window of the lines, see `LineQueueView`.
 function UI:showLineQueues()
 	self:hideWindows()
 	self.lineQueues:show()
+end
+
+---Shows the window of the trains, see `TrainStatusView`.
+function UI:showTrains()
+	self:hideWindows()
+	self.trains:show()
 end
 
 ---Shows a dialog over the other windows, see `UIDialog:show()`.
@@ -411,6 +421,7 @@ end
 function UI:update(dt)
 	gui:update(dt)
 	self.lineQueues:update(dt)
+	self.trains:update(dt)
 end
 
 function UI:draw()

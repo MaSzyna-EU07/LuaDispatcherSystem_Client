@@ -1,0 +1,134 @@
+-- What the dispatchers do with the trains, as the window of the trains and the tooltips of the tracks show it (`TrainStatusView`):
+-- the main status of each train, the trains waiting longest first, and the reasons in Polish.
+local T = dofile("tests/helper.lua")
+local Objects = require("Objects")
+local Time = require("lua.core.Time")
+local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
+local LineWaitReason = require("lua.core.Enums.LineWaitReason")
+local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
+local TrainStatusView = require("TrainStatusView")
+_Project = {getSchematics = function() return {} end}
+
+---Returns a status with the given fields, since the given minute after 10:00.
+local function status(reason, entered, minute, by, time)
+	return {reason = reason, entered = entered, since = Time.hm(10, minute), by = by, time = time}
+end
+
+T.test("the main status is one a train should not be in on its schematic, then on another one, then a status on its schematic", function()
+	_Obj = Objects()
+	-- R1 is on Rem, with its routes set, and the next station WAt holds it already.
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.ROUTES_SET, true, 0))
+	_Obj:setTrainStatus("R1", "WAt", status(TrainWaitReason.TRAIN_IN_FRONT, false, 5))
+	local main, schematic = TrainStatusView.getMainStatus("R1")
+	assert(schematic == "WAt" and main and main.reason == TrainWaitReason.TRAIN_IN_FRONT)
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.TRACK_TAKEN, true, 8, "Rembertów t4"))
+	main, schematic = TrainStatusView.getMainStatus("R1")
+	assert(schematic == "Rem", "on its schematic first")
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.DEPARTURE, true, 8, nil, Time.hm(10, 20)))
+	_Obj:setTrainStatus("R1", "WAt", nil)
+	main, schematic = TrainStatusView.getMainStatus("R1")
+	assert(schematic == "Rem" and main and TrainStatusView.getReasonText("R1", main) == "odjazd o 10:20")
+	assert(TrainStatusView.getMainStatus("R9") == nil)
+end)
+
+T.test("the window shows the trains waiting longest first, then the ones in a status they should be in, by their numbers", function()
+	_Obj = Objects()
+	_Obj:addTimetable("R2"):setHeader("R", nil, nil)
+	_Obj:setTrainStatus("A1", "Sul", status(TrainWaitReason.ROUTES_SET, true, 0))
+	_Obj:setTrainStatus("R2", "Rem", status(TrainWaitReason.LETS_PASS, true, 10, "IC1"))
+	_Obj:setTrainStatus("T3", "WWT", status(TrainWaitReason.CAB_CHANGE, true, 4, nil, Time.hm(10, 7)))
+	local lines = TrainStatusView.getWindowLines()
+	assert(#lines == 3 and lines[1].timetableID == "T3" and lines[2].timetableID == "R2" and lines[3].timetableID == "A1")
+	assert(lines[1].text == "T3, ?: WWT: zmiana kabiny do 10:07, od 10:04", lines[1].text)
+	assert(lines[2].text == "R2 (R), ?: Rem: przepuszcza IC1, od 10:10", lines[2].text)
+	assert(table.concat(assert(lines[2].cells), "|") == "R2|R|?|Rem|przepuszcza IC1|10:10", table.concat(lines[2].cells or {}, "|"))
+	assert(#TrainStatusView.COLUMNS == #lines[2].cells, "a cell for each column")
+	_Obj = Objects()
+	assert(#TrainStatusView.getWindowLines() == 1 and TrainStatusView.getWindowLines()[1].timetableID == nil, "no train")
+end)
+
+T.test("a train waiting for a line tells the reason of its queue, and the tooltip lists its status on each schematic", function()
+	_Obj = Objects()
+	local blockade = _Obj:addBlockade("Sul-Rem", {})
+	blockade:setQueue({{timetableID = "TM1", direction = BlockadeDirection.BACKWARD, ready = false, reason = LineWaitReason.NO_ROOM_AHEAD, by = "Warszawa Rembertów"}})
+	local line = status(TrainWaitReason.LINE, true, 0, "Sul-Rem")
+	assert(TrainStatusView.getReasonText("TM1", line) == "czeka na szlak Sul-Rem: brak miejsca do czekania w stacji Warszawa Rembertów")
+	assert(TrainStatusView.getReasonText("X9", line) == "czeka na szlak Sul-Rem", "not in its queue")
+	_Obj:setTrainStatus("TM1", "WWT", line)
+	_Obj:setTrainStatus("TM1", "Rem", status(TrainWaitReason.ARRIVING, false, 1, "Warszawa Rembertów"))
+	local lines = TrainStatusView.getTooltipLines("TM1")
+	assert(#lines == 3 and lines[1] == "Pociąg TM1:" and lines[2] == "  Rem: dojeżdża do stacji Warszawa Rembertów, od 10:01", lines[2])
+	assert(#TrainStatusView.getTooltipLines("X9") == 0)
+	for name, reason in pairs(TrainWaitReason) do
+		assert(not TrainStatusView.getReasonText("X9", {reason = reason, entered = true}):find("^%?"), "no text for " .. name)
+	end
+end)
+
+T.test("the statuses are colored: blue for the routes set, yellow for waiting for another train, red for a problem", function()
+	_Obj = Objects()
+	local C = TrainStatusView.COLORS
+	assert(TrainStatusView.getColor("R1", status(TrainWaitReason.ROUTES_SET, true, 0)) == C.ROUTES_SET)
+	assert(TrainStatusView.getColor("R1", status(TrainWaitReason.LETS_PASS, true, 0, "IC1")) == C.WAITS_FOR_TRAIN)
+	assert(TrainStatusView.getColor("R1", status(TrainWaitReason.CANNOT_GO_ON, true, 0, "its way out cannot be found")) == C.PROBLEM)
+	assert(TrainStatusView.getColor("R1", status(TrainWaitReason.DEPARTURE, true, 0)) == nil, "as the other text")
+	-- A train waiting for a closed line may be stuck there.
+	local blockade = _Obj:addBlockade("B", {})
+	blockade:setQueue({{timetableID = "R1", direction = BlockadeDirection.FORWARD, ready = true, reason = LineWaitReason.CLOSED}})
+	assert(TrainStatusView.getColor("R1", status(TrainWaitReason.LINE, true, 0, "B")) == C.PROBLEM)
+	assert(TrainStatusView.getColor("R2", status(TrainWaitReason.LINE, true, 0, "B")) == C.WAITS_FOR_TRAIN)
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.ROUTES_SET, true, 0))
+	assert(TrainStatusView.getWindowLines()[1].color == C.ROUTES_SET)
+end)
+
+T.test("a line too long for the window is cut at a whole character, with an ellipsis", function()
+	local UITrainList = require("UITrainList")
+	-- Each byte takes 1 pixel: "ó" takes 2, and "…" takes 3.
+	local font = {getWidth = function(_, text) return #text end}
+	assert(select(2, UITrainList.fitText("Rembertów", font, 10)) == false, "it fits")
+	local text, cut = UITrainList.fitText("Rembertów", font, 9)
+	assert(cut and text == "Rember…", text)
+	-- "ó" goes whole, not only its last byte.
+	text = UITrainList.fitText("Rembertów t4", font, 11)
+	assert(text == "Rembert…", text)
+end)
+
+T.test("the window draws the cells of each line in their columns, in its color, and a header across it on the accent background", function()
+	local UI = require("UI")
+	local UITrainList = require("UITrainList")
+	-- A font of 1 pixel a byte, also for the labels of the titles, which wrap their text.
+	local font = {getWidth = function(_, text) return #text end, getHeight = function() return 10 end, getWrap = function(_, text) return #text, {text} end}
+	require("Gspot").style.font = font
+	local ui = UI()
+	-- Columns of 2 and 3 tiles (20 pixels each), and the rest.
+	local columns = {{title = "A", width = 2}, {title = "B"}, {title = "C", width = 3}}
+	local spans = UITrainList.getColumnSpans(columns)
+	assert(spans[1].x == 0 and spans[2].x == 2 and spans[3].x == spans[2].x + spans[2].width and spans[3].width == 3)
+	assert(spans[1].width + spans[2].width + spans[3].width == 63, "the width of a line")
+	local window = UITrainList(ui, "test", "Test", columns, function()
+		return {
+			{text = "Blokada B", header = true},
+			{text = "R1: przebiegi ustawione", cells = {"R1", "przebiegi ustawione", "10:00"}, timetableID = "R1", color = TrainStatusView.COLORS.ROUTES_SET},
+		}
+	end)
+	window:refresh()
+	local header = ui.elements["test/list/1:"] --[[@as UITrainListEntry]]
+	local train = ui.elements["test/list/2:R1"] --[[@as UITrainListEntry]]
+	assert(header and train, "the entries")
+	header.style.font, train.style.font = font, font
+	T.printed = {}
+	header:draw({x = 100, y = 0, w = 1260, h = 20})
+	train:draw({x = 100, y = 20, w = 1260, h = 20})
+	assert(#T.printed == 4 and T.printed[1].text == "Blokada B" and T.printed[1].x == 105, "the header across the line")
+	assert(T.printed[2].text == "R1" and T.printed[2].x == 105, "the first column")
+	assert(T.printed[3].text == "przebiegi ustawione" and T.printed[3].x == 100 + 40 + 5, tostring(T.printed[3].x))
+	assert(T.printed[4].text == "10:00" and T.printed[4].x == 100 + (2 + spans[2].width) * 20 + 5, tostring(T.printed[4].x))
+	local blue = TrainStatusView.COLORS.ROUTES_SET
+	assert(T.printed[2].color[1] == blue[1] and T.printed[2].color[3] == blue[3], "blue")
+	assert(header.headerColor == ui.accentColor and train.headerColor == nil and train.tip == nil, "nothing cut")
+	-- A cell too long for its column is cut, and the whole text of the line is shown when hovering over it.
+	train.cells = {"R1", "przebiegi ustawione", string.rep("10:00 ", 12)}
+	train:draw({x = 100, y = 20, w = 1260, h = 20})
+	assert(T.printed[7].text:find("…$") and train.tip == "R1: przebiegi ustawione", T.printed[7].text)
+end)
+
+T.finish()

@@ -40,6 +40,7 @@ local V515 = bytes(0x05, 0x0F, 0x00, 0xFF)
 local V516 = bytes(0x05, 0x10, 0x00, 0xFF)
 local V517 = bytes(0x05, 0x11, 0x00, 0xFF)
 local V518 = bytes(0x05, 0x12, 0x00, 0xFF)
+local V519 = bytes(0x05, 0x13, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -78,10 +79,12 @@ T.test("supported versions are read, newer ones are rejected and ignored", funct
 	assert(com.readData.step == "function")
 	session(V518)
 	assert(com.readData.step == "function")
+	session(V519)
+	assert(com.readData.step == "function")
 	session(bytes(0x05, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "function", "5.0 must be accepted")
-	session(bytes(0x05, 0x13, 0x00, 0xFF), bytes(0xF7), str("A"))
-	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.19 must be rejected")
+	session(bytes(0x05, 0x14, 0x00, 0xFF), bytes(0xF7), str("A"))
+	assert(com.readData.step == "unsupported" and _Obj:getTimetable("A") == nil, "5.20 must be rejected")
 	session(bytes(0x06, 0x00, 0x00, 0xFF))
 	assert(com.readData.step == "unsupported", "6.0 must be rejected")
 end)
@@ -309,6 +312,20 @@ T.test("5.18: the trains waiting to go onto a blockade are read and shown in the
 	assert(text:find("TM3 N, od 09:50, ?: brak miejsca do czekania w stacji Rembertów", 1, true), text)
 	feed(bytes(Protocol.Op.SET_BLOCKADE_QUEUE), u16(1), str(""))
 	assert(#blockade.queue == 0 and com.readData.step == "function")
+end)
+
+T.test("5.19: the statuses of a train are read for each schematic, and forgotten when the train is no longer handled there", function()
+	local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
+	session(V519, bytes(Protocol.Op.INIT_TIMETABLE), str("R1"),
+		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, TrainWaitReason.TRACK_TAKEN), str("Rembertów t4"), time(nil), time(Time.hm(10, 49)),
+		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("WAt"), bytes(0, TrainWaitReason.DEPARTURE), str(""), time(Time.hm(11, 0)), time(Time.hm(10, 50)))
+	local rem, wat = _Obj.trainStatuses.R1.Rem, _Obj.trainStatuses.R1.WAt
+	assert(rem.entered and rem.reason == TrainWaitReason.TRACK_TAKEN and rem.by == "Rembertów t4" and rem.time == nil and rem.since == Time.hm(10, 49))
+	assert(not wat.entered and wat.by == nil and wat.time == Time.hm(11, 0))
+	feed(bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, 0xFF), str(""), time(nil), time(nil))
+	assert(_Obj.trainStatuses.R1.Rem == nil and _Obj.trainStatuses.R1.WAt ~= nil and com.readData.step == "function")
+	feed(bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("WAt"), bytes(0, 0xFF), str(""), time(nil), time(nil))
+	assert(_Obj.trainStatuses.R1 == nil, "no status left")
 end)
 
 T.test("unknown object IDs do not break the parser", function()

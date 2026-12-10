@@ -1,0 +1,212 @@
+local Class = require("lua.core.class")
+local LineQueueView = require("LineQueueView")
+local Protocol = require("lua.core.Protocol")
+
+---A line of a list of the trains: its whole text, its cells, one for each column of the table (see `UITrainListColumn`), the train it is
+---about, if any, its color (the text color by default), and whether it is a header, e.g. of a blockade, shown on the accent background
+---across the whole width, with its text instead of the cells.
+---@alias UITrainListLine {text: string, cells: string[]?, timetableID: string?, color: number[]?, header: boolean?}
+
+---A column of the table of a list of the trains: its title, and its width in tiles, or none for the column which takes the rest of the width.
+---@alias UITrainListColumn {title: string, width: integer?}
+
+---A window with a table of the trains, built by the given function: e.g. the trains waiting to go onto each blockade (see `LineQueueView`),
+---or what the dispatchers do with the trains (see `TrainStatusView`). The titles of the columns stay above the list as it scrolls.
+---A double click on a train shows the schematic where it stands.
+---@class UITrainList : Class
+---@overload fun(ui: UI, id: string, title: string, columns: UITrainListColumn[], getLines: fun(): UITrainListLine[]): UITrainList
+local UITrainList = Class:derive("UITrainList")
+
+---How often the window is refreshed while it is shown, in seconds, as the trains move between the messages of the server.
+local REFRESH_TIME = 1
+---The size of the window, in tiles.
+local WIDTH, HEIGHT = 64, 30
+---The margin of the text of a cell from its left edge, in pixels: as the labels of the titles of the columns have it.
+local TEXT_MARGIN = 5
+---The width of the lines of the list, in tiles: the window without the scroll bar.
+local LINE_WIDTH = WIDTH - 1
+
+---Returns the left edge and the width of each of the given columns, in tiles from the left edge of the line, see `UITrainListColumn`.
+---@param columns UITrainListColumn[] The columns.
+---@return {x: integer, width: integer}[]
+function UITrainList.getColumnSpans(columns)
+	local fixed = 0
+	for i, column in ipairs(columns) do
+		fixed = fixed + (column.width or 0)
+	end
+	local spans, x = {}, 0
+	for i, column in ipairs(columns) do
+		local width = column.width or math.max(LINE_WIDTH - fixed, 1)
+		spans[i] = {x = x, width = width}
+		x = x + width
+	end
+	return spans
+end
+
+---Returns the given text cut so that it fits in the given width in the given font, with `…` at its end if it has been cut,
+---and whether it has been cut.
+---@param text string The text.
+---@param font love.Font The font.
+---@param width number The width, in pixels.
+---@return string, boolean
+function UITrainList.fitText(text, font, width)
+	if font:getWidth(text) <= width then
+		return text, false
+	end
+	while #text > 0 and font:getWidth(text .. "…") > width do
+		-- The last character, with the continuation bytes of UTF-8 (`10xxxxxx`) before it.
+		local i = #text
+		while i > 1 and text:byte(i) >= 0x80 and text:byte(i) < 0xC0 do
+			i = i - 1
+		end
+		text = text:sub(1, i - 1)
+	end
+	return text .. "…", true
+end
+
+---An entry of a list of the trains: the whole text of its line, its cells and the spans of the columns in pixels, its color,
+---and the background of a header, see `UITrainListLine`.
+---@class UITrainListEntry : Gspot.option
+---@field fullText string
+---@field cells string[]?
+---@field spans {x: number, width: number}[]
+---@field lineColor number[]?
+---@field headerColor number[]?
+---@field draw fun(this: UITrainListEntry, pos: table)
+
+---Draws a line of the list, see `UITrainListLine`: its background as a button, the accent color for a header, and its cells from the left
+---of their columns, or the whole text of a header across the line, in its color, each cut to fit, with the whole text of the line
+---shown when hovering over it if anything has been cut.
+---@param this UITrainListEntry The entry of the line.
+---@param pos table The position of the entry.
+local function drawLine(this, pos)
+	local selected = this.parent and this.value == this.parent.value
+	if this == this.Gspot.mousein then
+		love.graphics.setColor(selected and this.style.focus or this.style.hilite)
+	else
+		love.graphics.setColor(selected and this.style.hilite or this.headerColor or this.style.default)
+	end
+	this:drawshape(pos)
+	local font = this.style.font
+	local y = math.floor(pos.y + (pos.h - font:getHeight()) / 2 + 0.5)
+	love.graphics.setColor(this.lineColor or this.style.labelfg or this.style.fg)
+	local anyCut = false
+	local cells, spans = this.cells or {this.fullText}, this.cells and this.spans or {{x = 0, width = pos.w}}
+	for i, cell in ipairs(cells) do
+		local span = spans[i]
+		if span then
+			local text, cut = UITrainList.fitText(cell, font, span.width - TEXT_MARGIN * 2)
+			anyCut = anyCut or cut
+			love.graphics.print(text, math.floor(pos.x + span.x + TEXT_MARGIN + 0.5), y)
+		end
+	end
+	this.tip = anyCut and this.fullText or nil
+end
+
+---Constructs the window.
+---@param ui UI UI which owns this window.
+---@param id string The ID of the window.
+---@param title string The title of the window.
+---@param columns UITrainListColumn[] The columns of the table.
+---@param getLines fun(): UITrainListLine[] Returns the lines of the list.
+function UITrainList:new(ui, id, title, columns, getLines)
+	self.ui = ui
+	self.id = id
+	self.getLines = getLines
+	self.window = self.ui:createCenteredWindow(id, title, WIDTH, HEIGHT)
+	---The left edge and the width of each column, in tiles, see `UITrainList.getColumnSpans()`.
+	self.spans = UITrainList.getColumnSpans(columns)
+	-- The titles of the columns, on the accent background, above the list.
+	local header = self.ui:addPane(id, nil, nil, 0, 1, WIDTH, 1)
+	header.style.bg = self.ui.accentColor
+	for i, column in ipairs(columns) do
+		self.ui:addLabel(id, nil, column.title, self.spans[i].x, 1, self.spans[i].width, 1)
+	end
+	self.list = self.ui:addComboBox(id, "list", 0, 2, WIDTH, HEIGHT - 2)
+	---The lines shown, joined, to tell whether the list has to be built again.
+	self.shown = nil
+	---The time since the list has been refreshed last, in seconds.
+	self.time = 0
+end
+
+---Shows this window.
+function UITrainList:show()
+	self.window:show()
+	self.window:setlevel()
+	self.list.scrollh:hide()
+	self.shown = nil
+	self:refresh()
+end
+
+---Hides this window.
+function UITrainList:hide()
+	self.window:hide()
+end
+
+---Returns whether this window is shown.
+---@return boolean
+function UITrainList:isShown()
+	return self.window.display == true
+end
+
+---Builds the list again if its lines have changed.
+function UITrainList:refresh()
+	local lines = self.getLines()
+	local texts = {}
+	for i, line in ipairs(lines) do
+		-- The color and the header are shown too, so a line whose color has changed is drawn again.
+		texts[i] = string.format("%s|%s|%s|%s", line.text, line.cells and table.concat(line.cells, "\t") or "", line.color and table.concat(line.color, ",") or "", tostring(line.header))
+	end
+	local joined = table.concat(texts, "\n")
+	if joined == self.shown then
+		return
+	end
+	self.shown = joined
+	local listID = self.id .. "/list"
+	self.ui:removeElementChildren(listID)
+	for i, line in ipairs(lines) do
+		-- The value of an entry is its row and the train, so that two lines of the same train stay apart.
+		local value = string.format("%d:%s", i, line.timetableID or "")
+		local entry = self.ui:addEntry(listID, value, line.text, 0, i - 1, LINE_WIDTH, 1, self, nil, line.timetableID and self.goToTrain or nil) --[[@as UITrainListEntry]]
+		entry.fullText, entry.lineColor = line.text, line.color
+		entry.cells = not line.header and line.cells or nil
+		entry.spans = {}
+		for j, span in ipairs(self.spans) do
+			entry.spans[j] = {x = span.x * self.ui.U, width = span.width * self.ui.U}
+		end
+		entry.headerColor = line.header and self.ui.accentColor or nil
+		entry.draw = drawLine
+	end
+end
+
+---Shows the schematic where the train of the given entry stands, and flashes its tile.
+---@param entry Gspot.option The entry.
+function UITrainList:goToTrain(entry)
+	local timetableID = tostring(entry.value):match("^%d+:(.+)$")
+	local tile, schematic = nil, nil
+	if timetableID then
+		tile, schematic = LineQueueView.findTrain(timetableID)
+	end
+	if not tile or not schematic then
+		_Notifications:post(string.format("Nie wiadomo, gdzie stoi pociąg %s.", tostring(timetableID)), NotificationColor.ORANGE)
+		return
+	end
+	_Project:setCurrentSchematic(schematic.shortcut)
+	schematic:highlightTile(tile.x, tile.y, Protocol.HighlightType.FLASH)
+	self:hide()
+end
+
+---Refreshes the list every `REFRESH_TIME` seconds while the window is shown.
+---@param dt number Time delta in seconds.
+function UITrainList:update(dt)
+	if not self:isShown() then
+		return
+	end
+	self.time = self.time + dt
+	if self.time >= REFRESH_TIME then
+		self.time = 0
+		self:refresh()
+	end
+end
+
+return UITrainList

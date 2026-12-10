@@ -14,8 +14,10 @@ function UITopPane:new(ui)
 	self.ui:addButton("top", "bLoad", "Wczytaj", 4, 0, 4, 1, self, self.loadProject)
 	self.ui:addButton("top", "bReload", "Synchronizuj schemat", 8, 0, 8, 1, self, self.syncSchematic)
 	local lines = self.ui:addButton("top", "bLines", "Szlaki", 16, 0, 4, 1, self.ui, self.ui.showLineQueues)
-	lines.tip = "Pociągi czekające na wjazd na szlaki: gdzie stoją i dlaczego czekają."
-	self.projectLabel = self.ui:addLabel("top", "lProject", "", 20, 0, 20, 1)
+	lines.tip = "Pokaż listę pociągów czekających na wyjazd na szlak."
+	local trains = self.ui:addButton("top", "bTrains", "Pociągi", 20, 0, 4, 1, self.ui, self.ui.showTrains)
+	trains.tip = "Pokaż listę wszystkich pociągów."
+	self.projectLabel = self.ui:addLabel("top", "lProject", "", 24, 0, 20, 1)
 
 	self:update()
 end
