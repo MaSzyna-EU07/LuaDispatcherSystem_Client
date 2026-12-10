@@ -61,12 +61,13 @@ function Objects:setTrainStatus(timetableID, schematic, status)
 	end
 end
 
----Sets the consist of the given train, see `trainConsists`.
+---Sets the consist of the given train, see `trainConsists`, or forgets it if it is empty.
 ---@param timetableID string The timetable ID of the train.
 ---@param vehicles {id: string, reversed: boolean}[] The vehicles, in their order.
 ---@param length number? The length of the train in metres, if known.
 function Objects:setTrainConsist(timetableID, vehicles, length)
-	self.trainConsists[timetableID] = {vehicles = vehicles, length = length}
+	-- An empty consist is one forgotten, e.g. as its vehicles go on under another number: they are not shown as two trains.
+	self.trainConsists[timetableID] = #vehicles > 0 and {vehicles = vehicles, length = length} or nil
 end
 
 ---Returns the timetable IDs of the trains whose consists hold the given vehicle, in alphabetical order.
