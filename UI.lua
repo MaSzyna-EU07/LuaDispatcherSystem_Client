@@ -26,8 +26,8 @@ function UI:new()
 
 	---@type table<string, Gspot.element>
 	self.elements = {}
-	---The tree of the interface built on `gui`, which takes the place of Gspot part by part. Gspot draws over it and takes the mouse first,
-	---as its windows can be moved over the panes of this tree.
+	---The tree of the interface built on `gui`, which takes the place of Gspot part by part: its panes are drawn below Gspot, and its windows
+	---above it, and the mouse goes to them in that order from the top, see `:mousepressed()`.
 	self.root = GuiRoot(_WWIDTH, _WHEIGHT)
 
 	self.showAllTileProperties = false
@@ -414,7 +414,8 @@ function UI:showDialog(title, lines, choices)
 end
 
 function UI:isMouseInUI()
-	return gui.mousein ~= nil or self.root:isMouseIn(_MouseX or 0, _MouseY or 0)
+	-- Gspot has `false` there when the mouse is over none of its elements.
+	return (gui.mousein and true or false) or self.root:isMouseIn(_MouseX or 0, _MouseY or 0)
 end
 
 --################################################--
@@ -463,8 +464,9 @@ function UI:update(dt)
 end
 
 function UI:draw()
-	self.root:draw()
+	self.root:draw(self.root.panes)
 	gui:draw()
+	self.root:draw(self.root.windows)
 	self.root:drawTip()
 	--self:drawGrid()
 end
@@ -482,7 +484,7 @@ function UI:keypressed(key)
 		return
 	end
 	if self.root.focus then
-		self.root:keypressed(key, love.keyboard.isDown("lshift", "rshift"))
+		self.root:keypressed(key, {shift = love.keyboard.isDown("lshift", "rshift"), ctrl = _Utils.isCtrlPressed()})
 	else
 		gui:keypress(key)
 	end
@@ -503,9 +505,19 @@ function UI:textinput(t)
 	end
 end
 
----Gives a press of the mouse to Gspot if it is over one of its elements, which are drawn on top, and otherwise to the tree of the interface.
+---Returns whether the mouse at the given point goes to Gspot: it is over an element of Gspot, and not over a window of the tree of the interface,
+---which are drawn above Gspot.
+---@param x number
+---@param y number
+---@return boolean
+function UI:isMouseInGspot(x, y)
+	-- Gspot has `false` there when the mouse is over none of its elements.
+	return (gui.mousein and true or false) and not self.root:isInWindows(self.root:getElementAt(x, y))
+end
+
+---Gives a press of the mouse to the windows of the tree of the interface, to Gspot, or to the panes of the tree, whichever is on top there.
 function UI:mousepressed(x, y, button)
-	if gui.mousein then
+	if self:isMouseInGspot(x, y) then
 		self.root:setFocus(nil)
 		gui:mousepress(x, y, button)
 	else
@@ -520,7 +532,7 @@ function UI:mousereleased(x, y, button)
 end
 
 function UI:wheelmoved(x, y)
-	if gui.mousein then
+	if self:isMouseInGspot(_MouseX or 0, _MouseY or 0) then
 		gui:mousewheel(x, y)
 	else
 		self.root:wheelmoved(_MouseX or 0, _MouseY or 0, x, y)

@@ -25,7 +25,7 @@ UITopPane.BUTTONS = {
 ---@param ui UI UI which owns this pane.
 function UITopPane:new(ui)
 	self.ui = ui
-	self.pane = ui.root:add(Widgets.Panel({left = 0, top = 0, height = 1}), "top")
+	self.pane = ui.root.panes:add(Widgets.Panel({left = 0, top = 0, height = 1}), "top")
 	local buttons = self.pane:add(Widgets.Stack({left = 0, top = 0, bottom = 0, width = 28}, "horizontal"), "buttons")
 	for i, definition in ipairs(UITopPane.BUTTONS) do
 		local button = buttons:add(Widgets.Button({width = definition.width}, definition.text, function() definition.action(self) end), definition.id)

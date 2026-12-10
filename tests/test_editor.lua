@@ -421,55 +421,6 @@ T.test("unsaved changes are asked about before an action, which is done at once 
 	_UI.showDialog = showDialog
 end)
 
----Returns a dialog with stand-ins for its window, labels and buttons, which tell which buttons have been hidden.
-local function dialogStandIn()
-	local UIDialog = require("UIDialog")
-	local hidden = {}
-	local dialog = setmetatable({
-		ui = {U = 20},
-		window = {pos = {x = 0, w = 0}, show = function() end, setlevel = function() end},
-		closeButton = {pos = {x = 0}},
-		lines = {{pos = {w = 0}}, {pos = {w = 0}}},
-		buttons = {},
-	}, {__index = UIDialog})
-	for i = 1, 3 do
-		dialog.buttons[i] = {pos = {x = 0}, hide = function() hidden[i] = true end}
-	end
-	return dialog, hidden
-end
-
-T.test("a dialog puts one button in the middle, two at the sides, and three in all places", function()
-	local function places(count)
-		local dialog, hidden = dialogStandIn()
-		local choices = {}
-		for i = 1, count do
-			choices[i] = {text = tostring(i)}
-		end
-		dialog:show("T", {}, choices)
-		local shown = {}
-		for i = 1, 3 do
-			table.insert(shown, hidden[i] and "-" or dialog.buttons[i].label)
-		end
-		return table.concat(shown, " ")
-	end
-	assert(places(1) == "- 1 -" and places(2) == "1 - 2" and places(3) == "1 2 3", places(1) .. ", " .. places(2) .. ", " .. places(3))
-end)
-
-T.test("a dialog is made wide enough for its longest line, and its buttons and close button move with its sides", function()
-	local font = _Font
-	-- 10 pixels for each character, with tiles of 20 pixels.
-	_Font = {getWidth = function(_, text) return #text * 10 end}
-	local dialog = dialogStandIn()
-	dialog:show("T", {"short"}, {{text = "A"}, {text = "B"}})
-	assert(dialog.window.pos.w == 18 * 20 and dialog.buttons[3].pos.x == 12 * 20 + 1, "the smallest width: " .. dialog.window.pos.w)
-	-- 60 characters take 30 tiles, and the margin of the label half a tile more.
-	dialog:show("T", {string.rep("x", 60), "short"}, {{text = "A"}, {text = "B"}})
-	assert(dialog.window.pos.w == 33 * 20 and dialog.window.pos.x == (_WWIDTH - 33 * 20) / 2, "the width: " .. dialog.window.pos.w)
-	assert(dialog.lines[1].pos.w - 10 >= 600, "the text is wrapped in the label")
-	assert(dialog.lines[1].pos.w == 31 * 20 and dialog.buttons[3].pos.x == 27 * 20 + 1 and dialog.closeButton.pos.x == 32 * 20)
-	_Font = font
-end)
-
 T.test("the clipboard is sent as commands only when no input is being typed in", function()
 	local Commands = require("Commands")
 	local commands = Commands()

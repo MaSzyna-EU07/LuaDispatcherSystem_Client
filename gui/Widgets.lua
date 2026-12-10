@@ -144,8 +144,20 @@ function Button:new(layout, text, action, icon)
 	self.text = text or ""
 	self.action = action
 	self.icon = icon
+	---The text shown when the icon is not in the theme, e.g. `"X"` for the close button of a window.
+	---@type string?
+	self.fallbackText = nil
 	self.hovered = false
 	self.held = false
+end
+
+---A button with the focus, if it takes it, is clicked by Space and Enter.
+---@param key string
+function Button:onKeyPressed(key)
+	if key == "space" or key == "return" or key == "kpenter" then
+		self:onClick()
+		return true
+	end
 end
 
 ---Returns the names of the slices of the current state of this button, the one wanted first.
@@ -201,10 +213,14 @@ function Button:draw(root)
 		root.theme:drawSlice(names, self.x + 1, self.y + 1, self.w - 2, self.h - 2, root:getPixelScale())
 	end
 	local image = self.icon and root.theme:getIcon(self.icon)
+	local text = self.text
+	if self.icon and not image and self.fallbackText then
+		text = self.fallbackText
+	end
 	local font = root:getFont()
 	local margin = math.floor(root.unit / 4)
 	local pixelScale = root:getPixelScale()
-	local textW = self.text ~= "" and font:getWidth(self.text) or 0
+	local textW = text ~= "" and font:getWidth(text) or 0
 	local iconW, iconH = nil, nil
 	if image then
 		iconW, iconH = image:getWidth() * pixelScale, image:getHeight() * pixelScale
@@ -215,13 +231,17 @@ function Button:draw(root)
 		love.graphics.setColor(1, 1, 1, enabled and 1 or 0.4)
 		love.graphics.draw(image, icon.x, icon.y, 0, icon.w / image:getWidth(), icon.h / image:getHeight())
 	end
-	if self.text ~= "" then
+	if text ~= "" then
 		love.graphics.setColor(root.theme:getColor(enabled and "text" or "textDisabled"))
 		if icon then
-			Widgets.drawText(root, self.text, textX - margin, self.y, textWidth + margin * 2, self.h, "left")
+			Widgets.drawText(root, text, textX - margin, self.y, textWidth + margin * 2, self.h, "left")
 		else
-			Widgets.drawText(root, self.text, self.x, self.y, self.w, self.h, "center")
+			Widgets.drawText(root, text, self.x, self.y, self.w, self.h, "center")
 		end
+	end
+	if root.focus == self then
+		love.graphics.setColor(root.theme:getColor("focus"))
+		love.graphics.rectangle("line", self.x + 0.5, self.y + 0.5, self.w - 1, self.h - 1)
 	end
 end
 
@@ -243,8 +263,29 @@ function Stack:new(layout, direction, spacing)
 	self.transparent = true
 end
 
+---Returns the height of the children of a stack from the top, in pixels: they with the spaces between them; of the tallest one
+---for a stack from the left.
+---@param unit number The size of a unit, in pixels.
+---@return number
+function Stack:getContentHeight(unit)
+	local total, tallest, count = 0, 0, 0
+	for i, child in ipairs(self.children) do
+		if child.visible then
+			local height = math.floor((child.layout.height or 1) * unit + 0.5)
+			total = total + height
+			tallest = math.max(tallest, height)
+			count = count + 1
+		end
+	end
+	if self.direction ~= "vertical" then
+		return tallest
+	end
+	return total + math.max(count - 1, 0) * math.floor(self.spacing * unit + 0.5)
+end
+
 ---@param unit number
 function Stack:layoutChildren(unit)
+	local margin = self:getChildMargin()
 	local vertical = self.direction == "vertical"
 	local position = vertical and self.y or self.x
 	for i, child in ipairs(self.children) do
@@ -261,6 +302,7 @@ function Stack:layoutChildren(unit)
 			else
 				child.x, child.y, child.w, child.h = position, self.y, along, across
 			end
+			Element.applyChildMargin(child, margin)
 			position = position + along + math.floor(self.spacing * unit + 0.5)
 		end
 	end

@@ -5,9 +5,47 @@ local Theme = require("gui.Theme")
 ---of the interface, draws them, gives them the events of the mouse and the keyboard (an event goes from the element under the mouse,
 ---or the one with the focus, up to its ancestors until one handles it), moves the focus with Tab, and shows the tip of the element under
 ---the mouse. The mouse goes through the root itself, e.g. to the schematic.
+---
+---The root has two layers: `panes`, e.g. the top pane, drawn below the interface of Gspot, and `windows`, drawn above it, see `UI:draw()`.
 ---@class GuiRoot : GuiElement
 ---@overload fun(width: number?, height: number?): GuiRoot
 local Root = Element:derive("GuiRoot")
+
+---The keys held with a key pressed.
+---@alias GuiModifiers {shift: boolean?, ctrl: boolean?}
+
+---A layer of the root, or another element covering its parent, which lets the mouse through, and keeps its children within itself,
+---e.g. the windows when the window of the program becomes smaller, if it clamps them.
+---@class GuiLayer : GuiElement
+---@overload fun(clamp: boolean?): GuiLayer
+local Layer = Element:derive("GuiLayer")
+Root.Layer = Layer
+
+---Creates a layer.
+---@param clamp boolean? Whether its children are kept within it.
+function Layer:new(clamp)
+	Element.new(self, {left = 0, top = 0, right = 0, bottom = 0})
+	self.transparent = true
+	self.clamp = clamp or false
+end
+
+---@param unit number
+function Layer:layoutChildren(unit)
+	Element.layoutChildren(self, unit)
+	if not self.clamp then
+		return
+	end
+	for i, child in ipairs(self.children) do
+		-- With what is drawn beyond the child, e.g. the background of a window.
+		local o = child.outset
+		local x = math.max(self.x + o, math.min(child.x, self.x + self.w - child.w - o))
+		local y = math.max(self.y + o, math.min(child.y, self.y + self.h - child.h - o))
+		if x ~= child.x or y ~= child.y then
+			-- Moved back within the layer: the children of the child move with it.
+			child.x, child.y = x, y
+		end
+	end
+end
 
 ---The size of a unit of the grid at the scale 1, in pixels.
 Root.BASE_UNIT = 20
@@ -67,6 +105,23 @@ function Root:new(width, height)
 	---Since when the mouse has been over the element under it, for its tip.
 	self.hoverTime = 0
 	self:setSize(width or Root.BASE_WIDTH, height or Root.BASE_HEIGHT)
+	---The layer of the panes, drawn below the interface of Gspot.
+	self.panes = self:add(Layer(), "panes")
+	---The layer of the windows, drawn above the interface of Gspot, which keeps them within the window of the program.
+	self.windows = self:add(Layer(true), "windows")
+end
+
+---Returns whether the given element is in the layer of the windows, so that it takes the mouse before Gspot.
+---@param element GuiElement? The element.
+---@return boolean
+function Root:isInWindows(element)
+	while element do
+		if element == self.windows then
+			return true
+		end
+		element = element.parent
+	end
+	return false
 end
 
 ---Returns the scale of the interface for the given size of the window: the window as many times larger than `BASE_WIDTH`×`BASE_HEIGHT`
@@ -210,8 +265,11 @@ function Root:forget(element)
 	if within(self.focus) then
 		self:setFocus(nil)
 	end
-	if within(self.hovered) then
+	local hovered = self.hovered
+	if hovered and within(hovered) then
+		-- It is told that the mouse has left it, e.g. so that a button of a dialog shown again is not drawn as under the mouse.
 		self.hovered = nil
+		hovered:onMouseLeave()
 	end
 	local pressed = self.pressed
 	if pressed and within(pressed) then
@@ -223,7 +281,7 @@ function Root:forget(element)
 	end
 end
 
----Gives the focus to the given element, or takes it away for `nil`.
+---Gives the focus to the given element, or takes it away for `nil`. The containers which scroll their children scroll the element into view.
 ---@param element GuiElement? The element.
 function Root:setFocus(element)
 	if element == self.focus then
@@ -236,6 +294,14 @@ function Root:setFocus(element)
 	end
 	if element then
 		element:onFocus()
+		self:updateLayout()
+		local ancestor = element.parent
+		while ancestor do
+			if ancestor.scrollIntoView then
+				ancestor:scrollIntoView(element)
+			end
+			ancestor = ancestor.parent
+		end
 	end
 end
 
@@ -319,6 +385,21 @@ end
 ---@return boolean
 function Root:mousepressed(x, y, button)
 	local element = self:getElementAt(x, y)
+	-- A window pressed comes on top of the others.
+	local raised = element
+	while raised do
+		local parent = raised.parent
+		if raised.raiseOnPress and parent and parent.children[#parent.children] ~= raised then
+			for i, child in ipairs(parent.children) do
+				if child == raised then
+					table.remove(parent.children, i)
+					break
+				end
+			end
+			table.insert(parent.children, raised)
+		end
+		raised = parent
+	end
 	if button == 1 then
 		local focus = element
 		while focus and not (focus.focusable and focus:isEnabled()) do
@@ -385,18 +466,19 @@ end
 ---Takes a press of a key, for the element with the focus: Tab and Shift+Tab move the focus (unless the element takes them), Enter submits
 ---and Escape takes the focus away. Returns whether the interface has taken it: always while an element has the focus.
 ---@param key string
----@param shift boolean? Whether Shift is held.
+---@param modifiers GuiModifiers? The keys held with it.
 ---@return boolean
-function Root:keypressed(key, shift)
+function Root:keypressed(key, modifiers)
+	modifiers = modifiers or {}
 	local focus = self.focus
 	if not focus then
 		return false
 	end
-	if self:bubble(focus, "onKeyPressed", key) then
+	if self:bubble(focus, "onKeyPressed", key, modifiers) then
 		return true
 	end
 	if key == "tab" then
-		self:moveFocus(shift)
+		self:moveFocus(modifiers.shift)
 	elseif key == "return" or key == "kpenter" then
 		self:bubble(focus, "onSubmit")
 	elseif key == "escape" then
@@ -416,9 +498,10 @@ function Root:textinput(text)
 	return true
 end
 
----Draws the tree, each element cut to the rectangles of its ancestors which clip their children. The font of LÖVE is set back afterwards,
----as the rest of the program draws with the font it has set.
-function Root:draw()
+---Draws the tree, or only the given layer of it, each element cut to the rectangles of its ancestors which clip their children.
+---The font of LÖVE is set back afterwards, as the rest of the program draws with the font it has set.
+---@param layer GuiElement? The layer, e.g. `panes`; the whole tree by default.
+function Root:draw(layer)
 	self:updateLayout()
 	local font = love.graphics.getFont()
 	local function intersect(a, x, y, w, h)
@@ -439,13 +522,16 @@ function Root:draw()
 			love.graphics.setScissor()
 		end
 		element:draw(self)
-		local childClip = element.clip and intersect(clip, element.x, element.y, element.w, element.h) or clip
+		local inset = element.clipInset or 0
+		local childClip = element.clip and intersect(clip, element.x + inset, element.y + inset, element.w - inset * 2, element.h - inset * 2) or clip
 		for i, child in ipairs(element.children) do
 			drawElement(child, childClip)
 		end
 	end
 	for i, child in ipairs(self.children) do
-		drawElement(child, nil)
+		if not layer or child == layer then
+			drawElement(child, nil)
+		end
 	end
 	love.graphics.setScissor()
 	love.graphics.setFont(font)

@@ -132,7 +132,7 @@ local lgprint = version < 001000 and love.graphics.print or function(text, x, y,
 local lgprintf = version < 001000 and love.graphics.printf or function(text, x, y, ...) return love.graphics.printf(text, math.floor(x+0.5), math.floor(y+0.5), ...) end
 
 ---@class Gspot
----@field mousein Gspot.element? The element under the mouse.
+---@field mousein Gspot.element|false|nil The element under the mouse, or `false` if there is none (`nil` before the first update).
 ---@field focus Gspot.element? The element with the focus.
 local Gspot = {}
 

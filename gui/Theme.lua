@@ -25,6 +25,23 @@ Theme.DEFAULT_COLORS = {
 	button_pressed = {160 / 255, 160 / 255, 160 / 255},
 	button_disabled = {0.2, 0.2, 0.2},
 	tooltip = {0.16, 0.16, 0.16},
+	window_title = {96 / 255, 96 / 255, 96 / 255},
+	input = {0.125, 0.125, 0.125},
+	input_focus = {0.125, 0.125, 0.125},
+	checkbox = {0.125, 0.125, 0.125},
+	list = {0.16, 0.16, 0.16},
+	list_focus = {0.16, 0.16, 0.16},
+	list_entry = {96 / 255, 96 / 255, 96 / 255},
+	list_entry_hover = {128 / 255, 128 / 255, 128 / 255},
+	list_entry_selected = {160 / 255, 160 / 255, 160 / 255},
+	scrollbar_track = {0.16, 0.16, 0.16},
+	scrollbar_thumb = {128 / 255, 128 / 255, 128 / 255},
+	scrollbar_thumb_hover = {160 / 255, 160 / 255, 160 / 255},
+	scrollbar_thumb_pressed = {192 / 255, 192 / 255, 192 / 255},
+	-- The frame of the element with the focus, the selected text, and the dimmed screen behind a dialog.
+	focus = {0.3, 0.8, 0.4},
+	selection = {0.2, 0.45, 0.8, 0.7},
+	dim = {0, 0, 0, 0.4},
 }
 
 ---@alias GuiSlice {image: love.Image, width: number, height: number, margins: number[], quads: table<string, love.Quad>?}

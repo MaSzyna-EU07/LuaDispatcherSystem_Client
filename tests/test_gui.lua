@@ -180,7 +180,7 @@ T.test("Tab moves the focus to the next element in the order of the tree within 
 	root:keypressed("tab")
 	root:keypressed("tab")
 	assert(root.focus == fields[1], "around, without the hidden one and the one of another window")
-	root:keypressed("tab", true)
+	root:keypressed("tab", {shift = true})
 	assert(root.focus == fields[3], "back")
 	-- An element taking Tab, e.g. to complete a name.
 	fields[3].onKeyPressed = function(_, key) return key == "tab" end
@@ -241,14 +241,14 @@ T.test("the top pane is stretched up to the right pane at the scale of the windo
 	local UITopPane = require("UITopPane")
 	ui.topPane = UITopPane(ui)
 	ui.root:updateLayout()
-	local pane = assert(ui.root:find("top"))
+	local pane = assert(ui.root:find("panes/top"))
 	assert(pane.x == 0 and pane.w == 1600 - 280 and pane.h == 20)
-	local project = ui.root:find("top/project") --[[@as GuiLabel]]
+	local project = ui.root:find("panes/top/project") --[[@as GuiLabel]]
 	assert(project.text == "Projekt: projects/lk2dev.json *")
-	local trains = assert(ui.root:find("top/buttons/trains"))
+	local trains = assert(ui.root:find("panes/top/buttons/trains"))
 	ui.root:mousepressed(trains.x + 2, trains.y + 2, 1)
 	ui.root:mousereleased(trains.x + 2, trains.y + 2, 1)
-	local timetables = assert(ui.root:find("top/buttons/timetables"))
+	local timetables = assert(ui.root:find("panes/top/buttons/timetables"))
 	ui.root:mousepressed(timetables.x + 2, 2, 1)
 	ui.root:mousereleased(timetables.x + 2, 2, 1)
 	assert(table.concat(shown, ",") == "trains,timetables", table.concat(shown, ","))

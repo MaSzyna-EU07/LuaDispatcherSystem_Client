@@ -6,6 +6,8 @@ local Layout = require("gui.Layout")
 ---(the `on...` functions): an event not handled by an element, i.e. its function not returning `true`, goes on to its parent.
 ---@class GuiElement : Class
 ---@overload fun(layout: GuiLayout?): GuiElement
+---@field scrollIntoView (fun(self: GuiElement, element: GuiElement))? Scrolls the given descendant into view, for a container which scrolls.
+---@field getContentHeight (fun(self: GuiElement, unit: number): number)? The height of the content, for an element whose height follows from it.
 local Element = Class:derive("GuiElement")
 
 ---Creates an element.
@@ -42,6 +44,39 @@ function Element:new(layout)
 	self.tip = nil
 	---Whether this element is the root of its tree, see `GuiRoot`.
 	self.isRoot = false
+	---Whether this element comes on top of the other children of its parent when pressed, e.g. a window.
+	self.raiseOnPress = false
+	---How far this element is drawn beyond its rectangle on each side, in pixels, e.g. the background of a window.
+	self.outset = 0
+	---How far within its rectangle its children are cut, on each side, in pixels, if it clips them, e.g. within the frame of a list.
+	self.clipInset = 0
+	---How far each child is moved in from where its layout places it, on each side, in pixels of the images (see `GuiTheme.getPixelScale()`),
+	---so that neighboring children stand apart: e.g. 1 in the content of a window for 2 pixels between them. `nil` takes the one of the parent.
+	---@type number?
+	self.childMargin = nil
+end
+
+---Returns how far the children of this element are moved in on each side, in pixels on the screen, see `childMargin`.
+---@return number
+function Element:getChildMargin()
+	local element = self
+	while element do
+		if element.childMargin ~= nil then
+			local root = self:getRoot()
+			return element.childMargin * (root and root:getPixelScale() or 1)
+		end
+		element = element.parent
+	end
+	return 0
+end
+
+---Moves the given child in by the margin of the children of this element, see `childMargin`, unless it is too small for it.
+---@param child GuiElement The child, placed.
+---@param margin number The margin, in pixels.
+function Element.applyChildMargin(child, margin)
+	if margin > 0 and child.w > margin * 2 and child.h > margin * 2 then
+		child.x, child.y, child.w, child.h = child.x + margin, child.y + margin, child.w - margin * 2, child.h - margin * 2
+	end
 end
 
 ---Adds the given element as the last child of this one.
@@ -190,8 +225,10 @@ end
 ---Places the children of this element in its rectangle, by their layouts. Containers which place their children otherwise override it.
 ---@param unit number The size of a unit of the grid, in pixels.
 function Element:layoutChildren(unit)
+	local margin = self:getChildMargin()
 	for i, child in ipairs(self.children) do
 		child.x, child.y, child.w, child.h = Layout.place(child.layout, self.x, self.y, self.w, self.h, unit)
+		Element.applyChildMargin(child, margin)
 	end
 end
 
@@ -234,8 +271,9 @@ function Element:onWheel(dx, dy) end
 ---@return boolean?
 function Element:onDrag(x, y, dx, dy) end
 ---@param key string
+---@param modifiers GuiModifiers The keys held with it.
 ---@return boolean?
-function Element:onKeyPressed(key) end
+function Element:onKeyPressed(key, modifiers) end
 ---@param text string
 ---@return boolean?
 function Element:onTextInput(text) end
