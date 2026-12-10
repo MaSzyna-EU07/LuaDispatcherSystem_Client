@@ -13,6 +13,7 @@ local UIRightPane = require("UIRightPane")
 local UITrainPane = require("UITrainPane")
 local UIBottomPane = require("UIBottomPane")
 local GuiRoot = require("gui.Root")
+local GuiTheme = require("gui.Theme")
 
 ---@class UI : Class
 ---@overload fun(): UI
@@ -348,6 +349,7 @@ function UI:setup()
 	gui.style.font = _Font
 	gui.style.unit = self.U
 	self.root:setScaleSetting(_Settings.uiScale)
+	self.root:setTheme(GuiTheme(GuiTheme.PATH))
 
 	self.projectList = UIProjectList(self)
 	self.schematicList = UISchematicList(self)
@@ -468,6 +470,17 @@ function UI:draw()
 end
 
 function UI:keypressed(key)
+	-- Ctrl+F5 reads the theme of the interface again, e.g. after its images have been drawn again.
+	if key == "f5" and _Utils.isCtrlPressed() then
+		local theme = self.root.theme
+		theme:load()
+		if #theme.problems > 0 then
+			_Notifications:post(string.format("Wczytano grafiki interfejsu, problemów: %d (szczegóły w logu).", #theme.problems), NotificationColor.ORANGE)
+		else
+			_Notifications:post("Wczytano grafiki interfejsu.")
+		end
+		return
+	end
 	if self.root.focus then
 		self.root:keypressed(key, love.keyboard.isDown("lshift", "rshift"))
 	else

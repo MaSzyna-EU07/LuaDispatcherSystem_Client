@@ -1,4 +1,5 @@
 local Element = require("gui.Element")
+local Theme = require("gui.Theme")
 
 ---The root of a tree of elements of the interface, covering the window: it finds where the elements are (see `GuiLayout`) at the scale
 ---of the interface, draws them, gives them the events of the mouse and the keyboard (an event goes from the element under the mouse,
@@ -25,19 +26,6 @@ Root.DOUBLE_CLICK_TIME = 0.3
 ---How long the mouse stays over an element before its tip is shown, in seconds.
 Root.TIP_DELAY = 0.5
 
----The colors of the interface, until the theme draws it, as Gspot has had them.
-Root.COLORS = {
-	text = {1, 1, 1},
-	textDisabled = {0.6, 0.6, 0.6},
-	background = {0.25, 0.25, 0.25},
-	pane = {0.2, 0.2, 0.2},
-	default = {96 / 255, 96 / 255, 96 / 255},
-	hover = {128 / 255, 128 / 255, 128 / 255},
-	pressed = {160 / 255, 160 / 255, 160 / 255},
-	accent = {0.1, 0.5, 0.2},
-	tip = {0.16, 0.16, 0.16},
-}
-
 ---Creates the root, of the given size of the window.
 ---@param width number? The width of the window, in pixels.
 ---@param height number? The height of the window, in pixels.
@@ -52,6 +40,9 @@ function Root:new(width, height)
 	self.scale = 1
 	---The size of a unit of the grid, in pixels, at the current scale.
 	self.unit = Root.BASE_UNIT
+	---The look of the interface: without a file until one is set, see `:setTheme()`.
+	---@type GuiTheme
+	self.theme = Theme.empty()
 	---The fonts made so far, by their sizes, see `:getFont()`.
 	---@type table<integer, love.Font>
 	self.fonts = {}
@@ -102,6 +93,18 @@ end
 function Root:setScaleSetting(setting)
 	self.scaleSetting = tonumber(setting) or "auto"
 	self:updateScale()
+end
+
+---Sets the look of the interface.
+---@param theme GuiTheme The theme.
+function Root:setTheme(theme)
+	self.theme = theme
+end
+
+---Returns the whole scale the images of the theme are drawn at, see `GuiTheme.getPixelScale()`.
+---@return integer
+function Root:getPixelScale()
+	return Theme.getPixelScale(self.scale)
 end
 
 ---Finds the scale again, from the setting and the size of the window, and the layout if it has changed.
@@ -210,8 +213,10 @@ function Root:forget(element)
 	if within(self.hovered) then
 		self.hovered = nil
 	end
-	if within(self.pressed) then
+	local pressed = self.pressed
+	if pressed and within(pressed) then
 		self.pressed = nil
+		pressed:onPressEnd()
 	end
 	if self.lastClick and within(self.lastClick.element) then
 		self.lastClick = nil
@@ -340,6 +345,9 @@ function Root:mousereleased(x, y, button)
 	local pressed = self.pressed
 	if button == 1 then
 		self.pressed = nil
+		if pressed then
+			pressed:onPressEnd()
+		end
 	end
 	if element then
 		self:bubble(element, "onMouseReleased", x, y, button)
@@ -480,9 +488,8 @@ function Root:drawTip()
 	local x = math.max(0, math.min(self.mouseX + self.unit, self.w - w))
 	local y = math.max(0, math.min(self.mouseY + self.unit, self.h - h))
 	love.graphics.setFont(font)
-	love.graphics.setColor(Root.COLORS.tip)
-	love.graphics.rectangle("fill", x, y, w, h)
-	love.graphics.setColor(Root.COLORS.text)
+	self.theme:drawSlice({"tooltip"}, x, y, w, h, self:getPixelScale())
+	love.graphics.setColor(self.theme:getColor("text"))
 	for i, line in ipairs(lines) do
 		love.graphics.print(line, x + margin, y + margin + (i - 1) * font:getHeight())
 	end

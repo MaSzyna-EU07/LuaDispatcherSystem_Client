@@ -1,28 +1,26 @@
 local Element = require("gui.Element")
-local Root = require("gui.Root")
 
----The first controls of the interface, drawn with the flat colors of `GuiRoot.COLORS` until the theme draws them:
----a pane, a label, a button and a stack placing its children one after another.
+---The first controls of the interface, drawn with the theme (see `GuiTheme`): a pane, a label, a button and a stack placing its children
+---one after another.
 local Widgets = {}
 
----A pane: a rectangle of a color, which takes the mouse, so that the schematic below does not.
+---A pane: the slice of its style drawn over it, e.g. `"panel"` or `"header"`, which takes the mouse, so that the schematic below does not.
 ---@class GuiPanel : GuiElement
----@overload fun(layout: GuiLayout?, color: number[]?): GuiPanel
+---@overload fun(layout: GuiLayout?, style: string?): GuiPanel
 local Panel = Element:derive("GuiPanel")
 Widgets.Panel = Panel
 
 ---Creates a pane.
 ---@param layout GuiLayout? Where it is placed.
----@param color number[]? Its color, the one of a pane by default.
-function Panel:new(layout, color)
+---@param style string? The slice of the theme it is drawn with, `"panel"` by default.
+function Panel:new(layout, style)
 	Element.new(self, layout)
-	self.color = color or Root.COLORS.pane
+	self.style = style or "panel"
 end
 
 ---@param root GuiRoot
 function Panel:draw(root)
-	love.graphics.setColor(self.color)
-	love.graphics.rectangle("fill", self.x, self.y, self.w, self.h)
+	root.theme:drawSlice({self.style}, self.x, self.y, self.w, self.h, root:getPixelScale())
 end
 
 ---Returns the given text cut so that it fits in the given width in the given font, with `…` at its end if it has been cut,
@@ -97,16 +95,42 @@ end
 
 ---@param root GuiRoot
 function Label:draw(root)
-	love.graphics.setColor(self.color or Root.COLORS.text)
+	love.graphics.setColor(self.color or root.theme:getColor("text"))
 	local cut = Widgets.drawText(root, self.text, self.x, self.y, self.w, self.h, self.align)
 	self.tip = cut and self.text or self.ownTip
 	-- Over a cut text the mouse stops, so that its tip can be shown.
 	self.transparent = not self.tip
 end
 
----A button with a text, which calls its action when clicked.
+---Returns where the icon and the text of a button are drawn in its rectangle: the icon, of the given size, on the left of the text, both centered
+---together, with a space between them; the icon alone, or the text alone, centered. The icon is made smaller if it is higher than the rectangle
+---without its margins. Returns the position and the size of the icon, if any, and the left edge and the width of the place of the text.
+---@param x number The rectangle.
+---@param y number
+---@param w number
+---@param h number
+---@param iconW number? The size of the icon, if any.
+---@param iconH number?
+---@param textW number The width of the text, 0 for none.
+---@param margin number The margin within the rectangle, and the space between the icon and the text.
+---@return {x: number, y: number, w: number, h: number}?, number, number
+function Widgets.placeIconAndText(x, y, w, h, iconW, iconH, textW, margin)
+	if not iconW or not iconH then
+		return nil, x, w
+	end
+	local fit = math.min(1, (h - margin * 2) / iconH)
+	local iw, ih = math.floor(iconW * fit + 0.5), math.floor(iconH * fit + 0.5)
+	local total = textW > 0 and iw + margin + textW or iw
+	local left = math.max(x + margin, math.floor(x + (w - total) / 2 + 0.5))
+	local icon = {x = left, y = math.floor(y + (h - ih) / 2 + 0.5), w = iw, h = ih}
+	local textX = left + iw + margin
+	return icon, textX, math.max(x + w - margin - textX, 0)
+end
+
+---A button with a text, an icon or both, which calls its action when clicked. It is drawn with the slice of its state:
+---`button_disabled`, `button_pressed`, `button_hover`, or `button`.
 ---@class GuiButton : GuiElement
----@overload fun(layout: GuiLayout?, text: string?, action: fun()?): GuiButton
+---@overload fun(layout: GuiLayout?, text: string?, action: fun()?, icon: string?): GuiButton
 local Button = Element:derive("GuiButton")
 Widgets.Button = Button
 
@@ -114,12 +138,27 @@ Widgets.Button = Button
 ---@param layout GuiLayout? Where it is placed.
 ---@param text string? The text.
 ---@param action fun()? What it does when clicked.
-function Button:new(layout, text, action)
+---@param icon string? The icon: the name of one of the theme, or the path of an image, see `GuiTheme:getIcon()`.
+function Button:new(layout, text, action, icon)
 	Element.new(self, layout)
 	self.text = text or ""
 	self.action = action
+	self.icon = icon
 	self.hovered = false
 	self.held = false
+end
+
+---Returns the names of the slices of the current state of this button, the one wanted first.
+---@return string[]
+function Button:getSliceNames()
+	if not self:isEnabled() then
+		return {"button_disabled", "button"}
+	elseif self.held and self.hovered then
+		return {"button_pressed", "button_hover", "button"}
+	elseif self.hovered then
+		return {"button_hover", "button"}
+	end
+	return {"button"}
 end
 
 function Button:onMouseEnter()
@@ -136,8 +175,12 @@ function Button:onMousePressed(x, y, button)
 end
 
 function Button:onMouseReleased(x, y, button)
-	self.held = false
 	return true
+end
+
+---Released anywhere, also away from this button: not pressed any more.
+function Button:onPressEnd()
+	self.held = false
 end
 
 function Button:onClick()
@@ -150,17 +193,36 @@ end
 ---@param root GuiRoot
 function Button:draw(root)
 	local enabled = self:isEnabled()
-	local color = Root.COLORS.default
-	if enabled and self.held and self.hovered then
-		color = Root.COLORS.pressed
-	elseif enabled and self.hovered then
-		color = Root.COLORS.hover
+	local names = self:getSliceNames()
+	if root.theme:getSlice(names) then
+		root.theme:drawSlice(names, self.x, self.y, self.w, self.h, root:getPixelScale())
+	else
+		-- A margin of a pixel, so that neighboring buttons drawn with the flat colors stay apart.
+		root.theme:drawSlice(names, self.x + 1, self.y + 1, self.w - 2, self.h - 2, root:getPixelScale())
 	end
-	-- A margin of a pixel, so that neighboring buttons stay apart.
-	love.graphics.setColor(color)
-	love.graphics.rectangle("fill", self.x + 1, self.y + 1, self.w - 2, self.h - 2)
-	love.graphics.setColor(enabled and Root.COLORS.text or Root.COLORS.textDisabled)
-	Widgets.drawText(root, self.text, self.x, self.y, self.w, self.h, "center")
+	local image = self.icon and root.theme:getIcon(self.icon)
+	local font = root:getFont()
+	local margin = math.floor(root.unit / 4)
+	local pixelScale = root:getPixelScale()
+	local textW = self.text ~= "" and font:getWidth(self.text) or 0
+	local iconW, iconH = nil, nil
+	if image then
+		iconW, iconH = image:getWidth() * pixelScale, image:getHeight() * pixelScale
+	end
+	local icon, textX, textWidth = Widgets.placeIconAndText(self.x, self.y, self.w, self.h, iconW, iconH, textW, margin)
+	if image and icon then
+		-- The icon of a disabled button is dimmed.
+		love.graphics.setColor(1, 1, 1, enabled and 1 or 0.4)
+		love.graphics.draw(image, icon.x, icon.y, 0, icon.w / image:getWidth(), icon.h / image:getHeight())
+	end
+	if self.text ~= "" then
+		love.graphics.setColor(root.theme:getColor(enabled and "text" or "textDisabled"))
+		if icon then
+			Widgets.drawText(root, self.text, textX - margin, self.y, textWidth + margin * 2, self.h, "left")
+		else
+			Widgets.drawText(root, self.text, self.x, self.y, self.w, self.h, "center")
+		end
+	end
 end
 
 ---A container placing its children one after another, from the top or from the left, with a space between them: each child with its own

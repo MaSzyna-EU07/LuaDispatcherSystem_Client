@@ -242,6 +242,9 @@ function Element:onTextInput(text) end
 ---Enter pressed while this element has the focus.
 ---@return boolean?
 function Element:onSubmit() end
+---The left button, pressed over this element, has been released, wherever the mouse is, or this element has been hidden or removed
+---while it was held (not going on to the parent), e.g. to draw a button as not pressed any more.
+function Element:onPressEnd() end
 ---The mouse has come over this element (not going on to the parent).
 function Element:onMouseEnter() end
 ---The mouse has left this element (not going on to the parent).
