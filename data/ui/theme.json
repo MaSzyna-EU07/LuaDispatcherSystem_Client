@@ -1,0 +1,208 @@
+{
+	"version": 1,
+	"note": "Margins in pixels: left, top, right, bottom. The corners are drawn as they are, the edges and the center are stretched.",
+	"slices": {
+		"window": {
+			"file": "window.png",
+			"margins": [
+				6,
+				6,
+				6,
+				6
+			],
+			"description": "The background of a window."
+		},
+		"window_title": {
+			"file": "window_title.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "The title bar of a window."
+		},
+		"panel": {
+			"file": "panel.png",
+			"margins": [
+				6,
+				6,
+				6,
+				6
+			],
+			"description": "A pane, e.g. the right pane, or the form of the editor of the timetables."
+		},
+		"header": {
+			"file": "header.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A header: the titles of the columns of a table, a header of a section."
+		},
+		"button": {
+			"file": "button.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A button."
+		},
+		"button_hover": {
+			"file": "button_hover.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A button under the mouse."
+		},
+		"button_pressed": {
+			"file": "button_pressed.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A button being pressed."
+		},
+		"button_disabled": {
+			"file": "button_disabled.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A button which cannot be pressed."
+		},
+		"input": {
+			"file": "input.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A text field."
+		},
+		"input_focus": {
+			"file": "input_focus.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "A text field being typed in."
+		},
+		"checkbox": {
+			"file": "checkbox.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "The box of a checkbox; the mark is drawn over it."
+		},
+		"list_entry": {
+			"file": "list_entry.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "An entry of a list or a row of a table."
+		},
+		"list_entry_hover": {
+			"file": "list_entry_hover.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "An entry under the mouse."
+		},
+		"list_entry_selected": {
+			"file": "list_entry_selected.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "The entry selected."
+		},
+		"scrollbar_track": {
+			"file": "scrollbar_track.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "The track of a scroll bar."
+		},
+		"scrollbar_thumb": {
+			"file": "scrollbar_thumb.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "The thumb of a scroll bar."
+		},
+		"scrollbar_thumb_hover": {
+			"file": "scrollbar_thumb_hover.png",
+			"margins": [
+				3,
+				3,
+				3,
+				3
+			],
+			"description": "The thumb under the mouse or being dragged."
+		},
+		"tooltip": {
+			"file": "tooltip.png",
+			"margins": [
+				4,
+				4,
+				4,
+				4
+			],
+			"description": "The background of a tooltip."
+		}
+	},
+	"icons": {
+		"check_mark": {
+			"file": "check_mark.png",
+			"description": "The mark of a checked checkbox."
+		},
+		"mixed_mark": {
+			"file": "mixed_mark.png",
+			"description": "The mark of a checkbox checked for some of the objects only."
+		},
+		"close": {
+			"file": "close.png",
+			"description": "The close button of a window."
+		},
+		"arrow_up": {
+			"file": "arrow_up.png",
+			"description": "The button of a scroll bar scrolling up."
+		},
+		"arrow_down": {
+			"file": "arrow_down.png",
+			"description": "The button of a scroll bar scrolling down."
+		}
+	}
+}

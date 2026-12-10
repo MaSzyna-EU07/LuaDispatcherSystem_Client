@@ -12,6 +12,7 @@ local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
 local UITrainPane = require("UITrainPane")
 local UIBottomPane = require("UIBottomPane")
+local GuiRoot = require("gui.Root")
 
 ---@class UI : Class
 ---@overload fun(): UI
@@ -24,6 +25,9 @@ function UI:new()
 
 	---@type table<string, Gspot.element>
 	self.elements = {}
+	---The tree of the interface built on `gui`, which takes the place of Gspot part by part. Gspot draws over it and takes the mouse first,
+	---as its windows can be moved over the panes of this tree.
+	self.root = GuiRoot(_WWIDTH, _WHEIGHT)
 
 	self.showAllTileProperties = false
 end
@@ -304,16 +308,36 @@ function UI:removeElementChildren(id)
 	end
 end
 
----Returns the focused Gspot element, if any.
----@return Gspot.element?
+---Returns the element with the focus, of Gspot or of the tree of the interface, if any.
+---@return (Gspot.element|GuiElement)?
 function UI:getFocus()
-	return gui.focus
+	return gui.focus or self.root.focus
 end
 
 ---Unfocuses any currently focused Gspot element, for example an input box.
 function UI:unfocus()
 	-- Not `gui.focus = nil`: Gspot's own `unfocus` also restores the key repeat setting changed by input boxes.
 	gui:unfocus()
+	self.root:setFocus(nil)
+end
+
+---Takes the new size of the window: the tree of the interface is placed again at the scale following from it, and the panes of Gspot
+---at the edges are moved to them.
+---@param width number The width of the window, in pixels.
+---@param height number The height of the window, in pixels.
+function UI:resize(width, height)
+	self.root:setSize(width, height)
+	if self.topPane then
+		self.topPane:resize()
+	end
+	local right = self.elements["right"]
+	if right then
+		right.pos.x, right.pos.h = width - 14 * self.U, height
+	end
+	local bottom = self.elements["bottom"]
+	if bottom then
+		bottom.pos.y, bottom.pos.w = height - self.U, width - 14 * self.U
+	end
 end
 
 --######################################--
@@ -323,6 +347,7 @@ end
 function UI:setup()
 	gui.style.font = _Font
 	gui.style.unit = self.U
+	self.root:setScaleSetting(_Settings.uiScale)
 
 	self.projectList = UIProjectList(self)
 	self.schematicList = UISchematicList(self)
@@ -387,7 +412,7 @@ function UI:showDialog(title, lines, choices)
 end
 
 function UI:isMouseInUI()
-	return gui.mousein
+	return gui.mousein ~= nil or self.root:isMouseIn(_MouseX or 0, _MouseY or 0)
 end
 
 --################################################--
@@ -429,18 +454,25 @@ end
 
 function UI:update(dt)
 	gui:update(dt)
+	self.root:update(dt, _MouseX or 0, _MouseY or 0)
 	self.lineQueues:update(dt)
 	self.trains:update(dt)
 	TrainStatusView.updateMarks(dt)
 end
 
 function UI:draw()
+	self.root:draw()
 	gui:draw()
+	self.root:drawTip()
 	--self:drawGrid()
 end
 
 function UI:keypressed(key)
-	gui:keypress(key)
+	if self.root.focus then
+		self.root:keypressed(key, love.keyboard.isDown("lshift", "rshift"))
+	else
+		gui:keypress(key)
+	end
 	if key == "f11" then
 		self.showAllTileProperties = not self.showAllTileProperties
 		local schematic = _Project:getCurrentSchematic()
@@ -451,21 +483,35 @@ function UI:keypressed(key)
 end
 
 function UI:textinput(t)
-	if gui.focus then
+	if self.root.focus then
+		self.root:textinput(t)
+	elseif gui.focus then
 		gui:textinput(t)
 	end
 end
 
+---Gives a press of the mouse to Gspot if it is over one of its elements, which are drawn on top, and otherwise to the tree of the interface.
 function UI:mousepressed(x, y, button)
-	gui:mousepress(x, y, button)
+	if gui.mousein then
+		self.root:setFocus(nil)
+		gui:mousepress(x, y, button)
+	else
+		gui:unfocus()
+		self.root:mousepressed(x, y, button)
+	end
 end
 
 function UI:mousereleased(x, y, button)
 	gui:mouserelease(x, y, button)
+	self.root:mousereleased(x, y, button)
 end
 
 function UI:wheelmoved(x, y)
-	gui:mousewheel(x, y)
+	if gui.mousein then
+		gui:mousewheel(x, y)
+	else
+		self.root:wheelmoved(_MouseX or 0, _MouseY or 0, x, y)
+	end
 end
 
 return UI

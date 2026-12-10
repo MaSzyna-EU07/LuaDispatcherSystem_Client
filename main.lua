@@ -41,6 +41,7 @@ _TileDB = TileDatabase()
 function love.load()
 	_Settings:load()
 	_UI:setup()
+	love.resize(love.graphics.getDimensions())
 	if _Settings.simPath then
 		_Com:init(_Settings.simPath, true)
 	end
@@ -122,6 +123,14 @@ function love.wheelmoved(x, y)
 	_Picker:wheelmoved(x, y)
 	_Project:wheelmoved(x, y)
 	_UI:wheelmoved(x, y)
+end
+
+---Executed when the window has been resized.
+---@param width number The new width, in pixels.
+---@param height number The new height, in pixels.
+function love.resize(width, height)
+	_WWIDTH, _WHEIGHT = width, height
+	_UI:resize(width, height)
 end
 
 ---Executed when the LOVE2D window gains or loses focus.

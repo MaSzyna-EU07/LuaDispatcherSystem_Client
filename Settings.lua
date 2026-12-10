@@ -20,6 +20,9 @@ function Settings:new()
     ---Scale to draw schematics in.
     ---@type number
     self.scale = 1.5
+    ---Scale of the interface: `"auto"` for the one of the size of the window (see `GuiRoot.getAutoScale()`), or a number, e.g. `1.25`.
+    ---@type "auto"|number
+    self.uiScale = "auto"
 end
 
 ---Loads data from the settings file. If the file is not found, nothing happens.
@@ -42,7 +45,8 @@ function Settings:serialize()
         simPath = self.simPath,
         project = self.project,
         schematic = self.schematic,
-        scale = self.scale
+        scale = self.scale,
+        uiScale = self.uiScale
     }
 end
 
@@ -54,6 +58,7 @@ function Settings:deserialize(t)
     -- The settings saved before the schematics were called so have it as `station`.
     self.schematic = t.schematic or t.station
     self.scale = t.scale or self.scale
+    self.uiScale = tonumber(t.uiScale) or "auto"
 end
 
 return Settings
