@@ -20,7 +20,10 @@
 		"Sdl",
 		"Dol",
 		"WWT",
-		"Gbk"
+		"Gbk",
+		"Dzw",
+		"Nmo",
+		"Zie"
 	],
 	"stations": {
 		"Dol": {
@@ -45,11 +48,18 @@
 				"11,11": {
 					"id": "arrow7",
 					"targetW24": true,
-					"trainTarget": true
+					"trainTarget": true,
+					"warp": "Dzw",
+					"warpID": "Dzw_N",
+					"warpTargetID": "Dol"
 				},
 				"11,12": {
 					"id": "arrow3",
-					"trainTarget": true
+					"trackID": "Dol_tmp1",
+					"trainTarget": true,
+					"warp": "Dzw",
+					"warpID": "Dzw",
+					"warpTargetID": "Dol_N"
 				},
 				"2,11": {
 					"id": "arrow7",
@@ -61,6 +71,7 @@
 				"2,12": {
 					"id": "arrow3",
 					"targetW24": true,
+					"trackID": "Sdl_tmp1",
 					"trainTarget": true,
 					"warp": "Sdl",
 					"warpID": "Sdl_N",
@@ -261,14 +272,115 @@
 				"9,2": {
 					"id": "arrow7",
 					"targetW24": true,
-					"trainTarget": true
+					"trainTarget": true,
+					"warp": "Nmo",
+					"warpID": "Nmo_N",
+					"warpTargetID": "Dol"
 				},
 				"9,3": {
 					"id": "arrow3",
-					"trainTarget": true
+					"trainTarget": true,
+					"warp": "Nmo",
+					"warpID": "Nmo",
+					"warpTargetID": "Dol_N"
 				}
 			},
 			"w": 12
+		},
+		"Dzw": {
+			"h": 6,
+			"name": "[Dziewule]",
+			"shortcut": "Dzw",
+			"tiles": {
+				"2,3": {
+					"id": "arrow7",
+					"trainTarget": true,
+					"warp": "Dol",
+					"warpID": "Dol",
+					"warpTargetID": "Dzw_N"
+				},
+				"2,4": {
+					"id": "arrow3",
+					"targetW24": true,
+					"trackID": "Dol_tmp1",
+					"trainTarget": true,
+					"warp": "Dol",
+					"warpID": "Dol_N",
+					"warpTargetID": "Dzw"
+				},
+				"3,3": {
+					"id": "semaphore3",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Dzw_B",
+					"semaphoreOwnShield": true
+				},
+				"3,4": {
+					"id": "semaphore3",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Dzw_A",
+					"semaphoreOwnShield": true,
+					"trackID": "Dzw_out"
+				},
+				"4,3": {
+					"id": "switchR7",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1069"
+				},
+				"4,4": {
+					"id": "switchL7",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1070",
+					"trackID": "Dzw_out"
+				},
+				"5,3": {
+					"id": "switchL3",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1071"
+				},
+				"5,4": {
+					"id": "switchR3",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1072",
+					"trackID": "Dzw_out"
+				},
+				"6,3": {
+					"id": "semaphore7",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Dzw_C"
+				},
+				"6,4": {
+					"id": "track-",
+					"trackID": "Dzw_out"
+				},
+				"7,3": {
+					"id": "arrow7",
+					"sceneryEnd": true,
+					"sceneryEndIn": true,
+					"sceneryEndStations": [
+						"Łuków",
+						"Terespol"
+					],
+					"targetW24": true,
+					"trainTarget": true,
+					"warpID": "E_N"
+				},
+				"7,4": {
+					"id": "arrow3",
+					"sceneryEnd": true,
+					"sceneryEndOut": true,
+					"sceneryEndStations": [
+						"Łuków",
+						"Terespol"
+					],
+					"trackID": "Dzw_out",
+					"trainTarget": true,
+					"warpID": "E"
+				}
+			},
+			"w": 8
 		},
 		"Gbk": {
 			"h": 9,
@@ -3788,6 +3900,105 @@
 			},
 			"w": 28
 		},
+		"Nmo": {
+			"h": 6,
+			"name": "[Niemojki]",
+			"shortcut": "Nmo",
+			"tiles": {
+				"2,3": {
+					"id": "arrow7",
+					"trainTarget": true,
+					"warp": "Dol",
+					"warpID": "Dol",
+					"warpTargetID": "Nmo_N"
+				},
+				"2,4": {
+					"id": "arrow3",
+					"targetW24": true,
+					"trainTarget": true,
+					"warp": "Dol",
+					"warpID": "Dol_N",
+					"warpTargetID": "Nmo"
+				},
+				"3,3": {
+					"id": "semaphore3",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Nmo_B",
+					"semaphoreOwnShield": true
+				},
+				"3,4": {
+					"id": "semaphore3",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Nmo_A",
+					"semaphoreOwnShield": true
+				},
+				"4,3": {
+					"electrified": false,
+					"id": "switchR7",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1086"
+				},
+				"4,4": {
+					"electrified": false,
+					"id": "switchL7",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1075"
+				},
+				"5,3": {
+					"electrified": false,
+					"id": "switchL3",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1073"
+				},
+				"5,4": {
+					"electrified": false,
+					"id": "switchR3",
+					"maxSpeedMinus": 40,
+					"switchID": "Sdl_z1074"
+				},
+				"6,3": {
+					"electrified": false,
+					"id": "semaphore7",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Nmo_C"
+				},
+				"6,4": {
+					"electrified": false,
+					"id": "track-"
+				},
+				"7,3": {
+					"electrified": false,
+					"id": "arrow7",
+					"sceneryEnd": true,
+					"sceneryEndIn": true,
+					"sceneryEndSpawnOffset": 1000,
+					"sceneryEndSpawnTrack": "sdl_t6446",
+					"sceneryEndStations": [
+						"Czeremcha",
+						"Białystok"
+					],
+					"targetW24": true,
+					"trainTarget": true,
+					"warpID": "E_N"
+				},
+				"7,4": {
+					"electrified": false,
+					"id": "arrow3",
+					"sceneryEnd": true,
+					"sceneryEndOut": true,
+					"sceneryEndStations": [
+						"Czeremcha",
+						"Białystok"
+					],
+					"trainTarget": true,
+					"warpID": "E"
+				}
+			},
+			"w": 8
+		},
 		"Rem": {
 			"h": 13,
 			"name": "Warszawa Rembertów",
@@ -5338,7 +5549,10 @@
 				},
 				"54,11": {
 					"id": "arrow3",
-					"trainTarget": true
+					"trainTarget": true,
+					"warp": "Zie",
+					"warpID": "Zie",
+					"warpTargetID": "Rem_N"
 				},
 				"54,6": {
 					"electrified": false,
@@ -5348,7 +5562,10 @@
 				"54,7": {
 					"id": "arrow7",
 					"targetW24": true,
-					"trainTarget": true
+					"trainTarget": true,
+					"warp": "Zie",
+					"warpID": "Zie_N",
+					"warpTargetID": "Rem"
 				},
 				"54,8": {
 					"electrified": false,
@@ -7838,6 +8055,7 @@
 				},
 				"56,10": {
 					"id": "arrow3",
+					"trackID": "Sdl_tmp1",
 					"trainTarget": true,
 					"warp": "Dol",
 					"warpID": "Dol",
@@ -8128,6 +8346,7 @@
 				},
 				"19,2": {
 					"id": "platformP",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "Ml_It4b"
 				},
@@ -11191,7 +11410,7 @@
 				},
 				"25,5": {
 					"id": "track-",
-					"trackID": "WWO_Iz66"
+					"trackID": "WWO_Iz68"
 				},
 				"25,6": {
 					"id": "track-",
@@ -11268,7 +11487,7 @@
 				},
 				"26,5": {
 					"id": "curve2",
-					"trackID": "WWO_Iz66"
+					"trackID": "WWO_Iz68"
 				},
 				"26,6": {
 					"id": "curve2",
@@ -11329,7 +11548,7 @@
 				},
 				"27,4": {
 					"id": "curve6",
-					"trackID": "WWO_Iz66"
+					"trackID": "WWO_Iz68"
 				},
 				"27,5": {
 					"id": "curve6",
@@ -11465,7 +11684,7 @@
 				},
 				"29,4": {
 					"id": "track-",
-					"trackID": "WWO_Iz66"
+					"trackID": "WWO_Iz68"
 				},
 				"29,5": {
 					"id": "switchD3",
@@ -11560,7 +11779,7 @@
 				},
 				"30,4": {
 					"id": "track-",
-					"trackID": "WWO_Iz66"
+					"trackID": "WWO_Iz68"
 				},
 				"30,5": {
 					"id": "track-",
@@ -11657,7 +11876,7 @@
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
 					"semaphoreID": "WWO_L18",
-					"trackID": "WWO_Iz66"
+					"trackID": "WWO_Iz68"
 				},
 				"31,5": {
 					"id": "semaphore7",
@@ -11996,12 +12215,14 @@
 				},
 				"35,14": {
 					"id": "platformP",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It30",
 					"trainTarget": true
 				},
 				"35,15": {
 					"id": "platformP",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It28",
 					"trainTarget": true
@@ -14346,6 +14567,96 @@
 				}
 			},
 			"w": 39
+		},
+		"Zie": {
+			"h": 6,
+			"name": "[Zielonka]",
+			"shortcut": "Zie",
+			"tiles": {
+				"2,3": {
+					"id": "arrow7",
+					"trainTarget": true,
+					"warp": "Rem",
+					"warpID": "Rem",
+					"warpTargetID": "Zie_N"
+				},
+				"2,4": {
+					"id": "arrow3",
+					"targetW24": true,
+					"trainTarget": true,
+					"warp": "Rem",
+					"warpID": "Rem_N",
+					"warpTargetID": "Zie"
+				},
+				"3,3": {
+					"id": "semaphore3",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Zie_A"
+				},
+				"3,4": {
+					"id": "semaphore3",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Zie_B"
+				},
+				"4,3": {
+					"id": "switchR7",
+					"maxSpeedMinus": 40,
+					"switchID": "Rem_z1076"
+				},
+				"4,4": {
+					"id": "switchL7",
+					"maxSpeedMinus": 40,
+					"switchID": "Rem_z1077"
+				},
+				"5,3": {
+					"id": "switchL3",
+					"maxSpeedMinus": 40,
+					"switchID": "Rem_z1079"
+				},
+				"5,4": {
+					"id": "switchR3",
+					"maxSpeedMinus": 40,
+					"switchID": "Rem_z1078"
+				},
+				"6,3": {
+					"id": "semaphore7",
+					"semaphoreAllowSz": true,
+					"semaphoreAllowTrain": true,
+					"semaphoreID": "Zie_C",
+					"semaphoreOwnShield": true
+				},
+				"6,4": {
+					"id": "track-"
+				},
+				"7,3": {
+					"id": "arrow7",
+					"sceneryEnd": true,
+					"sceneryEndIn": true,
+					"sceneryEndStations": [
+						"Wołomin",
+						"Tłuszcz",
+						"Białystok"
+					],
+					"targetW24": true,
+					"trainTarget": true,
+					"warpID": "E_N"
+				},
+				"7,4": {
+					"id": "arrow3",
+					"sceneryEnd": true,
+					"sceneryEndOut": true,
+					"sceneryEndStations": [
+						"Wołomin",
+						"Tłuszcz",
+						"Białystok"
+					],
+					"trainTarget": true,
+					"warpID": "E"
+				}
+			},
+			"w": 8
 		}
 	},
 	"version": 6
