@@ -526,7 +526,8 @@ local COM_FUNCTIONS = {
 		},
 		silent = true,
 	},
-	-- The length of an isolated circuit, as the simulator gives it (since protocol 5.16): the length of its track, if it is known.
+	-- The length of an isolated circuit, as the simulator gives it (since protocol 5.16): the length of its track, if it is known,
+	-- and whether the simulator has that circuit at all, as it gives no length for one which is not in the scenery.
 	[Protocol.Op.SIM_ISOLATED_LENGTH] = {
 		name = "simIsolatedLength",
 		params = {
@@ -538,6 +539,7 @@ local COM_FUNCTIONS = {
 			local track = _Obj:getTrack(params.name)
 			if track then
 				track.simLength = Protocol.decodeOptionalNumber(params.length)
+				track.simCircuit = track.simLength ~= nil
 			end
 		end,
 	},

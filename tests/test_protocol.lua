@@ -281,6 +281,30 @@ T.test("5.16: the length of an isolated circuit is read, and shown with a statio
 	assert(text:find("Długość: 350 m", 1, true) and not text:find("obwód", 1, true), text)
 end)
 
+T.test("5.16: a track without an isolated circuit in the scenery, which the simulator gives no length for, is orange in the track picker mode", function()
+	-- The server writes the names of the circuits in lowercase, as the simulator keeps them.
+	session(V516, bytes(Protocol.Op.INIT_TRACK), str("St_It1"), bytes(Protocol.Op.INIT_TRACK), str("St_Iz2"), bytes(Protocol.Op.INIT_TRACK), str("St_Iz3"),
+		bytes(Protocol.Op.SIM_ISOLATED_LENGTH), str("st_it1"), str("412.5"), bytes(Protocol.Op.SIM_ISOLATED_LENGTH), str("st_iz2"), str(""))
+	local withCircuit, without, unknown = assert(_Obj:getTrack("St_It1")), assert(_Obj:getTrack("St_Iz2")), assert(_Obj:getTrack("St_Iz3"))
+	assert(withCircuit.simCircuit == true and without.simCircuit == false and unknown.simCircuit == nil)
+	local Schematic = require("Schematic")
+	local schematic = setmetatable({}, {__index = Schematic})
+	local function color(track)
+		local tile = {x = 1, y = 1, trackID = track.id, getTrack = function() return track end}
+		for _, name in ipairs({"isTrack", "isBlockadeGenerator", "isExitPoint", "isSwitch", "isSemaphore"}) do
+			tile[name] = function() return name == "isTrack" end
+		end
+		return schematic:getTileBackgroundColor(tile)
+	end
+	local mode = _Picker.highlightMode
+	_Picker.highlightMode = TileHighlightMode.TRACK
+	assert(color(without) == TileBackgroundColor.NO_CIRCUIT)
+	assert(color(withCircuit) == TileBackgroundColor.OK and color(unknown) == TileBackgroundColor.OK, "with one, or not known")
+	_Picker.highlightMode = TileHighlightMode.SWITCH
+	assert(color(without) ~= TileBackgroundColor.NO_CIRCUIT, "only in the track mode")
+	_Picker.highlightMode = mode
+end)
+
 T.test("5.17: the trains admitted onto the closed track of a blockade are read and shown in the tooltip of its generator", function()
 	session(V517, bytes(Protocol.Op.INIT_BLOCKADE), str("B"), bytes(Protocol.Op.SET_BLOCKADE_ADMITTED), u16(1), str("WRK1,WRK2"))
 	local blockade = assert(_Obj:getBlockade("B"))

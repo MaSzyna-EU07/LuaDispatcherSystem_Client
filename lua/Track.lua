@@ -16,6 +16,11 @@ function Track:new(id)
 	---The length of the isolated circuit of this track in metres, as the simulator gives it, if it does (since protocol 5.16).
 	---@type number?
 	self.simLength = nil
+	---Whether the simulator has an isolated circuit of this track, i.e. one with a track of the scenery in it, as it tells the server
+	---(since protocol 5.16; a server which tells about all the tracks of the schematics asks for each one), or `nil` if it is not known.
+	---Without one, no train is ever seen on this track.
+	---@type boolean?
+	self.simCircuit = nil
 end
 
 function Track:__tostring()

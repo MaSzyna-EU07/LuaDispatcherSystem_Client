@@ -1500,6 +1500,11 @@ function Schematic:getTileBackgroundColor(tile)
 	end
 	if _Picker.highlightMode == TileHighlightMode.TRACK then
 		if tile.trackID then
+			-- No train is ever seen on a track without an isolated circuit in the scenery, e.g. drawn with a wrong ID.
+			local track = tile:getTrack()
+			if track and track.simCircuit == false then
+				return TileBackgroundColor.NO_CIRCUIT
+			end
 			return TileBackgroundColor.OK
 		elseif tile:isTrack() then
 			return TileBackgroundColor.MISSING
