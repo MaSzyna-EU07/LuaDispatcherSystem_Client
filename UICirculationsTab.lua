@@ -32,6 +32,8 @@ function UICirculationsTab:new(editor, container)
 	add.tip = "Dodaj nowy obieg."
 	local remove = container:add(Widgets.Button({left = 4, top = 0, width = 4, height = 1}, "Usuń", function() self:removeCirculation() end), "remove")
 	remove.tip = "Usuń zaznaczony obieg. Jego rozkłady zostają."
+	local import = container:add(Widgets.Button({left = 8, top = 0, width = 8, height = 1}, "Importuj ze schowka", function() self:importCommands() end), "import")
+	import.tip = "Dodaj rozkłady, obiegi i składy z bloku poleceń w schowku (`st`, `ttd`, `spe`),\nkażdy rozkład w obiegu ze składem podanym tuż przed nim."
 	local columns = {}
 	for i, column in ipairs(TimetableEditor.CIRCULATION_COLUMNS) do
 		columns[i] = {title = column.title, width = column.width}
@@ -173,6 +175,8 @@ function UICirculationsTab:buildForm()
 	end
 	number.tip = "Numer rozkładu spoza obiegów, dodawany na końcu łańcucha. Zatwierdza Enter."
 	form:add(Widgets.Button({left = 14, top = ADD_Y, width = 4, height = 1}, "Dodaj", function() self:addTimetable(number.text) end), "addTimetable")
+	local addReturn = form:add(Widgets.Button({left = 19, top = ADD_Y, width = 7, height = 1}, "Dodaj powrotny", function() self:addReturn() end), "addReturn")
+	addReturn.tip = string.format("Dodaj na końcu odbicie ostatniego rozkładu. Pociąg ten rozpocznie bieg %d min po przyjeździe.", TimetableEditor.RETURN_TURNAROUND)
 	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 0}), "problems")
 	self.problemsLabel.color = PROBLEM_COLOR
 	self:refreshChain()
@@ -291,6 +295,59 @@ function UICirculationsTab:addTimetable(number)
 		field:setText("")
 	end
 	self.editor:onChanged()
+end
+
+---Adds the way back of the last timetable at the end of the chain of the circulation selected, see `TimetableEditor.addReturn()`, and tells
+---if the number of its pair has been taken, or why it cannot be done.
+function UICirculationsTab:addReturn()
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	local number, taken = TimetableEditor.addReturn(self:getFile(), circulation)
+	if not number then
+		_Notifications:post(tostring(taken), NotificationColor.RED)
+		return
+	end
+	if taken then
+		_Notifications:post(string.format("Numer %s jest zajęty, dodano rozkład %s.", taken, number), NotificationColor.ORANGE)
+	end
+	self.editor:onChanged()
+end
+
+---Adds the timetables, the circulations and the trainsets of the block of commands in the clipboard, see `TimetableEditor.readImport()`:
+---if the file already has some of them, after asking whether to replace them or to skip them. Tells how many have been added.
+function UICirculationsTab:importCommands()
+	local file = self:getFile()
+	local success, imported, conflicts = pcall(TimetableEditor.readImport, file, TextInput.clipboard.get() or "")
+	if not success then
+		_Notifications:post("Nie można odczytać poleceń ze schowka: " .. tostring(imported), NotificationColor.RED)
+		return
+	end
+	if not next(imported.timetables) and not (imported.trainsets and #imported.trainsets > 0) then
+		_Notifications:post("W schowku nie ma poleceń `ttd`, `spe` ani składów.", NotificationColor.RED)
+		return
+	end
+	local function run(replace)
+		local counts = TimetableEditor.import(file, imported, replace)
+		_Notifications:post(string.format("Zaimportowano rozkładów: %d, obiegów: %d, składów: %d%s.", counts.timetables, counts.circulations, counts.trainsets,
+			counts.skipped > 0 and string.format(", pominięto: %d", counts.skipped) or ""))
+		local first = imported.circulations[1]
+		if first and TimetableEditor.findCirculation(file, tostring(first.id)) then
+			self.id = tostring(first.id)
+		end
+		self.editor:onChanged()
+		self:show()
+	end
+	if conflicts == 0 then
+		run(false)
+		return
+	end
+	self.editor.ui:showDialog("Import poleceń", {string.format("Projekt ma już %d z importowanych rozkładów i obiegów.", conflicts), "Zastąpić je, czy pominąć?"}, {
+		{text = "Zastąp", action = function() run(true) end},
+		{text = "Pomiń", action = function() run(false) end},
+		{text = "Anuluj"},
+	})
 end
 
 ---Adds a new circulation, and selects it.

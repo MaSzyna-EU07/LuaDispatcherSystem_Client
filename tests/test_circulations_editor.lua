@@ -212,4 +212,70 @@ T.test("the tab of the trainsets adds them from the clipboard, each described, a
 	_Project = previous
 end)
 
+T.test("the way back of the last timetable is added to the chain, under the number of its pair, after the cab is changed", function()
+	local data = {version = 1, timetables = {ROJ11899 = {start = "9:40", category = "ROJ", stations = {
+		{name = "Warszawa Wschodnia", track = "4", travelTime = 0},
+		{name = "Sulejówek", track = "2", travelTime = 27},
+	}}}, circulations = {{id = "C1", start = {track = "A"}, timetables = {"ROJ11899"}}}}
+	local circulation = data.circulations[1]
+	local number, taken = TimetableEditor.addReturn(data, circulation)
+	assert(number == "ROJ10898" and taken == nil and circulation.timetables[2] == "ROJ10898")
+	local back = data.timetables.ROJ10898
+	assert(back.start == "10:17" and back.stations[1].name == "Sulejówek" and back.stations[1].track == "2" and back.stations[2].track == "4", back.start)
+	assert(back["return"] == nil, "the circulation gives the next one")
+	-- Its own way back: the number of its pair is taken.
+	data.timetables.ROJ11899_2 = nil
+	number, taken = TimetableEditor.addReturn(data, circulation)
+	assert(number == "ROJ11899_2" and taken == "ROJ11899", tostring(number))
+	assert(data.timetables.ROJ11899_2.start == "10:54" and data.timetables.ROJ11899_2.stations[1].name == "Warszawa Wschodnia")
+	assert(TimetableEditor.addReturn(data, {timetables = {}}) == nil)
+end)
+
+T.test("a block of commands is imported: the ones the file has replaced or skipped, and the trainsets it has not added", function()
+	local data = file()
+	local text = table.concat({
+		"trainset none t 0 0 node -1 0 SM42 dynamic a b c 0 headdriver 3 0 enddynamic endtrainset",
+		TRAINSET,
+		'ttd A_1 R1 11:00 {"stations": [{"name": "A"}, {"name": "B", "travelTime": 5}]}',
+		TRAINSET,
+		'ttd B_2 R7 12:00 {"stations": [{"name": "B"}, {"name": "C", "travelTime": 5}]}',
+	}, "\n")
+	local imported, conflicts = TimetableEditor.readImport(data, text)
+	assert(conflicts == 1 and imported.timetables.R7 and #imported.circulations == 2)
+	local counts = TimetableEditor.import(data, imported, false)
+	assert(counts.timetables == 1 and counts.circulations == 2 and counts.trainsets == 1 and counts.skipped == 1, counts.timetables .. "," .. counts.circulations .. "," .. counts.skipped)
+	assert(data.timetables.R1.start == "10:00" and data.timetables.R7 and TimetableEditor.findCirculation(data, "R1"), "R1 skipped, its circulation added")
+	imported = TimetableEditor.readImport(data, text)
+	counts = TimetableEditor.import(data, imported, true)
+	assert(data.timetables.R1.start == "11:00" and counts.trainsets == 0 and #data.trainsets == 1, "replaced, and the trainset not added twice")
+end)
+
+T.test("the tab of the circulations imports the commands of the clipboard, asking about the ones the file has, and adds a return", function()
+	local previous = _Project
+	local data = file()
+	local editor, ui, unsaved, dialogs = newEditor(data)
+	editor:showTab("circulations")
+	local tab = editor.circulationsTab
+	local clipboard = TextInput.clipboard
+	TextInput.clipboard = {get = function() return "bc A_1" end, set = function() end}
+	T.notifications = {}
+	tab:importCommands()
+	assert(T.notifications[1]:find("nie ma poleceń"))
+	TextInput.clipboard = {get = function() return 'ttd A_1 R1 11:00 {"stations": [{"name": "A"}, {"name": "B", "travelTime": 5}]}' end, set = function() end}
+	tab:importCommands()
+	assert(dialogs[1] and dialogs[1].title == "Import poleceń" and dialogs[1].choices[2].text == "Pomiń")
+	dialogs[1].choices[1].action()
+	assert(data.timetables.R1.start == "11:00" and tab.id == "R1" and T.notifications[#T.notifications]:find("rozkładów: 1"))
+	TextInput.clipboard = {get = function() return 'ttd A_1 R1 {broken' end, set = function() end}
+	tab:importCommands()
+	assert(T.notifications[#T.notifications]:find("Nie można odczytać") or T.notifications[#T.notifications]:find("nie ma poleceń"))
+	TextInput.clipboard = clipboard
+	-- A return added to the chain of C1.
+	tab:select("C1")
+	tab:addReturn()
+	local chain = TimetableEditor.findCirculation(data, "C1").timetables
+	assert(#chain == 3 and data.timetables[chain[3]].stations[1].name == "A", table.concat(chain, ","))
+	_Project = previous
+end)
+
 T.finish()

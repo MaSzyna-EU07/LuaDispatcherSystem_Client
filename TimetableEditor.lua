@@ -666,4 +666,102 @@ function TimetableEditor.getTrainsetLines(file)
 	return lines
 end
 
+---The time to turn around before a return timetable added to a circulation, in minutes: the change of the cab.
+TimetableEditor.RETURN_TURNAROUND = 10
+
+---Adds the way back of the last timetable of the given circulation at the end of its chain (see `TimetableFile.mirror()`): under the other number
+---of its pair (see `TimetableFile.getReturnNumber()`), or the first free one after it if it is taken, starting `RETURN_TURNAROUND` minutes after
+---the arrival of the last timetable, rounded up to a whole minute, from the track where it ends to the track where it starts.
+---Returns the number of the return, and the number of its pair if it has been taken, or `nil` and why it cannot be done.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@return string?, string?
+function TimetableEditor.addReturn(file, circulation)
+	local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+	local last = numbers[#numbers]
+	local data = last and file.timetables[last]
+	if not data then
+		return nil, "Obieg nie ma rozkładu, do którego można dodać powrotny."
+	end
+	local times = TimetableFile.findTimes(file.timetables, numbers, nil)
+	local stations = type(data.stations) == "table" and data.stations or {}
+	if not times or #stations < 2 then
+		return nil, string.format("Rozkład %s nie ma poprawnego startu albo dwóch stacji.", last)
+	end
+	local pair = TimetableFile.getReturnNumber(last) or (last .. "_P")
+	local number = TimetableEditor.getFreeNumber(file, pair)
+	local back = TimetableFile.mirror(data, last, stations[#stations].track, false)
+	back["return"] = nil
+	local start = math.ceil((times[#times].arrival:getInt() + TimetableEditor.RETURN_TURNAROUND * 60) / 60) * 60
+	back.start = TimetableFile.formatStart(string.format("%d:%02d", math.floor(start / 3600) % 24, math.floor(start / 60) % 60))
+	file.timetables[number] = back
+	table.insert(numbers, number)
+	circulation.timetables = numbers
+	return number, number ~= pair and pair or nil
+end
+
+---Returns the data of the file made of the given block of commands pasted (see `TimetableFile.fromCommands()`), and how many of its timetables
+---and circulations the given file already has, by their numbers and IDs.
+---@param file table The data of the file.
+---@param text string The commands.
+---@return table, integer
+function TimetableEditor.readImport(file, text)
+	local imported = TimetableFile.fromCommands(TimetableFile.readCommands(text))
+	local conflicts = 0
+	for number, _ in pairs(imported.timetables) do
+		if file.timetables[number] then
+			conflicts = conflicts + 1
+		end
+	end
+	for i, circulation in ipairs(imported.circulations) do
+		if TimetableEditor.findCirculation(file, tostring(circulation.id)) then
+			conflicts = conflicts + 1
+		end
+	end
+	return imported, conflicts
+end
+
+---Adds the given imported data (see `readImport()`) to the file: the timetables and the circulations which the file already has replaced,
+---or skipped, and the trainsets which it does not have yet. Returns how many timetables, circulations and trainsets have been added,
+---and how many have been skipped.
+---@param file table The data of the file.
+---@param imported table The imported data.
+---@param replace boolean Whether to replace the timetables and the circulations the file already has, or to skip them.
+---@return {timetables: integer, circulations: integer, trainsets: integer, skipped: integer}
+function TimetableEditor.import(file, imported, replace)
+	local counts = {timetables = 0, circulations = 0, trainsets = 0, skipped = 0}
+	for i, number in ipairs(_Utils.tableGetSortedKeys(imported.timetables)) do
+		if file.timetables[number] and not replace then
+			counts.skipped = counts.skipped + 1
+		else
+			file.timetables[number] = imported.timetables[number]
+			counts.timetables = counts.timetables + 1
+		end
+	end
+	for i, circulation in ipairs(imported.circulations) do
+		local existing, index = TimetableEditor.findCirculation(file, tostring(circulation.id))
+		if existing and not replace then
+			counts.skipped = counts.skipped + 1
+		elseif existing and index then
+			file.circulations[index] = circulation
+			counts.circulations = counts.circulations + 1
+		else
+			table.insert(file.circulations, circulation)
+			counts.circulations = counts.circulations + 1
+		end
+	end
+	for i, trainset in ipairs(type(imported.trainsets) == "table" and imported.trainsets or {}) do
+		file.trainsets = type(file.trainsets) == "table" and file.trainsets or {}
+		local known = false
+		for j, other in ipairs(file.trainsets) do
+			known = known or other == trainset
+		end
+		if not known then
+			table.insert(file.trainsets, trainset)
+			counts.trainsets = counts.trainsets + 1
+		end
+	end
+	return counts
+end
+
 return TimetableEditor
