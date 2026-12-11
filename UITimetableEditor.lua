@@ -9,13 +9,15 @@ local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
 local UICirculationsTab = require("UICirculationsTab")
 local UITrainsetsTab = require("UITrainsetsTab")
+local StationNetwork = require("StationNetwork")
 
 ---The window of the editor of the timetables of the project (see `Project.timetables`), with three tabs: "Rozkłady", "Obiegi"
 ---(see `UICirculationsTab`) and "Składy" (see `UITrainsetsTab`). The tab "Rozkłady": the table of the timetables on the left, and the form
 ---of the timetable selected on the right: its header, the table of its stations with the arrivals and departures found as the server finds them,
 ---a hint for the field being edited, e.g. the stations of the project, and what is wrong with the timetable. Each change is written
 ---to the data of the project at once, and saved with the project (see `Project:save()`). Tab goes through the fields in their order,
----and the field of the name of a station suggests the stations of the project starting with its text, in a list under it.
+---and the field of the name of a station suggests in a list under it the stops which may come after the station before it, nearest first
+---(see `StationNetwork`), or the stations of the project starting with its text.
 ---@class UITimetableEditor : Class
 ---@overload fun(ui: UI): UITimetableEditor
 local UITimetableEditor = Class:derive("UITimetableEditor")
@@ -87,6 +89,9 @@ function UITimetableEditor:new(ui)
 	---The places of the project where a circulation may start, found when the window is shown, see `TimetableEditor.getProjectPlaces()`.
 	---@type {tracks: table<string, true>, sceneryEnds: table<string, true>}?
 	self.places = nil
+	---The network of the stations of the project, found when the window is shown, see `StationNetwork`.
+	---@type StationNetwork?
+	self.network = nil
 	self.circulationsTab = UICirculationsTab(self, self.tabs.circulations)
 	self.trainsetsTab = UITrainsetsTab(self, self.tabs.trainsets)
 	---The number of the timetable selected, or `nil` if there is none.
@@ -126,6 +131,7 @@ function UITimetableEditor:show()
 	self.window:show()
 	self.stations = TimetableEditor.getStations(_Project)
 	self.places = TimetableEditor.getProjectPlaces(_Project)
+	self.network = StationNetwork(_Project)
 	if not self:getTimetable() then
 		self.number = _Utils.tableGetSortedKeys(self:getFile().timetables)[1]
 	end
@@ -214,7 +220,7 @@ end
 ---Builds the table of the timetables again if its lines have changed, with the timetable selected marked.
 function UITimetableEditor:refreshList()
 	local file = self:getFile()
-	local lines = TimetableEditor.getTimetableLines(file, self.stations)
+	local lines = TimetableEditor.getTimetableLines(file, self.stations, self.network)
 	local texts = {}
 	for i, line in ipairs(lines) do
 		texts[i] = line.text .. (line.color and "!" or "")
@@ -326,7 +332,7 @@ function UITimetableEditor:buildStations(data)
 					self:showHint(station, column.field, text)
 				end), column.field)
 				input.tip = column.tip
-				self:addInputHint(input, station, column.field)
+				self:addInputHint(input, station, column.field, data, i)
 			else
 				local label = row:add(Widgets.Label(layout), column.title == "Przyj." and "arrival" or "departure")
 				self.timeLabels[i] = self.timeLabels[i] or {}
@@ -358,15 +364,18 @@ end
 ---@param input GuiTextInput The field.
 ---@param station table The station.
 ---@param field string The field edited.
-function UITimetableEditor:addInputHint(input, station, field)
+---@param data table The timetable data.
+---@param index integer The place of the station in the timetable.
+function UITimetableEditor:addInputHint(input, station, field, data, index)
 	local onFocus = input.onFocus
 	input.onFocus = function(this)
 		onFocus(this)
 		self:showHint(station, field, this.text)
 	end
 	if field == "name" then
+		-- The stops which may come after the station before it first, all of them already in an empty field.
 		input.suggest = function(text)
-			return TimetableEditor.findStations(self.stations, text)
+			return TimetableEditor.suggestStations(self.stations, self.network, data.stations or {}, index, text)
 		end
 	end
 end
@@ -403,7 +412,7 @@ function UITimetableEditor:refreshDerived()
 		end
 	end
 	local texts = {}
-	for i, problem in ipairs(TimetableEditor.checkTimetable(assert(self.number), data, self.stations)) do
+	for i, problem in ipairs(TimetableEditor.checkTimetable(assert(self.number), data, self.stations, self.network)) do
 		texts[i] = Message.toText(problem, "pl")
 	end
 	self.problemsLabel:setText(table.concat(texts, "\n"))
