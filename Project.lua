@@ -438,7 +438,8 @@ function Project:load(name)
 	self.name = name
 	-- `loadJson` throws on malformed JSON.
 	local success, data = pcall(_Utils.loadJson, self:getSavePath())
-	if not success or not data then
+	-- A file without schematics is no project, e.g. the file of the timetables of one.
+	if not success or type(data) ~= "table" or type(data.stations) ~= "table" then
 		-- Keep the current name, so that saving does not overwrite the project which failed to load.
 		self.name = previousName
 		_Notifications:post("Nie można załadować projektu...", NotificationColor.RED)
@@ -474,6 +475,10 @@ function Project.getNewNameProblem(name, existing)
 	end
 	if name:match("[/\\:%*%?\"<>|]") or name ~= name:match("^%s*(.-)%s*$") then
 		return "Nazwa projektu nie może zawierać znaków / \\ : * ? \" < > | ani zaczynać się lub kończyć spacją!"
+	end
+	-- The file of the timetables of a project ends so (see `:getTimetablesPath()`).
+	if name:sub(-#"_timetables") == "_timetables" then
+		return "Nazwa projektu nie może kończyć się na `_timetables`, tak nazywają się pliki rozkładów projektów!"
 	end
 	for i, other in ipairs(existing) do
 		if other == name then

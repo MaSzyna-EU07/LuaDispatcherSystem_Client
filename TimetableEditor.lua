@@ -625,8 +625,8 @@ end
 ---@alias ChainRow {number: string, route: string, start: string, arrival: string, layover: string, problem: boolean}
 
 ---Returns the rows of the chain of the timetables of the given circulation: each one with its route, its start and its arrival (see
----`TimetableFile.findTimes()`), and the layover before it, and whether something is wrong with it: it is not in the file, or it starts
----elsewhere than the one before it ends. A short layover is no problem, e.g. of a metro.
+---`TimetableFile.findTimes()`), and the layover before it, and whether something is wrong with it: it is not in the file, it starts
+---elsewhere than the one before it ends, or before it arrives. A short layover is no problem, e.g. of a metro.
 ---@param file table The data of the file.
 ---@param circulation table The circulation.
 ---@return ChainRow[]
@@ -644,7 +644,9 @@ function TimetableEditor.getChainRows(file, circulation)
 		if time then
 			row.start, row.arrival = TimetableEditor.formatTime(time.start), TimetableEditor.formatTime(time.arrival)
 			if before then
-				row.layover = string.format("%d min", math.floor((time.start:getInt() - before.arrival:getInt()) / 60))
+				local layover = time.start:getInt() - before.arrival:getInt()
+				row.layover = string.format("%d min", math.floor(layover / 60))
+				row.problem = row.problem or layover < 0
 			end
 		end
 		local previous = i > 1 and file.timetables[numbers[i - 1]]
@@ -704,17 +706,18 @@ function TimetableEditor.getTrainsetLines(file)
 	return lines
 end
 
----The time to turn around before a return timetable added to a circulation, in minutes: the change of the cab.
+---The time to turn around before a return timetable added to a circulation, in minutes, if none is given: the change of the cab.
 TimetableEditor.RETURN_TURNAROUND = 10
 
 ---Adds the way back of the last timetable of the given circulation at the end of its chain (see `TimetableFile.mirror()`): under the other number
----of its pair (see `TimetableFile.getReturnNumber()`), or the first free one after it if it is taken, starting `RETURN_TURNAROUND` minutes after
+---of its pair (see `TimetableFile.getReturnNumber()`), or the first free one after it if it is taken, starting the given number of minutes after
 ---the arrival of the last timetable, rounded up to a whole minute, from the track where it ends to the track where it starts.
 ---Returns the number of the return, and the number of its pair if it has been taken, or `nil` and why it cannot be done.
 ---@param file table The data of the file.
 ---@param circulation table The circulation.
+---@param minutes number? The layover before the return, in minutes, `RETURN_TURNAROUND` by default.
 ---@return string?, string?
-function TimetableEditor.addReturn(file, circulation)
+function TimetableEditor.addReturn(file, circulation, minutes)
 	local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
 	local last = numbers[#numbers]
 	local data = last and file.timetables[last]
@@ -730,7 +733,7 @@ function TimetableEditor.addReturn(file, circulation)
 	local number = TimetableEditor.getFreeNumber(file, pair)
 	local back = TimetableFile.mirror(data, last, stations[#stations].track, false)
 	back["return"] = nil
-	local start = math.ceil((times[#times].arrival:getInt() + TimetableEditor.RETURN_TURNAROUND * 60) / 60) * 60
+	local start = math.ceil((times[#times].arrival:getInt() + (minutes or TimetableEditor.RETURN_TURNAROUND) * 60) / 60) * 60
 	back.start = TimetableFile.formatStart(string.format("%d:%02d", math.floor(start / 3600) % 24, math.floor(start / 60) % 60))
 	file.timetables[number] = back
 	table.insert(numbers, number)

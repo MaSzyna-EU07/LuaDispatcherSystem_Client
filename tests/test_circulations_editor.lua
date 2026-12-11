@@ -229,6 +229,13 @@ T.test("the way back of the last timetable is added to the chain, under the numb
 	assert(number == "ROJ11899_2" and taken == "ROJ11899", tostring(number))
 	assert(data.timetables.ROJ11899_2.start == "10:54" and data.timetables.ROJ11899_2.stations[1].name == "Warszawa Wschodnia")
 	assert(TimetableEditor.addReturn(data, {timetables = {}}) == nil)
+	-- A layover of 3 minutes, e.g. of a metro.
+	number = TimetableEditor.addReturn(data, circulation, 3)
+	assert(data.timetables[number].start == "11:24", tostring(data.timetables[number].start))
+	-- A timetable starting before the one before it arrives is in red.
+	data.timetables[number].start = "11:00+0"
+	local rows = TimetableEditor.getChainRows(data, circulation)
+	assert(rows[#rows].problem and rows[#rows].layover:find("^%-"), rows[#rows].layover)
 end)
 
 T.test("a block of commands is imported: the ones the file has replaced or skipped, and the trainsets it has not added", function()
@@ -272,6 +279,11 @@ T.test("the tab of the circulations imports the commands of the clipboard, askin
 	TextInput.clipboard = clipboard
 	-- A return added to the chain of C1.
 	tab:select("C1")
+	local minutes = assert(tab.form:find("returnMinutes")) --[[@as GuiTextInput]]
+	minutes:setText("")
+	minutes:onTextInput("3")
+	minutes:onTextInput("x")
+	assert(minutes.text == "3" and tab.returnMinutes == 3, "only the digits")
 	tab:addReturn()
 	local chain = TimetableEditor.findCirculation(data, "C1").timetables
 	assert(#chain == 3 and data.timetables[chain[3]].stations[1].name == "A", table.concat(chain, ","))

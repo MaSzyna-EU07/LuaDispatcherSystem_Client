@@ -382,6 +382,25 @@ T.test("a new project needs a name which is not empty, has no characters a file 
 	assert(problem("", {}) and problem("   ", {}), "empty")
 	assert(problem("a/b", {}) and problem("a:b", {}) and problem(" a", {}) and problem("a ", {}), "characters")
 	assert(problem("lk2dev", {"lk2dev"}):find("już istnieje", 1, true), "taken")
+	assert(problem("lk2dev_timetables", {}):find("_timetables", 1, true), "the name of a file of timetables")
+end)
+
+T.test("the files of the timetables are not on the list of the projects, and a file which is no project is not loaded", function()
+	local ProjectManager = require("ProjectManager")
+	local getDirListing = _Utils.getDirListing
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.getDirListing = function() return {"lk2dev.json", "lk2dev_timetables.json", "metro.json"} end
+	assert(table.concat(ProjectManager():getProjectList(), ",") == "lk2dev,metro")
+	_Utils.getDirListing = getDirListing
+	-- A file of timetables, or anything else without schematics, opened as a project.
+	local loadJson = _Utils.loadJson
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.loadJson = function() return {version = 1, timetables = {}, circulations = {}} end
+	local p = setmetatable({name = "Current", schematicIndex = {}, schematics = {}}, {__index = Project})
+	T.notifications = {}
+	assert(pcall(p.load, p, "lk2dev_timetables"), "no crash")
+	assert(p.name == "Current" and #T.notifications == 1)
+	_Utils.loadJson = loadJson
 end)
 
 T.test("a project loaded instead of one with unsaved changes is saved and asked about again, and is to be exported", function()

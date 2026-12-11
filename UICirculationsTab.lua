@@ -51,6 +51,8 @@ function UICirculationsTab:new(editor, container)
 	self.chainBox = nil
 	---@type GuiLabel?
 	self.problemsLabel = nil
+	---The layover before a return added, in minutes, kept while the editor is used, see `:addReturn()`.
+	self.returnMinutes = TimetableEditor.RETURN_TURNAROUND
 end
 
 ---Returns the data of the file of the timetables of the project.
@@ -176,7 +178,15 @@ function UICirculationsTab:buildForm()
 	number.tip = "Numer rozkładu spoza obiegów, dodawany na końcu łańcucha. Zatwierdza Enter."
 	form:add(Widgets.Button({left = 14, top = ADD_Y, width = 4, height = 1}, "Dodaj", function() self:addTimetable(number.text) end), "addTimetable")
 	local addReturn = form:add(Widgets.Button({left = 19, top = ADD_Y, width = 7, height = 1}, "Dodaj powrotny", function() self:addReturn() end), "addReturn")
-	addReturn.tip = string.format("Dodaj na końcu odbicie ostatniego rozkładu. Pociąg ten rozpocznie bieg %d min po przyjeździe.", TimetableEditor.RETURN_TURNAROUND)
+	addReturn.tip = "Dodaj na końcu odbicie ostatniego rozkładu. Pociąg ten rozpocznie bieg po czasie podanym obok."
+	form:add(Widgets.Label({left = 26, top = ADD_Y, width = 2, height = 1}, "po"))
+	local minutes = form:add(TextInput({left = 28, top = ADD_Y, width = 3, height = 1}, tostring(self.returnMinutes), function(text)
+		self.returnMinutes = tonumber(text) or self.returnMinutes
+	end), "returnMinutes")
+	minutes.filter = function(char) return char:find("%d") ~= nil end
+	minutes.maxLength = 3
+	minutes.tip = "Postój przed rozkładem powrotnym, w minutach."
+	form:add(Widgets.Label({left = 31, top = ADD_Y, width = 3, height = 1}, "min"))
 	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 0}), "problems")
 	self.problemsLabel.color = PROBLEM_COLOR
 	self:refreshChain()
@@ -304,7 +314,7 @@ function UICirculationsTab:addReturn()
 	if not circulation then
 		return
 	end
-	local number, taken = TimetableEditor.addReturn(self:getFile(), circulation)
+	local number, taken = TimetableEditor.addReturn(self:getFile(), circulation, self.returnMinutes)
 	if not number then
 		_Notifications:post(tostring(taken), NotificationColor.RED)
 		return
