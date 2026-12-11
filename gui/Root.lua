@@ -6,7 +6,7 @@ local Theme = require("gui.Theme")
 ---or the one with the focus, up to its ancestors until one handles it), moves the focus with Tab, and shows the tip of the element under
 ---the mouse. The mouse goes through the root itself, e.g. to the schematic.
 ---
----The root has two layers: `panes`, e.g. the top pane, drawn below the interface of Gspot, and `windows`, drawn above it, see `UI:draw()`.
+---The root has two layers: `panes`, e.g. the top pane, and `windows` above them.
 ---@class GuiRoot : GuiElement
 ---@overload fun(width: number?, height: number?): GuiRoot
 local Root = Element:derive("GuiRoot")
@@ -15,7 +15,8 @@ local Root = Element:derive("GuiRoot")
 ---@alias GuiModifiers {shift: boolean?, ctrl: boolean?}
 
 ---A layer of the root, or another element covering its parent, which lets the mouse through, and keeps its children within itself,
----e.g. the windows when the window of the program becomes smaller, if it clamps them.
+---e.g. the windows when the window of the program becomes smaller, if it clamps them: a child larger than the layer is made as large as it,
+---and moved onto it.
 ---@class GuiLayer : GuiElement
 ---@overload fun(clamp: boolean?): GuiLayer
 local Layer = Element:derive("GuiLayer")
@@ -38,6 +39,9 @@ function Layer:layoutChildren(unit)
 	for i, child in ipairs(self.children) do
 		-- With what is drawn beyond the child, e.g. the background of a window.
 		local o = child.outset
+		-- Not larger than the layer, e.g. a window wider than the window of the program, so that its close button can be reached.
+		child.w = math.min(child.w, math.max(self.w - o * 2, 0))
+		child.h = math.min(child.h, math.max(self.h - o * 2, 0))
 		local x = math.max(self.x + o, math.min(child.x, self.x + self.w - child.w - o))
 		local y = math.max(self.y + o, math.min(child.y, self.y + self.h - child.h - o))
 		if x ~= child.x or y ~= child.y then
@@ -48,7 +52,7 @@ function Layer:layoutChildren(unit)
 end
 
 ---The size of a unit of the grid at the scale 1, in pixels.
-Root.BASE_UNIT = 20
+Root.BASE_UNIT = 22
 ---The size of the font at the scale 1.
 Root.BASE_FONT_SIZE = 12
 ---The file of the font.
@@ -105,23 +109,10 @@ function Root:new(width, height)
 	---Since when the mouse has been over the element under it, for its tip.
 	self.hoverTime = 0
 	self:setSize(width or Root.BASE_WIDTH, height or Root.BASE_HEIGHT)
-	---The layer of the panes, drawn below the interface of Gspot.
+	---The layer of the panes, e.g. the top pane.
 	self.panes = self:add(Layer(), "panes")
-	---The layer of the windows, drawn above the interface of Gspot, which keeps them within the window of the program.
+	---The layer of the windows, above the panes, which keeps them within the window of the program.
 	self.windows = self:add(Layer(true), "windows")
-end
-
----Returns whether the given element is in the layer of the windows, so that it takes the mouse before Gspot.
----@param element GuiElement? The element.
----@return boolean
-function Root:isInWindows(element)
-	while element do
-		if element == self.windows then
-			return true
-		end
-		element = element.parent
-	end
-	return false
 end
 
 ---Returns the scale of the interface for the given size of the window: the window as many times larger than `BASE_WIDTH`×`BASE_HEIGHT`

@@ -1,6 +1,5 @@
 local Class = require("lua.core.class")
 local Widgets = require("gui.Widgets")
-local Window = require("gui.Window")
 local Checkbox = require("gui.Checkbox")
 local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
@@ -219,8 +218,6 @@ function UIRightPane:new(ui)
 	self.ui = ui
 	local width = UIRightPane.WIDTH
 	self.pane = ui.root.panes:add(Widgets.Panel({right = 0, top = 0, bottom = 0, width = width}), "right")
-	-- The fields stand apart, as in the windows.
-	self.pane.childMargin = Window.ELEMENT_SPACING / 2
 	self.pane:add(Widgets.Panel({left = 0, top = 0, right = 0, height = 1}, "window_title")):add(Widgets.Label({}, "Informacje o schemacie"))
 
 	-- Schematic name and list button

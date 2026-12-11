@@ -1,68 +1,70 @@
--- Input boxes of the editor: only actual changes are written, and "..." (values differing between the selected tiles) is never written.
+-- Text fields of the editor (`gui/TextInput.lua`): only actual changes are written, and "..." (values differing between the selected tiles)
+-- is never written.
 local T = dofile("tests/helper.lua")
-local UI = require("UI")
+local TextInput = require("gui.TextInput")
 local UIRightPane = require("UIRightPane")
 local TileList = require("TileList")
 
-local ui = UI()
 local changes, submits = {}, {}
-local executor = {}
-local function onChange(_, input) table.insert(changes, input.value) end
-local function onSubmit(_, input) table.insert(submits, input.value) end
----Returns a new input box with the given text, and clears the recorded calls.
+---Returns a new field with the given text, mixed if asked, and clears the recorded calls.
+---@param text string
+---@param mixed boolean?
+---@return GuiTextInput
 local function newInput(text, mixed)
-	-- A table: the elements of Gspot have no types, so their functions (`keypress`, `textinput`, `done`) are not known to LuaLS.
-	local input = ui:addInput(nil, nil, 0, 0, 5, 1, executor, onChange, onSubmit) --[[@as table]]
-	input.value, input.cursor, input.mixed = text, #text, mixed
+	local input = TextInput(nil, text, function(value) table.insert(changes, value) end, function(value) table.insert(submits, value) end)
+	if mixed then
+		input:setMixed()
+	end
 	changes, submits = {}, {}
 	return input
 end
 
 T.test("keys which do not change the text are not written", function()
 	local input = newInput("40")
-	for _, key in ipairs({"left", "right", "home", "end", "escape", "lshift"}) do
-		input:keypress(key)
+	for _, key in ipairs({"left", "right", "home", "end", "lshift"}) do
+		input:onKeyPressed(key, {})
 	end
-	assert(#changes == 0 and input.value == "40", #changes .. " changes")
+	assert(#changes == 0 and input.text == "40", #changes .. " changes")
+	assert(input:onKeyPressed("escape", {}) == nil and input:onKeyPressed("tab", {}) == nil, "Escape and Tab go on to the root")
 end)
 
 T.test("typing and deleting is written after every change", function()
 	local input = newInput("4")
-	input:textinput("0")
-	input:keypress("backspace")
+	input:onTextInput("0")
+	input:onKeyPressed("backspace", {})
 	assert(table.concat(changes, ",") == "40,4", table.concat(changes, ","))
 end)
 
 T.test("the first typed character replaces the \"...\"", function()
-	local input = newInput("...", true)
-	input:textinput("5")
-	assert(input.value == "5" and not input.mixed and table.concat(changes, ",") == "5", table.concat(changes, ","))
-	input:textinput("0")
+	local input = newInput("", true)
+	input:onTextInput("5")
+	assert(input.text == "5" and not input.mixed and table.concat(changes, ",") == "5", table.concat(changes, ","))
+	input:onTextInput("0")
 	assert(table.concat(changes, ",") == "5,50")
 end)
 
 T.test("Backspace and Delete clear the \"...\" for all tiles", function()
 	for _, key in ipairs({"backspace", "delete"}) do
-		local input = newInput("...", true)
-		input:keypress(key)
-		assert(input.value == "" and #changes == 1 and changes[1] == "", key)
+		local input = newInput("", true)
+		input:onKeyPressed(key, {})
+		assert(input.text == "" and not input.mixed and #changes == 1 and changes[1] == "", key)
 	end
 end)
 
 T.test("an untouched \"...\" is neither written by moving around nor by Enter", function()
-	local input = newInput("...", true)
-	input:keypress("left")
-	input:keypress("home")
-	input:done()
-	assert(#changes == 0 and #submits == 0 and input.value == "..." and input.mixed)
+	local input = newInput("", true)
+	input:onKeyPressed("left", {})
+	input:onKeyPressed("home", {})
+	input:onSubmit()
+	assert(#changes == 0 and #submits == 0 and input.mixed)
 	-- Once edited, Enter submits as usual.
-	input:textinput("7")
-	input:done()
+	input:onTextInput("7")
+	input:onSubmit()
 	assert(submits[1] == "7")
 end)
 
 T.test("the right pane marks inputs with differing values", function()
-	local input = require("gui.TextInput")()
+	local input = TextInput()
 	local same, different = TileList(), TileList()
 	same:insert({maxSpeed = 40}); same:insert({maxSpeed = 40})
 	different:insert({maxSpeed = 40}); different:insert({maxSpeed = 60})

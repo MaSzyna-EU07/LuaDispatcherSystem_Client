@@ -227,7 +227,7 @@ function UITimetableEditor:buildStations(data)
 	for i, station in ipairs(stations) do
 		local row = box:add(Element({left = 0, top = i - 1, right = 0, height = 1}), tostring(i))
 		row.transparent = true
-		row.childMargin = Window.ELEMENT_SPACING / 2
+		row.childMargin = Widgets.ELEMENT_SPACING / 2
 		for j, column in ipairs(TimetableEditor.STATION_COLUMNS) do
 			local layout = {left = columnX[j], top = 0, width = column.width, bottom = 0}
 			if column.field then

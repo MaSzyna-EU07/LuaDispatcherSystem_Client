@@ -23,7 +23,7 @@ love = setmetatable({
 		print = function(text, x, y) table.insert(helper.printed, {text = text, x = x, y = y, color = color}) end,
 	}, {__index = function() return function() return helper.noop() end end}),
 	system = {getClipboardText = function() return "" end},
-	-- Checked by Gspot when it is loaded.
+	-- The version of LÖVE, for the code which checks it.
 	_version_major = 11, _version_minor = 5, _version_revision = 0,
 }, {__index = function() return helper.noop() end})
 
@@ -42,5 +42,7 @@ _Notifications = {post = function(_, text) table.insert(helper.notifications, te
 _UI = setmetatable({rightPane = helper.noop(), topPane = helper.noop(), bottomPane = helper.noop()}, {__index = function() return function() end end})
 _Settings = {simPath = "/nonexistent/", scale = 1}
 _Picker = {mode = "tile", electrified = true}
+-- The tests count the pixels with the units of 20 pixels, whatever the size of the unit chosen for the look of the client.
+require("gui.Root").BASE_UNIT = 20
 
 return helper

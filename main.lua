@@ -62,6 +62,9 @@ function love.update(dt)
 	_Project:update(dt)
 	_UI:update(dt)
 	_Com:update(dt)
+
+	-- Temporary HACK because Linux: Update window size every frame
+	love.resize(love.window.getMode())
 end
 
 function love.draw()

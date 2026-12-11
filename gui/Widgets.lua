@@ -4,7 +4,12 @@ local Element = require("gui.Element")
 ---one after another.
 local Widgets = {}
 
+---The space between neighboring elements of a pane or of a window, in pixels of the images: each one is moved in by half of it
+---(see `GuiElement.childMargin`).
+Widgets.ELEMENT_SPACING = 2
+
 ---A pane: the slice of its style drawn over it, e.g. `"panel"` or `"header"`, which takes the mouse, so that the schematic below does not.
+---Its elements stand `ELEMENT_SPACING` apart.
 ---@class GuiPanel : GuiElement
 ---@overload fun(layout: GuiLayout?, style: string?): GuiPanel
 local Panel = Element:derive("GuiPanel")
@@ -16,6 +21,7 @@ Widgets.Panel = Panel
 function Panel:new(layout, style)
 	Element.new(self, layout)
 	self.style = style or "panel"
+	self.childMargin = Widgets.ELEMENT_SPACING / 2
 end
 
 ---@param root GuiRoot

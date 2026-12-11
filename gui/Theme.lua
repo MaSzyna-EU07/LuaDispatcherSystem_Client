@@ -13,7 +13,7 @@ local Theme = Class:derive("GuiTheme")
 Theme.PATH = "data/ui/theme.json"
 
 ---The colors of the interface, by their names, which the field `colors` of the file may change: of the texts, and of the elements drawn
----without their slices, by the names of the slices, as Gspot has had them.
+---without their slices, by the names of the slices, as the interface has been drawn before its images.
 Theme.DEFAULT_COLORS = {
 	text = {1, 1, 1},
 	textDisabled = {0.6, 0.6, 0.6},

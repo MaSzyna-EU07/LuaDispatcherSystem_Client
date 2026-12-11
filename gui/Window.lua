@@ -12,8 +12,6 @@ local Window = Element:derive("GuiWindow")
 ---How far the background of a window reaches beyond it on each side, in pixels of its images: at the scale of the images on the screen
 ---(see `GuiTheme.getPixelScale()`).
 Window.BACKGROUND_MARGIN = 2
----The space between the neighboring elements of the content of a window, in pixels of the images: each one is moved in by half of it.
-Window.ELEMENT_SPACING = 2
 
 ---The title bar of a window, which moves it when dragged.
 ---@class GuiWindowTitle : GuiElement
@@ -57,6 +55,8 @@ function Window:new(title, width, height)
 	self.title = title or ""
 	self.raiseOnPress = true
 	self.focusScope = true
+	-- Its elements are cut to it, e.g. when it is made smaller than its size to fit in the window of the program.
+	self.clip = true
 	self.titleBar = self:add(TitleBar(self), "title")
 	local close = Widgets.Button({right = 0, top = 0, width = 1, height = 1}, "", function() self:close() end, "close")
 	close.fallbackText = "X"
@@ -66,7 +66,7 @@ function Window:new(title, width, height)
 	self.content.transparent = true
 	-- The title bar touches the edges of the window, and the elements of the content stand apart.
 	self.childMargin = 0
-	self.content.childMargin = Window.ELEMENT_SPACING / 2
+	self.content.childMargin = Widgets.ELEMENT_SPACING / 2
 	---Called when the window is closed by its close button, after it has been hidden.
 	---@type fun()?
 	self.closeAction = nil

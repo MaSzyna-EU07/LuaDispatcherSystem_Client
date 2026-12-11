@@ -1,5 +1,5 @@
 -- The controls of the interface (`gui`): the checkbox, the text field, the scrolled container, the list, the table, the window and the dialog,
--- the layers of the windows over Gspot, and the windows moved onto them: the dialog and the list of the projects.
+-- the layers of the windows and the panes, and the windows moved onto them: the dialog and the list of the projects.
 local T = dofile("tests/helper.lua")
 local Root = require("gui.Root")
 local Element = require("gui.Element")
@@ -350,6 +350,14 @@ T.test("a window is moved by its title bar within the screen, comes on top when 
 	root:setSize(1000, 700)
 	root:updateLayout()
 	assert(a.x + a.w + o <= 1000 and a.y + a.h + o <= 700, a.x .. "," .. a.y)
+	-- A window wider and higher than the window of the program: made as large as it, with its close button on it.
+	local wide = root.windows:add(Window("Wide", 100, 60))
+	root:updateLayout()
+	local wideClose = assert(wide:find("close"))
+	assert(wide.x == o and wide.w == 1000 - o * 2 and wide.y == o and wide.h == 700 - o * 2, wide.x .. "," .. wide.w .. "," .. wide.h)
+	assert(wideClose.x + wideClose.w <= 1000 and root:getElementAt(wideClose.x + 2, wideClose.y + 2) == wideClose, "the close button can be reached")
+	wide:remove()
+	root:updateLayout()
 	local close = assert(a:find("close"))
 	root:mousepressed(close.x + 2, close.y + 2, 1)
 	root:mousereleased(close.x + 2, close.y + 2, 1)
@@ -435,27 +443,19 @@ T.test("a dialog puts its buttons in their places, is as wide as its text, takes
 	root:draw()
 end)
 
-T.test("the windows of the tree take the mouse before Gspot, and Gspot before the panes", function()
+T.test("the mouse over a window or a pane is over the interface, and over the rest of the screen over the schematic", function()
 	local UI = require("UI")
-	local gui = require("Gspot")
 	local ui = UI()
 	local window = ui.root.windows:add(Window("W", 10, 5))
-	ui.root.panes:add(Widgets.Panel({left = 0, top = 0, right = 0, bottom = 0}))
+	local pane = ui.root.panes:add(Widgets.Panel({left = 0, top = 0, width = 10, height = 1}))
 	ui.root:updateLayout()
-	local gspotElement = {}
-	gui.mousein = gspotElement
-	assert(not ui:isMouseInGspot(window.x + 5, window.y + 5), "the window is above Gspot")
-	assert(ui:isMouseInGspot(5, 5), "Gspot is above the panes")
-	-- Over none of the elements of Gspot it has `false` there, not `nil`.
-	gui.mousein = false
-	assert(not ui:isMouseInGspot(5, 5), "the panes take the mouse")
-	_MouseX, _MouseY = 1500, 800
-	local root = ui.root
-	root.panes:clear()
-	root.windows:clear()
-	assert(not ui:isMouseInUI(), "over the schematic")
+	_MouseX, _MouseY = window.x + 5, window.y + 5
+	assert(ui:isMouseInUI())
+	_MouseX, _MouseY = pane.x + 5, pane.y + 5
+	assert(ui:isMouseInUI())
+	_MouseX, _MouseY = 5, 600
+	assert(not ui:isMouseInUI())
 	_MouseX, _MouseY = 0, 0
-	gui.mousein = nil
 end)
 
 T.test("the dialog and the list of the projects work on the tree of the interface", function()

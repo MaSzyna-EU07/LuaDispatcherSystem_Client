@@ -114,12 +114,30 @@ function Picker:new()
     self.electrified = true
 end
 
----Moves the picker to the given point, e.g. under the top pane, which grows with the scale of the interface (see `UI:resize()`).
+---The space between the buttons of the modes and the highlights and the right pane, and between their rows, in pixels.
+Picker.BUTTON_MARGIN = 10
+---The distance between the buttons, and the height of a row of them, in pixels.
+Picker.BUTTON_STEP_X, Picker.BUTTON_STEP_Y = 45, 30
+---The width of a button, in pixels, see `PickerButton:isHovered()`.
+Picker.BUTTON_WIDTH = 40
+
+---Moves the picker to the given point, e.g. under the top pane, which grows with the scale of the interface (see `UI:resize()`),
+---and the buttons of the modes and the highlights in two rows on the right, ending at the given edge, e.g. of the right pane.
 ---@param x number The position of its first tile, in pixels.
 ---@param y number
-function Picker:setPosition(x, y)
+---@param right number? Where the buttons end on the right, in pixels.
+function Picker:setPosition(x, y, right)
 	self.x, self.y = x, y
 	self.boxX, self.boxY = self.x - self.margin, self.y - self.margin
+	if not right then
+		return
+	end
+	for row, buttons in ipairs({self.buttons, self.highlightButtons}) do
+		for i, button in ipairs(buttons) do
+			button.x = right - Picker.BUTTON_MARGIN - Picker.BUTTON_WIDTH + (i - #buttons) * Picker.BUTTON_STEP_X
+			button.y = y + (row - 1) * Picker.BUTTON_STEP_Y
+		end
+	end
 end
 
 function Picker:getTilePos(i)
