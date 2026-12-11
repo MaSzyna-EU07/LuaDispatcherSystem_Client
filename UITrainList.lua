@@ -7,7 +7,7 @@ local Table = require("gui.Table")
 ---A line of a list of the trains: its whole text, its cells, one for each column of the table (see `UITrainListColumn`), the train it is
 ---about, if any, its color (the text color by default), and whether it is a header, e.g. of a blockade, shown on the accent background
 ---across the whole width, with its text instead of the cells.
----@alias UITrainListLine {text: string, cells: string[]?, timetableID: string?, color: number[]?, header: boolean?}
+---@alias UITrainListLine {text: string, cells: string[]?, timetableID: string?, color: number[]?, header: boolean?, tip: string?}
 
 ---A column of the table of a list of the trains: its title, and its width in tiles, or none for the column which takes the rest of the width.
 ---@alias UITrainListColumn {title: string, width: integer?}

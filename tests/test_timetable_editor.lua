@@ -2,6 +2,7 @@
 -- and their stations, the hints, and the timetables saved with the project and read back the same.
 local T = dofile("tests/helper.lua")
 local TimetableEditor = require("TimetableEditor")
+local Time = require("lua.core.Time")
 local TimetableFile = require("lua.core.TimetableFile")
 local json = require("lua.core.json")
 
@@ -31,6 +32,14 @@ T.test("the list shows each timetable with its route and circulation, in red the
 	assert(times[1].arrival == "10:00" and times[1].departure == "10:00")
 	assert(times[2].arrival == "10:09" and times[2].departure == "10:10")
 	assert(times[3].arrival == "10:17" and times[3].departure == "")
+	-- The parts of a minute: in tenths, in superscript, rounded down; 0.1 of a minute is 6 seconds despite the error of the fraction.
+	local fractions = {start = "10:00", stations = {{name = "A"}, {name = "B", travelTime = 2.1, stopTime = 0.45}, {name = "C", travelTime = 3.98},
+		{name = "D", travelTime = 0.1}}}
+	times = TimetableEditor.getStationTimes(fractions)
+	assert(times[2].arrival == "10:02¹" and times[2].departure == "10:02⁵", times[2].arrival .. " " .. times[2].departure)
+	-- Passing C at 10:06:31.8, at D at 10:06:37.8.
+	assert(times[3].departure == "10:06⁵" and times[4].arrival == "10:06⁶", times[3].departure .. " " .. times[4].arrival)
+	assert(TimetableEditor.formatTime(Time.dhms(1, 6, 10, 59)) == "06:10⁹+1" and TimetableEditor.formatStationTime(Time.hms(6, 10, 5)) == "06:10")
 	data.timetables.R1.start = "x"
 	assert(TimetableEditor.getStationTimes(data.timetables.R1)[2].arrival == "", "no times without a valid start")
 end)

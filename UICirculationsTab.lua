@@ -7,6 +7,7 @@ local Widgets = require("gui.Widgets")
 local Table = require("gui.Table")
 local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
+local UITrainsetHeader = require("UITrainsetHeader")
 
 ---The tab "Obiegi" of the editor of the timetables (see `UITimetableEditor`): the table of the circulations on the left, and the form of the one
 ---selected on the right: its ID, where it starts (a track or an end of the scenery, with the places of the project suggested), its trainset
@@ -124,7 +125,8 @@ function UICirculationsTab:buildForm()
 	local form = self.form
 	form:add(Widgets.Label({left = 0, top = ID_Y, width = 2, height = 1}, "ID"))
 	local id = form:add(TextInput({left = 2, top = ID_Y, width = 8, height = 1}, tostring(circulation.id), nil, function(text) self:rename(text) end), "id")
-	id.tip = "ID obiegu. Zmianę zatwierdza Enter."
+	id.tip = "ID obiegu. Zmianę zatwierdza Enter albo wyjście z pola."
+	id.submitOnBlur = true
 	-- Where it starts: the choice of a track or an end of the scenery, and the place, with the places of the project suggested.
 	local kind, place = TimetableEditor.getStart(circulation)
 	form:add(Widgets.Label({left = 0, top = START_Y, width = 4, height = 1}, "Początek"))
@@ -148,9 +150,17 @@ function UICirculationsTab:buildForm()
 	local trainset = type(circulation.start) == "table" and circulation.start.trainset or nil
 	form:add(Widgets.Label({left = 0, top = TRAINSET_Y, width = 3, height = 1}, "Skład"))
 	local description = form:add(Widgets.Label({left = 3, top = TRAINSET_Y, width = 25, height = 1}, TimetableFile.describeTrainset(trainset) or (trainset and "?" or "—")), "trainset")
-	description.ownTip = trainset
+	description.ownTip = TimetableEditor.formatTrainset(trainset)
+	-- Its header: where it is put on the tracks, how fast, and which way.
+	if trainset then
+		UITrainsetHeader.add(form, 3, TRAINSET_Y + 1, function() return circulation.start.trainset end, function(changed)
+			circulation.start.trainset = changed
+			description.ownTip = TimetableEditor.formatTrainset(changed)
+			self.editor:onChanged()
+		end, kind == "sceneryEnd")
+	end
 	local paste = form:add(Widgets.Button({left = 28, top = TRAINSET_Y, width = 8, height = 1}, "Wklej ze schowka", function() self:pasteTrainset() end), "pasteTrainset")
-	paste.tip = "Wstaw skład ze schowka: tekst od `trainset` do `endtrainset`."
+	paste.tip = "Wstaw skład ze schowka: tekst od `trainset` do `endtrainset`.\nMożesz także bezpośrednio skopiować pociąg w starterze."
 	form:add(Widgets.Button({left = 36, top = TRAINSET_Y, width = 4, height = 1}, "Usuń", function() self:setTrainset(nil) end), "removeTrainset")
 	-- The chain: the titles, each on its own part of the header, and the rows.
 	local titles = form:add(Element({left = 0, top = TITLES_Y, right = 0, height = 1}), "titles")
@@ -208,7 +218,7 @@ function UICirculationsTab:refreshChain()
 			return true
 		end
 		panel.onMousePressed = function() return true end
-		local cells = {row.number, row.route, row.start, row.arrival, row.layover}
+		local cells = {row.number, row.line, row.name, row.route, row.start, row.arrival, row.layover}
 		for j, cell in ipairs(cells) do
 			local label = panel:add(Widgets.Label({left = self.columnX[j], top = 0, bottom = 0, width = TimetableEditor.CHAIN_COLUMNS[j].width}, cell))
 			label.color = row.problem and PROBLEM_COLOR or nil

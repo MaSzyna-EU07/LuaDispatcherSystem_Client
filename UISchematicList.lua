@@ -28,6 +28,8 @@ function UISchematicList:new(ui)
 	self.id = content:add(TextInput({left = 25, top = 1, width = 5, height = 1}, "", nil, save), "id")
 	content:add(Widgets.Label({left = 17, top = 2, width = 8, height = 1}, "Długość [km]"))
 	self.length = content:add(TextInput({left = 25, top = 2, width = 5, height = 1}, "", nil, save), "length")
+	-- Saved also when another schematic is selected, as with Enter.
+	self.name.submitOnBlur, self.id.submitOnBlur, self.length.submitOnBlur = true, true, true
 	self.length.tip = "Długość linii narysowanej na tym schemacie w kilometrach, np. `4,5`. Puste = nie podano.\nWpisz ją dla schematów szlaków, na których narysowano mniej odstępów niż jest w rzeczywistości.\nSerwer mierzy wtedy trasy przez schemat tą długością zamiast liczbą narysowanych semaforów (1,3 km na semafor),\nco wpływa na wybór najszybszej trasy i na decyzje o wyprzedzaniu."
 	content:add(Widgets.Button({left = 18, top = 4, width = 11, height = 1}, "Zapisz zmiany", save), "save")
 	content:add(Widgets.Button({left = 18, top = 5, width = 11, height = 1}, "Skocz do schematu", function() self:goToSchematic() end), "go")

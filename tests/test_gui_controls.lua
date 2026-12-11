@@ -263,6 +263,35 @@ T.test("a list selects its items by a click and the keys, skipping the headers, 
 	root:draw()
 end)
 
+T.test("a field submits its text changed when it loses the focus, and the row pressed meanwhile, its items set again, is still clicked", function()
+	local root = newRoot()
+	local submitted, selected = {}, {}
+	local list
+	local field = root:add(TextInput({left = 0, top = 0, width = 10, height = 1}, "A", nil, function(text)
+		table.insert(submitted, text)
+		-- The lists are shown again as the text is saved.
+		list:setItems(items(5))
+	end))
+	field.submitOnBlur = true
+	list = root:add(List({left = 0, top = 1, width = 10, height = 5}, function(item) table.insert(selected, item and item.id or "-") end))
+	list:setItems(items(5))
+	root:updateLayout()
+	root:setFocus(field)
+	root:setFocus(nil)
+	assert(#submitted == 0, "not changed: nothing submitted")
+	root:setFocus(field)
+	root:textinput("B")
+	root:mousepressed(5, 65, 1)
+	root:mousereleased(5, 65, 1)
+	assert(table.concat(submitted, ",") == "AB" and list.selected == "3", table.concat(submitted, ",") .. " " .. tostring(list.selected))
+	-- Submitted by Enter: not again.
+	root:setFocus(field)
+	root:textinput("C")
+	root:keypressed("return")
+	root:setFocus(nil)
+	assert(table.concat(submitted, ",") == "AB,ABC", table.concat(submitted, ","))
+end)
+
 T.test("a table places its cells in its columns, cuts the long ones with their row as the tip, and sorts the rows of each group", function()
 	local root = newRoot()
 	local tbl = root:add(Table({left = 0, top = 0, width = 20, height = 10}, {{title = "Pociąg", width = 4}, {title = "Stan"}, {title = "Od", width = 3}}))

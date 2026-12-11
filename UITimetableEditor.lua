@@ -272,7 +272,8 @@ function UITimetableEditor:buildForm(focusStation)
 			input.tip = field.tip
 		else
 			input = self.form:add(TextInput(layout, self.number, nil, function(text) self:renameTimetable(text) end), "h_number")
-			input.tip = "Numer rozkładu. Zmianę zatwierdza Enter."
+			input.tip = "Numer rozkładu.\nZmianę zatwierdza Enter albo wyjście z pola."
+			input.submitOnBlur = true
 		end
 	end
 	self:buildStations(data)

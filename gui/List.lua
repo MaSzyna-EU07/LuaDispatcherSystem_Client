@@ -138,16 +138,36 @@ function List:getSpans(width)
 	return self.spansFunction and self.spansFunction(width)
 end
 
----Sets the items. The item selected stays selected if it is still there, and otherwise nothing is.
+---Sets the items. The item selected stays selected if it is still there, and otherwise nothing is. The row of an item which has been there
+---before stays, so that the mouse pressed on it, e.g. while the text of a field is submitted as it loses the focus, still clicks it.
 ---@param items GuiListItem[] The items.
 function List:setItems(items)
 	self.items = items
-	self.rows:clear()
-	local found = false
+	local old = {}
+	for i, row in ipairs(self.rows.children) do
+		local item = (row --[[@as GuiListRow]]).item
+		if item then
+			old[item.id] = row
+		end
+	end
+	local rows, found = {}, false
 	for i, item in ipairs(items) do
-		self.rows:add(Row(self, item), item.id)
+		local row = old[item.id] --[[@as GuiListRow?]]
+		if row then
+			old[item.id] = nil
+			row.item, row.tip = item, item.tip
+		else
+			row = Row(self, item)
+			row.parent, row.id = self.rows, item.id
+		end
+		rows[i] = row
 		found = found or (item.id == self.selected and not item.header)
 	end
+	for id, row in pairs(old) do
+		row:remove()
+	end
+	self.rows.children = rows
+	self.rows:invalidate()
 	if not found then
 		self.selected = nil
 	end

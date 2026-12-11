@@ -34,6 +34,7 @@ local REASONS = {
 	[TrainWaitReason.RETURN_PENDING] = "czeka na rozkład powrotny o %t",
 	[TrainWaitReason.CANNOT_GO_ON] = "nie może jechać dalej: %s",
 	[TrainWaitReason.CAB_PROBLEM] = "nie można zmienić kabiny",
+	[TrainWaitReason.PARKED] = "odstawiony na %s, powrót o %t",
 }
 
 ---What the reasons which name a place say when that place is a station track (see `Protocol.decodeStationTrack()`), with `%t` for the track

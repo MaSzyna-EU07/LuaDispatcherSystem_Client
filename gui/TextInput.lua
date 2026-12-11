@@ -65,6 +65,11 @@ function TextInput:new(layout, text, onChange, onSubmit)
 	---The list of the suggestions, while it is there.
 	---@type GuiSuggestions?
 	self.suggestions = nil
+	---Whether a text changed is submitted also when the field loses the focus, e.g. when another object is selected, as with Enter.
+	self.submitOnBlur = false
+	---The text submitted last, or the one the field has got the focus with, to tell whether it has changed, see `submitOnBlur`.
+	---@type string?
+	self.submittedText = nil
 end
 
 ---Shows the suggestions for the text (see `suggest`) under the field, on top of the other windows, or none: also when the only one
@@ -382,6 +387,7 @@ end
 function TextInput:onSubmit()
 	-- An untouched mixed field writes nothing.
 	if not self.mixed and self.submitAction then
+		self.submittedText = self.text
 		self.submitAction(self.text)
 	end
 	return true
@@ -391,6 +397,7 @@ function TextInput:onFocus()
 	local success, repeating = pcall(love.keyboard.hasKeyRepeat)
 	self.previousKeyRepeat = success and repeating == true
 	pcall(love.keyboard.setKeyRepeat, true)
+	self.submittedText = self.text
 	self:updateSuggestions()
 end
 
@@ -398,6 +405,10 @@ function TextInput:onBlur()
 	self.anchor = nil
 	self.selecting = false
 	pcall(love.keyboard.setKeyRepeat, self.previousKeyRepeat)
+	if self.submitOnBlur and not self.mixed and self.submitAction and self.text ~= self.submittedText then
+		self.submittedText = self.text
+		self.submitAction(self.text)
+	end
 	if self.suggestions then
 		self.suggestions:remove()
 		self.suggestions = nil

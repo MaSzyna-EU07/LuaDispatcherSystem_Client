@@ -126,8 +126,48 @@ T.test("the tab of the circulations edits the circulation selected: its ID, its 
 	assert(T.notifications[1]:find("nie ma składu") and not data.circulations[1].start.trainset)
 	TextInput.clipboard = {get = function() return TRAINSET end, set = function() end}
 	tab:pasteTrainset()
-	assert(data.circulations[1].start.trainset == TRAINSET and (form:find("trainset") --[[@as GuiLabel]]).text == "2 poj., EN57-1")
+	assert(data.circulations[1].start.trainset == TRAINSET and (tab.form:find("trainset") --[[@as GuiLabel]]).text == "2 poj., EN57-1")
 	TextInput.clipboard = clipboard
+	-- Each vehicle in a line of its own in the tip; turned the other way, and back.
+	local tip = assert((tab.form:find("trainset") --[[@as GuiLabel]]).ownTip)
+	assert(select(2, tip:gsub("\n", "")) == 3 and tip:find("\nnode ") and tip:find("\nendtrainset$"), tip)
+	local reversed = assert(tab.form:find("trainset_reversed")) --[[@as GuiCheckbox]]
+	assert(reversed.value == false)
+	reversed:toggle()
+	assert(TimetableEditor.isTrainsetReversed(data.circulations[1].start.trainset), data.circulations[1].start.trainset)
+	assert((tab.form:find("trainset_reversed") --[[@as GuiCheckbox]]).value == true, "shown again")
+	;(tab.form:find("trainset_reversed") --[[@as GuiCheckbox]]):toggle()
+	assert(data.circulations[1].start.trainset == TRAINSET, data.circulations[1].start.trainset)
+	-- Behind an end of the scenery: its track and offset are taken by the server, its velocity is edited.
+	assert(not (tab.form:find("trainset_track") --[[@as GuiTextInput]]).enabled and not (tab.form:find("trainset_offset") --[[@as GuiTextInput]]).enabled)
+	local velocity = assert(tab.form:find("trainset_velocity")) --[[@as GuiTextInput]]
+	assert(velocity.enabled and velocity.text == "-0.1")
+	ui.root:setFocus(velocity)
+	velocity:setText("")
+	ui.root:textinput("0")
+	assert(data.circulations[1].start.trainset:find("^trainset rozklad t1 %-0%.1 0 node"), data.circulations[1].start.trainset)
+	ui.root:textinput("a")
+	assert(velocity.text == "0", "a letter is kept out")
+	ui.root:setFocus(nil)
+	-- On a track: the track and the offset; a text which does not fit is not written, and the field shows what has been.
+	tab:setStartKind("track")
+	local trackField = assert(tab.form:find("trainset_track")) --[[@as GuiTextInput]]
+	assert(trackField.enabled and trackField.text == "t1")
+	ui.root:setFocus(trackField)
+	trackField:setText("")
+	ui.root:textinput("t")
+	ui.root:textinput("2")
+	assert(TimetableEditor.getTrainsetHeader(data.circulations[1].start.trainset).track == "t2")
+	local offset = assert(tab.form:find("trainset_offset")) --[[@as GuiTextInput]]
+	ui.root:setFocus(offset)
+	offset:setText("")
+	ui.root:textinput("-")
+	assert(TimetableEditor.getTrainsetHeader(data.circulations[1].start.trainset).offset == "-0.1", "not a number: not written")
+	ui.root:setFocus(nil)
+	assert(offset.text == "-0.1", "what has been written: " .. offset.text)
+	data.circulations[1].start.trainset = TRAINSET
+	tab:setStartKind("sceneryEnd")
+	form = tab.form
 	-- The chain: a timetable added from the suggestions, the times and the layovers, a row which does not follow in red.
 	local number = assert(form:find("addNumber")) --[[@as GuiTextInput]]
 	number:setText("R")
@@ -138,12 +178,12 @@ T.test("the tab of the circulations edits the circulation selected: its ID, its 
 	assert(table.concat(data.circulations[1].timetables, ",") == "R1,R2,R3", table.concat(data.circulations[1].timetables, ","))
 	ui.root:updateLayout()
 	local row = assert(tab.chainBox and tab.chainBox:find("3"))
-	-- The cells: the first five children, before the buttons.
+	-- The cells: the first seven children, before the buttons.
 	local labels = {}
-	for i = 1, 5 do
+	for i = 1, 7 do
 		labels[i] = (row.children[i] --[[@as GuiLabel]]).text
 	end
-	assert(table.concat(labels, "|") == "R3|C - A|23:50|00:10+1|785 min", table.concat(labels, "|"))
+	assert(table.concat(labels, "|") == "R3|||C - A|23:50|00:10+1|785 min", table.concat(labels, "|"))
 	assert((row.children[1] --[[@as GuiLabel]]).color, "in red: it starts at C, not at A")
 	assert(tab.problemsLabel and tab.problemsLabel.text:find("R3 zaczyna się na stacji C"), tostring(tab.problemsLabel and tab.problemsLabel.text))
 	-- Moved up, removed from the chain.
@@ -165,6 +205,13 @@ T.test("the tab of the circulations edits the circulation selected: its ID, its 
 	assert(data.circulations[1].id == "EN57-1" and tab.id == "EN57-1")
 	tab:addCirculation()
 	assert(tab.id == "OBIEG" and #data.circulations == 2)
+	-- An ID entered is taken also when another circulation is selected.
+	id = assert(tab.form:find("id")) --[[@as GuiTextInput]]
+	ui.root:setFocus(id)
+	ui.root:textinput("2")
+	tab:select("EN57-1")
+	assert(data.circulations[2].id == "OBIEG2" and tab.id == "EN57-1", tostring(data.circulations[2].id))
+	tab:select("OBIEG2")
 	tab:removeCirculation()
 	assert(dialogs[1].title == "Usuwanie obiegu")
 	dialogs[1].choices[1].action()
@@ -192,7 +239,7 @@ end)
 T.test("the tab of the trainsets adds them from the clipboard, each described, and removes them", function()
 	local previous = _Project
 	local data = file()
-	local editor = newEditor(data)
+	local editor, ui = newEditor(data)
 	editor:showTab("trainsets")
 	local tab = editor.trainsetsTab
 	local clipboard = TextInput.clipboard
@@ -201,7 +248,23 @@ T.test("the tab of the trainsets adds them from the clipboard, each described, a
 	tab:paste()
 	TextInput.clipboard = clipboard
 	assert(#data.trainsets == 2 and #tab.table.list.items == 2 and tab.table.list.items[1].cells[2] == "2 poj., EN57-1")
-	assert(tab.table.list.items[1].text == TRAINSET, "the whole text, as its tip")
+	assert(tab.table.list.items[1].text == TRAINSET and tab.table.list.items[1].tip:find("\nnode "), "the whole text, a vehicle a line, as its tip")
+	-- The header of the trainset selected: turned the other way, and back; its velocity.
+	assert(tab.headerRow:find("hint") and not tab.headerRow:find("trainset_reversed"), "nothing selected")
+	tab.table.list:select("2")
+	local reversed = assert(tab.headerRow:find("trainset_reversed")) --[[@as GuiCheckbox]]
+	reversed:toggle()
+	assert(TimetableEditor.isTrainsetReversed(data.trainsets[2]) and tab.table.list.items[2].cells[3] == "tak" and tab.table.list.items[1].cells[3] == "")
+	assert(data.trainsets[2]:find("^trainset rozklad t1 %-0%.1 %-0%.1 reversed node"), data.trainsets[2])
+	;(tab.headerRow:find("trainset_reversed") --[[@as GuiCheckbox]]):toggle()
+	assert(data.trainsets[2] == TRAINSET)
+	local velocity = assert(tab.headerRow:find("trainset_velocity")) --[[@as GuiTextInput]]
+	assert(velocity.enabled, "the track and the offset of a trainset of no circulation are its own")
+	ui.root:setFocus(velocity)
+	velocity:setText("")
+	ui.root:textinput("5")
+	ui.root:setFocus(nil)
+	assert(data.trainsets[2]:find("^trainset rozklad t1 %-0%.1 5 node") and data.trainsets[1] == TRAINSET, data.trainsets[2])
 	tab.table.list:select("1")
 	tab:remove()
 	assert(#data.trainsets == 1)

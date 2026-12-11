@@ -190,8 +190,21 @@ function TimetableEditor.getTimetableLines(file, stations, network)
 	return lines
 end
 
----Returns the arrival and the departure at each station of the given timetable as texts, e.g. `"10:09"`, or empty texts where there are none,
----or where the start is not valid.
+---The digits in superscript, by their values.
+local SUPERSCRIPT_DIGITS = {[0] = "⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"}
+
+---Returns the given time as it is shown in a timetable: `"10:09"`, and the part of a minute in tenths, that is in multiples of 6 seconds,
+---rounded down, in superscript, e.g. `"10:09⁵"` for 10:09:30, or `"10:09"` for less than 6 seconds.
+---@param time Time The time.
+---@return string
+function TimetableEditor.formatStationTime(time)
+	-- Against the errors of the fractions of the minutes, e.g. 0.1 * 60 seconds.
+	local tenths = math.floor(time.s / 6 + 1e-6)
+	return time:str() .. (tenths > 0 and SUPERSCRIPT_DIGITS[math.min(tenths, 9)] or "")
+end
+
+---Returns the arrival and the departure at each station of the given timetable as texts, e.g. `"10:09"` or `"10:09⁵"` (see
+---`TimetableEditor.formatStationTime()`), or empty texts where there are none, or where the start is not valid.
 ---@param data table The timetable data.
 ---@return {arrival: string, departure: string}[]
 function TimetableEditor.getStationTimes(data)
@@ -200,7 +213,8 @@ function TimetableEditor.getStationTimes(data)
 	local texts = {}
 	for i, station in ipairs(type(data.stations) == "table" and data.stations or {}) do
 		local time = times[i] or {}
-		texts[i] = {arrival = time.arrival and time.arrival:str() or "", departure = time.departure and time.departure:str() or ""}
+		texts[i] = {arrival = time.arrival and TimetableEditor.formatStationTime(time.arrival) or "",
+			departure = time.departure and TimetableEditor.formatStationTime(time.departure) or ""}
 	end
 	return texts
 end
@@ -403,10 +417,12 @@ TimetableEditor.CIRCULATION_COLUMNS = {
 ---The columns of the chain of the timetables of a circulation: their widths in units, the last one taking the rest.
 TimetableEditor.CHAIN_COLUMNS = {
 	{title = "Rozkład", width = 7},
-	{title = "Trasa", width = 17},
-	{title = "Start", width = 5},
-	{title = "Przyjazd", width = 5},
-	{title = "Postój", width = 5},
+	{title = "Linia", width = 2},
+	{title = "Nazwa", width = 6},
+	{title = "Trasa", width = 14},
+	{title = "Start", width = 3},
+	{title = "Przyjazd", width = 3},
+	{title = "Postój", width = 4},
 	{title = ""},
 }
 
@@ -415,6 +431,7 @@ TimetableEditor.CHAIN_COLUMNS = {
 TimetableEditor.TRAINSET_COLUMNS = {
 	{title = "Nr", width = 2},
 	{title = "Skład", width = 12},
+	{title = "Odwr.", width = 3},
 	{title = "Tekst"},
 }
 
@@ -614,15 +631,16 @@ function TimetableEditor.getFreeTimetables(file)
 	return free
 end
 
----Returns the time of a timetable of a circulation as it is shown: `"10:05"`, with the day after the first timetable, e.g. `"06:10+1"`.
+---Returns the time of a timetable of a circulation as it is shown: `"10:05"`, with the part of a minute in superscript (see
+---`TimetableEditor.formatStationTime()`), and the day after the first timetable, e.g. `"06:10+1"`.
 ---@param time Time The time.
 ---@return string
 function TimetableEditor.formatTime(time)
 	local day = math.floor(time:getInt() / (24 * 3600))
-	return time:str() .. (day > 0 and ("+" .. day) or "")
+	return TimetableEditor.formatStationTime(time) .. (day > 0 and ("+" .. day) or "")
 end
 
----@alias ChainRow {number: string, route: string, start: string, arrival: string, layover: string, problem: boolean}
+---@alias ChainRow {number: string, line: string, name: string, route: string, start: string, arrival: string, layover: string, problem: boolean}
 
 ---Returns the rows of the chain of the timetables of the given circulation: each one with its route, its start and its arrival (see
 ---`TimetableFile.findTimes()`), and the layover before it, and whether something is wrong with it: it is not in the file, it starts
@@ -638,7 +656,8 @@ function TimetableEditor.getChainRows(file, circulation)
 		local data = file.timetables[number]
 		local stations = data and type(data.stations) == "table" and data.stations or {}
 		local route = #stations > 0 and string.format("%s - %s", tostring(stations[1].name or "?"), tostring(stations[#stations].name or "?")) or ""
-		local row = {number = number, route = route, start = "", arrival = "", layover = "", problem = data == nil}
+		local row = {number = number, line = data and data.line and tostring(data.line) or "", name = data and data.name and tostring(data.name) or "",
+			route = route, start = "", arrival = "", layover = "", problem = data == nil}
 		local time = times and times[i]
 		local before = times and times[i - 1]
 		if time then
@@ -694,14 +713,100 @@ function TimetableEditor.addToChain(file, circulation, number)
 	return nil
 end
 
+---The header of a trainset, `trainset <name> <track> <offset> <velocity> [reversed]`: the name of the track of the simulator it is put on,
+---its distance from the end of the track in meters, its speed in km/h (0: its vehicles start switched off, any other: running; below 0:
+---going backwards, as the simulator takes it), and whether it is turned the other way.
+---@alias TrainsetHeader {name: string, track: string, offset: string, velocity: string, reversed: boolean}
+
+---Returns the header of the given trainset, or `nil` if it has none.
+---@param trainset string? The trainset.
+---@return TrainsetHeader?
+function TimetableEditor.getTrainsetHeader(trainset)
+	local words = {}
+	for word in tostring(trainset or ""):gmatch("%S+") do
+		table.insert(words, word)
+		if #words == 6 then
+			break
+		end
+	end
+	if words[1] ~= "trainset" or #words < 6 then
+		return nil
+	end
+	return {name = words[2], track = words[3], offset = words[4], velocity = words[5], reversed = words[6] == "reversed"}
+end
+
+---Returns the given trainset with the given header, its vehicles as they are. Returns it as it is if it has no header.
+---@param trainset string The trainset, in one line.
+---@param header TrainsetHeader The header.
+---@return string
+function TimetableEditor.setTrainsetHeader(trainset, header)
+	local rest = trainset:match("^%s*trainset%s+%S+%s+%S+%s+%S+%s+%S+%s+(.*)$")
+	if not rest then
+		return trainset
+	end
+	rest = rest:gsub("^reversed%s+", "")
+	return string.format("trainset %s %s %s %s %s%s", header.name, header.track, header.offset, header.velocity, header.reversed and "reversed " or "", rest)
+end
+
+---Returns the given trainset with the given field of its header set to the given text, or `nil` if the text does not fit the field:
+---a track without spaces, a number for the offset and the velocity.
+---@param trainset string The trainset, in one line.
+---@param field "track"|"offset"|"velocity" The field.
+---@param text string The text entered.
+---@return string?
+function TimetableEditor.setTrainsetField(trainset, field, text)
+	local header = TimetableEditor.getTrainsetHeader(trainset)
+	text = _Utils.strTrim(text)
+	if not header or text == "" or text:find("%s") then
+		return nil
+	end
+	local number = tonumber(text)
+	if field ~= "track" and not number then
+		return nil
+	end
+	header[field] = text
+	return TimetableEditor.setTrainsetHeader(trainset, header)
+end
+
+---Returns whether the given trainset is put on the tracks turned the other way: `reversed` after its header, see `TrainsetHeader`.
+---@param trainset string? The trainset.
+---@return boolean
+function TimetableEditor.isTrainsetReversed(trainset)
+	local header = TimetableEditor.getTrainsetHeader(trainset)
+	return header ~= nil and header.reversed
+end
+
+---Returns the given trainset turned the other way, or not: with `reversed` after its header, or without it.
+---@param trainset string The trainset, in one line.
+---@param reversed boolean Whether it is turned.
+---@return string
+function TimetableEditor.setTrainsetReversed(trainset, reversed)
+	local header = TimetableEditor.getTrainsetHeader(trainset)
+	if not header then
+		return trainset
+	end
+	header.reversed = reversed
+	return TimetableEditor.setTrainsetHeader(trainset, header)
+end
+
+---Returns the given trainset with each vehicle in a line of its own, from `node` to `enddynamic`, e.g. for its tip.
+---@param trainset string? The trainset.
+---@return string?
+function TimetableEditor.formatTrainset(trainset)
+	if not trainset then
+		return nil
+	end
+	return (trainset:gsub("%s+node%s", "\nnode "):gsub("%s+endtrainset%s*$", "\nendtrainset"))
+end
+
 ---Returns the lines of the list of the trainsets of no circulation: each one with its place, its description and its text.
 ---@param file table The data of the file.
 ---@return UITrainListLine[]
 function TimetableEditor.getTrainsetLines(file)
 	local lines = {}
 	for i, trainset in ipairs(type(file.trainsets) == "table" and file.trainsets or {}) do
-		local cells = {tostring(i), TimetableFile.describeTrainset(trainset) or "", tostring(trainset)}
-		table.insert(lines, {text = tostring(trainset), cells = cells, timetableID = tostring(i)})
+		local cells = {tostring(i), TimetableFile.describeTrainset(trainset) or "", TimetableEditor.isTrainsetReversed(trainset) and "tak" or "", tostring(trainset)}
+		table.insert(lines, {text = tostring(trainset), tip = TimetableEditor.formatTrainset(trainset), cells = cells, timetableID = tostring(i)})
 	end
 	return lines
 end
