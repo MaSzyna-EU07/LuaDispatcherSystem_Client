@@ -178,6 +178,8 @@ function Button:new(layout, text, action, icon)
 	---The text shown when the icon is not in the theme, e.g. `"X"` for the close button of a window.
 	---@type string?
 	self.fallbackText = nil
+	---Whether the button is drawn as pressed while it is not held, e.g. a tab shown, or the choice made of a few.
+	self.selected = false
 	self.hovered = false
 	self.held = false
 end
@@ -196,7 +198,7 @@ end
 function Button:getSliceNames()
 	if not self:isEnabled() then
 		return {"button_disabled", "button"}
-	elseif self.held and self.hovered then
+	elseif (self.held and self.hovered) or self.selected then
 		return {"button_pressed", "button_hover", "button"}
 	elseif self.hovered then
 		return {"button_hover", "button"}

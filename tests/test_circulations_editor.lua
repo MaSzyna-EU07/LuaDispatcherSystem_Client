@@ -1,0 +1,215 @@
+-- The circulations and the trainsets in the editor of the timetables (`TimetableEditor`, `UICirculationsTab`, `UITrainsetsTab`): the starts and
+-- the places of the project, the trainsets from the clipboard, the chains with their times and problems, and the tabs of the window.
+local T = dofile("tests/helper.lua")
+local TimetableEditor = require("TimetableEditor")
+local TimetableFile = require("lua.core.TimetableFile")
+local TextInput = require("gui.TextInput")
+
+local TRAINSET = "trainset rozklad t1 -0.1 -0.1 node -1 0 b10_1 dynamic pkp\\14xa b10_1 141a 0 passenger 115 0 enddynamic "
+	.. "node -1 0 EN57-1 dynamic pkp\\en57 en57 EN57 0 headdriver 0 0 enddynamic endtrainset"
+
+---Returns a timetable from `from` to `to`, starting at the given time, taking 20 minutes.
+local function timetable(from, to, start)
+	return {start = start, category = "ROJ", stations = {{name = from, track = "1", travelTime = 0}, {name = to, track = "2", travelTime = 20}}}
+end
+
+---Returns the data of a file with three timetables, two of them in a circulation.
+local function file()
+	return {version = 1, timetables = {R1 = timetable("A", "B", "10:00"), R2 = timetable("B", "A", "10:25"), R3 = timetable("C", "A", "23:50")},
+		circulations = {{id = "C1", start = {track = "A_1"}, timetables = {"R1", "R2"}}}}
+end
+
+---The places of a project: two tracks, and an end of the scenery.
+local PLACES = {tracks = {A_1 = true, B_2 = true}, sceneryEnds = {["Nmo E_N"] = true}}
+
+T.test("the places of the project are the track IDs of its tiles and the ends of the scenery letting the trains in", function()
+	local yes = function() return true end
+	local tiles = {{trackID = "A_1"}, {warpID = "E_N", sceneryEndIn = true, isSceneryEnd = yes}, {warpID = "E_S", sceneryEndIn = false, isSceneryEnd = yes}, {}}
+	local schematic = {forEachTile = function(_, f) for i, tile in ipairs(tiles) do f(tile, i, 1) end end}
+	local project = {getSchematics = function() return {{shortcut = "Nmo"}} end, getSchematic = function() return schematic end}
+	local places = TimetableEditor.getProjectPlaces(project --[[@as Project]])
+	assert(places.tracks.A_1 and places.sceneryEnds["Nmo E_N"] and not places.sceneryEnds["Nmo E_S"])
+end)
+
+T.test("a circulation starts on a track or at an end of the scenery, and is checked against the places of the project", function()
+	local data = file()
+	local circulation = data.circulations[1]
+	assert(select(2, TimetableEditor.getStart(circulation)) == "A_1")
+	assert(#TimetableEditor.getCirculationProblems(data, circulation, PLACES) == 0)
+	TimetableEditor.setStart(circulation, "track", "X_9")
+	local problems = TimetableEditor.getCirculationProblems(data, circulation, PLACES)
+	assert(#problems == 1 and tostring(problems[1]) == "Circulation C1: track X_9 of its start does not exist", tostring(problems[1]))
+	circulation.start.trainset = TRAINSET
+	TimetableEditor.setStart(circulation, "sceneryEnd", "Nmo E_N")
+	assert(circulation.start.sceneryEnd == "Nmo E_N" and not circulation.start.track and circulation.start.trainset == TRAINSET, "the trainset stays")
+	assert(#TimetableEditor.getCirculationProblems(data, circulation, PLACES) == 0)
+	TimetableEditor.setStart(circulation, "sceneryEnd", "")
+	problems = TimetableEditor.getCirculationProblems(data, circulation, PLACES)
+	assert(#problems == 1 and tostring(problems[1]):find("no start"), tostring(problems[1]))
+	-- The lines of the list.
+	TimetableEditor.setStart(circulation, "track", "A_1")
+	local lines = TimetableEditor.getCirculationLines(data, PLACES)
+	assert(table.concat(lines[1].cells, "|") == "C1|A_1|R1 → R2|2 poj., EN57-1" and lines[1].color == nil, table.concat(lines[1].cells, "|"))
+end)
+
+T.test("a trainset pasted is put in one line, and a text which is not a trainset is not taken", function()
+	assert(TimetableEditor.normalizeTrainset("trainset x\n  node -1 0 A dynamic a b c 0 headdriver 0 0 enddynamic\r\nendtrainset\n") == "trainset x node -1 0 A dynamic a b c 0 headdriver 0 0 enddynamic endtrainset")
+	assert(TimetableEditor.normalizeTrainset("ttd A R1") == nil and TimetableEditor.normalizeTrainset("trainset x") == nil)
+end)
+
+T.test("circulations are added, renamed and removed, and their chains show the times and the timetables which do not follow", function()
+	local data = file()
+	assert(TimetableEditor.addCirculation(data) == "OBIEG" and TimetableEditor.addCirculation(data, "R3") == "R3")
+	assert(TimetableEditor.findCirculation(data, "R3").timetables[1] == "R3")
+	assert(TimetableEditor.renameCirculation(data, "OBIEG", "C1") == "Obieg C1 już istnieje." and TimetableEditor.renameCirculation(data, "OBIEG", "") ~= nil)
+	assert(TimetableEditor.renameCirculation(data, "OBIEG", "C2") == nil and TimetableEditor.findCirculation(data, "C2"))
+	TimetableEditor.removeCirculation(data, "C2")
+	assert(not TimetableEditor.findCirculation(data, "C2") and data.timetables.R1, "the timetables stay")
+	TimetableEditor.removeCirculation(data, "R3")
+	assert(table.concat(TimetableEditor.getFreeTimetables(data), ",") == "R3")
+	local circulation = data.circulations[1]
+	assert(TimetableEditor.addToChain(data, circulation, "R9") == "Nie ma rozkładu R9.")
+	assert(TimetableEditor.addToChain(data, circulation, "R1") == "Rozkład R1 jest już w obiegu C1.")
+	assert(TimetableEditor.addToChain(data, circulation, "R3") == nil)
+	local rows = TimetableEditor.getChainRows(data, circulation)
+	assert(rows[1].start == "10:00" and rows[1].arrival == "10:20" and rows[1].layover == "" and not rows[1].problem)
+	assert(rows[2].start == "10:25" and rows[2].layover == "5 min" and not rows[2].problem, "a short layover is no problem")
+	assert(rows[3].start == "23:50" and rows[3].arrival == "00:10+1" and rows[3].problem, "starts at C, not at A")
+	assert(TimetableEditor.moveInChain(circulation, 3, -1) and circulation.timetables[2] == "R3" and not TimetableEditor.moveInChain(circulation, 1, -1))
+end)
+
+---Returns the window of the editor with the data of the given file, and its UI, with a font of 10 pixels a byte.
+local function newEditor(data)
+	local UI = require("UI")
+	local UITimetableEditor = require("UITimetableEditor")
+	local unsaved = {count = 0}
+	_Project = {timetables = data, getSchematics = function() return {} end, markTimetablesUnsaved = function() unsaved.count = unsaved.count + 1 end}
+	local ui = UI()
+	---@diagnostic disable-next-line: duplicate-set-field
+	ui.root.getFont = function() return {getWidth = function(_, text) return #text * 10 end, getHeight = function() return 10 end} end
+	local dialogs = {}
+	---@diagnostic disable-next-line: duplicate-set-field
+	ui.showDialog = function(_, title, lines, choices) table.insert(dialogs, {title = title, choices = choices}) end
+	local editor = UITimetableEditor(ui)
+	editor:show()
+	editor.places = PLACES
+	ui.root:updateLayout()
+	return editor, ui, unsaved, dialogs
+end
+
+T.test("the tab of the circulations edits the circulation selected: its ID, its start, its trainset and its chain", function()
+	local previous = _Project
+	local data = file()
+	local editor, ui, unsaved, dialogs = newEditor(data)
+	editor:showTab("circulations")
+	ui.root:updateLayout()
+	local tab = editor.circulationsTab
+	assert(tab.id == "C1" and editor.tabs.circulations.visible and not editor.tabs.timetables.visible and editor.tabButtons.circulations.selected)
+	local form = tab.form
+	-- The start: the kind, and the place with the places of the project suggested.
+	local start = assert(form:find("start")) --[[@as GuiTextInput]]
+	ui.root:setFocus(start)
+	start:setText("")
+	ui.root:textinput("B")
+	assert(start.suggestions and table.concat(start.suggestions.items, ",") == "B_2")
+	ui.root:keypressed("return")
+	assert(data.circulations[1].start.track == "B_2" and unsaved.count > 0)
+	local atEnd = assert(form:find("startEnd")) --[[@as GuiButton]]
+	atEnd:onClick()
+	assert(data.circulations[1].start.sceneryEnd == "B_2" and not data.circulations[1].start.track)
+	assert((form:find("startEnd") --[[@as GuiButton]]).selected and not (form:find("startTrack") --[[@as GuiButton]]).selected)
+	-- The trainset from the clipboard, and a clipboard without one.
+	local clipboard = TextInput.clipboard
+	TextInput.clipboard = {get = function() return "ttd A R1" end, set = function() end}
+	T.notifications = {}
+	tab:pasteTrainset()
+	assert(T.notifications[1]:find("nie ma składu") and not data.circulations[1].start.trainset)
+	TextInput.clipboard = {get = function() return TRAINSET end, set = function() end}
+	tab:pasteTrainset()
+	assert(data.circulations[1].start.trainset == TRAINSET and (form:find("trainset") --[[@as GuiLabel]]).text == "2 poj., EN57-1")
+	TextInput.clipboard = clipboard
+	-- The chain: a timetable added from the suggestions, the times and the layovers, a row which does not follow in red.
+	local number = assert(form:find("addNumber")) --[[@as GuiTextInput]]
+	number:setText("R")
+	ui.root:setFocus(number)
+	ui.root:textinput("3")
+	ui.root:keypressed("return")
+	ui.root:keypressed("return")
+	assert(table.concat(data.circulations[1].timetables, ",") == "R1,R2,R3", table.concat(data.circulations[1].timetables, ","))
+	ui.root:updateLayout()
+	local row = assert(tab.chainBox and tab.chainBox:find("3"))
+	-- The cells: the first five children, before the buttons.
+	local labels = {}
+	for i = 1, 5 do
+		labels[i] = (row.children[i] --[[@as GuiLabel]]).text
+	end
+	assert(table.concat(labels, "|") == "R3|C - A|23:50|00:10+1|785 min", table.concat(labels, "|"))
+	assert((row.children[1] --[[@as GuiLabel]]).color, "in red: it starts at C, not at A")
+	assert(tab.problemsLabel and tab.problemsLabel.text:find("R3 zaczyna się na stacji C"), tostring(tab.problemsLabel and tab.problemsLabel.text))
+	-- Moved up, removed from the chain.
+	local up = assert(row:find("b1")) --[[@as GuiButton]]
+	up:onClick()
+	assert(data.circulations[1].timetables[2] == "R3")
+	local removeRow = assert(tab.chainBox:find("2/b3")) --[[@as GuiButton]]
+	removeRow:onClick()
+	assert(table.concat(data.circulations[1].timetables, ",") == "R1,R2" and data.timetables.R3, "removed from the chain only")
+	-- A double click on a row shows the timetable.
+	local first = assert(tab.chainBox:find("1"))
+	first:onDoubleClick(0, 0)
+	assert(editor.tabName == "timetables" and editor.number == "R1")
+	-- Renamed, a new one, and removed after asking.
+	editor:showTab("circulations")
+	local id = assert(tab.form:find("id")) --[[@as GuiTextInput]]
+	id:setText("EN57-1")
+	id:onSubmit()
+	assert(data.circulations[1].id == "EN57-1" and tab.id == "EN57-1")
+	tab:addCirculation()
+	assert(tab.id == "OBIEG" and #data.circulations == 2)
+	tab:removeCirculation()
+	assert(dialogs[1].title == "Usuwanie obiegu")
+	dialogs[1].choices[1].action()
+	assert(#data.circulations == 1 and tab.id == "EN57-1")
+	_Project = previous
+end)
+
+T.test("a circulation is created of the timetable selected, and a double click on a timetable shows its circulation", function()
+	local previous = _Project
+	local data = file()
+	local editor = newEditor(data)
+	editor:select("R3")
+	editor:createCirculation()
+	assert(editor.tabName == "circulations" and editor.circulationsTab.id == "R3" and TimetableEditor.findCirculation(data, "R3"))
+	T.notifications = {}
+	editor:showTimetable("R1")
+	editor:createCirculation()
+	assert(T.notifications[1] == "Rozkład R1 jest już w obiegu C1." and editor.tabName == "timetables")
+	editor.table.list:select("R1")
+	editor.table.list:activate()
+	assert(editor.tabName == "circulations" and editor.circulationsTab.id == "C1")
+	_Project = previous
+end)
+
+T.test("the tab of the trainsets adds them from the clipboard, each described, and removes them", function()
+	local previous = _Project
+	local data = file()
+	local editor = newEditor(data)
+	editor:showTab("trainsets")
+	local tab = editor.trainsetsTab
+	local clipboard = TextInput.clipboard
+	TextInput.clipboard = {get = function() return TRAINSET end, set = function() end}
+	tab:paste()
+	tab:paste()
+	TextInput.clipboard = clipboard
+	assert(#data.trainsets == 2 and #tab.table.list.items == 2 and tab.table.list.items[1].cells[2] == "2 poj., EN57-1")
+	assert(tab.table.list.items[1].text == TRAINSET, "the whole text, as its tip")
+	tab.table.list:select("1")
+	tab:remove()
+	assert(#data.trainsets == 1)
+	tab.table.list:select("1")
+	tab:remove()
+	assert(data.trainsets == nil, "no trainsets: no field")
+	assert(TimetableFile.encode(data):find('"trainsets"') == nil)
+	_Project = previous
+end)
+
+T.finish()

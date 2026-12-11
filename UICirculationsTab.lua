@@ -1,0 +1,322 @@
+local Class = require("lua.core.class")
+local Message = require("lua.core.Message")
+local TimetableFile = require("lua.core.TimetableFile")
+local TimetableEditor = require("TimetableEditor")
+local Element = require("gui.Element")
+local Widgets = require("gui.Widgets")
+local Table = require("gui.Table")
+local TextInput = require("gui.TextInput")
+local ScrollBox = require("gui.ScrollBox")
+
+---The tab "Obiegi" of the editor of the timetables (see `UITimetableEditor`): the table of the circulations on the left, and the form of the one
+---selected on the right: its ID, where it starts (a track or an end of the scenery, with the places of the project suggested), its trainset
+---pasted from the clipboard, the chain of its timetables with their times and layovers, and what is wrong with it.
+---@class UICirculationsTab : Class
+---@overload fun(editor: UITimetableEditor, container: GuiElement): UICirculationsTab
+local UICirculationsTab = Class:derive("UICirculationsTab")
+
+---The width of the table of the circulations, in units.
+local LIST_WIDTH = 30
+---The rows of the form: the ID, the start, the trainset, the titles of the chain, its first row, the field to add a timetable, and the problems.
+local ID_Y, START_Y, TRAINSET_Y, TITLES_Y, CHAIN_Y, ADD_Y, PROBLEMS_Y = 0, 1, 2, 4, 5, 29, 30
+---The color of a timetable of the chain with a problem, and of the problems.
+local PROBLEM_COLOR = {1, 0.4, 0.4}
+
+---Creates the tab in the given container.
+---@param editor UITimetableEditor The editor.
+---@param container GuiElement The container of the tab.
+function UICirculationsTab:new(editor, container)
+	self.editor = editor
+	self.container = container
+	local add = container:add(Widgets.Button({left = 0, top = 0, width = 4, height = 1}, "Nowy", function() self:addCirculation() end), "add")
+	add.tip = "Dodaj nowy obieg."
+	local remove = container:add(Widgets.Button({left = 4, top = 0, width = 4, height = 1}, "Usuń", function() self:removeCirculation() end), "remove")
+	remove.tip = "Usuń zaznaczony obieg. Jego rozkłady zostają."
+	local columns = {}
+	for i, column in ipairs(TimetableEditor.CIRCULATION_COLUMNS) do
+		columns[i] = {title = column.title, width = column.width}
+	end
+	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end), "list")
+	self.form = container:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
+	self.form.transparent = true
+	---The ID of the circulation selected, or `nil` if there is none.
+	---@type string?
+	self.id = nil
+	---The lines of the table shown, joined, to tell whether it has to be built again.
+	self.shownList = nil
+	---The container of the chain and the label of the problems, once the form has been built.
+	---@type GuiScrollBox?
+	self.chainBox = nil
+	---@type GuiLabel?
+	self.problemsLabel = nil
+end
+
+---Returns the data of the file of the timetables of the project.
+---@return table
+function UICirculationsTab:getFile()
+	return self.editor:getFile()
+end
+
+---Returns the circulation selected, if any.
+---@return table?
+function UICirculationsTab:getCirculation()
+	return (TimetableEditor.findCirculation(self:getFile(), self.id))
+end
+
+---Shows the tab with the circulations as they are now, the first one selected if none is.
+function UICirculationsTab:show()
+	if not self:getCirculation() then
+		local first = self:getFile().circulations[1]
+		self.id = first and tostring(first.id) or nil
+	end
+	self.shownList = nil
+	self:refreshList()
+	self:buildForm()
+end
+
+---Shows what follows from a change of the file: the table, the chain and the problems.
+function UICirculationsTab:refresh()
+	self:refreshList()
+	self:refreshChain()
+end
+
+---Builds the table of the circulations again if its lines have changed, with the one selected marked.
+function UICirculationsTab:refreshList()
+	local lines = TimetableEditor.getCirculationLines(self:getFile(), self.editor.places)
+	local texts = {}
+	for i, line in ipairs(lines) do
+		texts[i] = line.text .. (line.color and "!" or "")
+	end
+	local joined = table.concat(texts, "\n")
+	if joined ~= self.shownList then
+		self.shownList = joined
+		local items = {}
+		for i, line in ipairs(lines) do
+			items[i] = {id = line.timetableID, text = line.text, cells = line.cells, color = line.color}
+		end
+		self.table:setItems(items)
+	end
+	self.table.list.selected = self.id
+end
+
+---Selects the given circulation, and shows its form.
+---@param id string? The ID of the circulation, or `nil` for none.
+function UICirculationsTab:select(id)
+	self.editor.ui:unfocus()
+	self.id = id
+	self.table.list.selected = id
+	self:buildForm()
+end
+
+---Builds the form of the circulation selected again.
+function UICirculationsTab:buildForm()
+	self.form:clear()
+	self.chainBox, self.problemsLabel = nil, nil
+	local circulation = self:getCirculation()
+	if not circulation then
+		self.form:add(Widgets.Label({left = 1, top = ID_Y, right = 1, height = 1}, "Brak obiegów. Dodaj nowy przyciskiem „Nowy” albo „Utwórz obieg” przy rozkładzie."), "empty")
+		return
+	end
+	local form = self.form
+	form:add(Widgets.Label({left = 0, top = ID_Y, width = 2, height = 1}, "ID"))
+	local id = form:add(TextInput({left = 2, top = ID_Y, width = 8, height = 1}, tostring(circulation.id), nil, function(text) self:rename(text) end), "id")
+	id.tip = "ID obiegu. Zmianę zatwierdza Enter."
+	-- Where it starts: the choice of a track or an end of the scenery, and the place, with the places of the project suggested.
+	local kind, place = TimetableEditor.getStart(circulation)
+	form:add(Widgets.Label({left = 0, top = START_Y, width = 4, height = 1}, "Początek"))
+	local onTrack = form:add(Widgets.Button({left = 4, top = START_Y, width = 3, height = 1}, "Tor", function() self:setStartKind("track") end), "startTrack")
+	onTrack.selected = kind == "track"
+	onTrack.tip = "Pociąg stoi na torze albo jego skład zostanie tam postawiony."
+	local atEnd = form:add(Widgets.Button({left = 7, top = START_Y, width = 7, height = 1}, "Koniec scenerii", function() self:setStartKind("sceneryEnd") end), "startEnd")
+	atEnd.selected = kind == "sceneryEnd"
+	atEnd.tip = "Pociąg wjeżdża zza końca scenerii, np. Nmo E_N. Potrzebuje składu."
+	local start = form:add(TextInput({left = 14, top = START_Y, width = 14, height = 1}, place, function(text)
+		local current = TimetableEditor.getStart(circulation)
+		TimetableEditor.setStart(circulation, current, text)
+		self.editor:onChanged()
+	end), "start")
+	start.suggest = function(text)
+		local places = self.editor.places or {tracks = {}, sceneryEnds = {}}
+		local current = TimetableEditor.getStart(circulation)
+		return TimetableEditor.findStations(current == "track" and places.tracks or places.sceneryEnds, text)
+	end
+	-- The trainset, pasted from the clipboard.
+	local trainset = type(circulation.start) == "table" and circulation.start.trainset or nil
+	form:add(Widgets.Label({left = 0, top = TRAINSET_Y, width = 3, height = 1}, "Skład"))
+	local description = form:add(Widgets.Label({left = 3, top = TRAINSET_Y, width = 25, height = 1}, TimetableFile.describeTrainset(trainset) or (trainset and "?" or "—")), "trainset")
+	description.ownTip = trainset
+	local paste = form:add(Widgets.Button({left = 28, top = TRAINSET_Y, width = 8, height = 1}, "Wklej ze schowka", function() self:pasteTrainset() end), "pasteTrainset")
+	paste.tip = "Wstaw skład ze schowka: tekst od `trainset` do `endtrainset`."
+	form:add(Widgets.Button({left = 36, top = TRAINSET_Y, width = 4, height = 1}, "Usuń", function() self:setTrainset(nil) end), "removeTrainset")
+	-- The chain: the titles, each on its own part of the header, and the rows.
+	local titles = form:add(Element({left = 0, top = TITLES_Y, right = 0, height = 1}), "titles")
+	titles.childMargin, titles.transparent = 0, true
+	local x = 0
+	self.columnX = {}
+	for i, column in ipairs(TimetableEditor.CHAIN_COLUMNS) do
+		self.columnX[i] = x
+		local layout = column.width and {left = x, top = 0, bottom = 0, width = column.width} or {left = x, top = 0, bottom = 0, right = 0}
+		titles:add(Widgets.Panel(layout, "header")):add(Widgets.Label({}, column.title))
+		x = x + (column.width or 0)
+	end
+	self.chainBox = form:add(ScrollBox({left = 0, top = CHAIN_Y, right = 0, height = ADD_Y - CHAIN_Y}), "chain")
+	self.chainBox.childMargin = 0
+	-- A timetable added at the end of the chain, with the timetables in no circulation suggested.
+	form:add(Widgets.Label({left = 0, top = ADD_Y, width = 5, height = 1}, "Dodaj rozkład"))
+	local number = form:add(TextInput({left = 5, top = ADD_Y, width = 9, height = 1}, "", nil, function(text) self:addTimetable(text) end), "addNumber")
+	number.suggest = function(text)
+		local free = {}
+		for i, freeNumber in ipairs(TimetableEditor.getFreeTimetables(self:getFile())) do
+			free[freeNumber] = true
+		end
+		return TimetableEditor.findStations(free, text)
+	end
+	number.tip = "Numer rozkładu spoza obiegów, dodawany na końcu łańcucha. Zatwierdza Enter."
+	form:add(Widgets.Button({left = 14, top = ADD_Y, width = 4, height = 1}, "Dodaj", function() self:addTimetable(number.text) end), "addTimetable")
+	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 0}), "problems")
+	self.problemsLabel.color = PROBLEM_COLOR
+	self:refreshChain()
+end
+
+---Builds the rows of the chain of the circulation selected again, keeping them scrolled, and shows its problems.
+function UICirculationsTab:refreshChain()
+	local circulation = self:getCirculation()
+	local box = self.chainBox
+	if not circulation or not box or not self.problemsLabel then
+		return
+	end
+	local scroll = box.scroll
+	box:clear()
+	for i, row in ipairs(TimetableEditor.getChainRows(self:getFile(), circulation)) do
+		local panel = box:add(Widgets.Panel({left = 0, top = i - 1, right = 0, height = 1}, "list_entry"), tostring(i))
+		panel.onDoubleClick = function()
+			self.editor:showTimetable(row.number)
+			return true
+		end
+		panel.onMousePressed = function() return true end
+		local cells = {row.number, row.route, row.start, row.arrival, row.layover}
+		for j, cell in ipairs(cells) do
+			local label = panel:add(Widgets.Label({left = self.columnX[j], top = 0, bottom = 0, width = TimetableEditor.CHAIN_COLUMNS[j].width}, cell))
+			label.color = row.problem and PROBLEM_COLOR or nil
+		end
+		local buttons = {
+			{"move_up", "^", "Przesuń rozkład w górę.", function() return TimetableEditor.moveInChain(circulation, i, -1) end},
+			{"move_down", "v", "Przesuń rozkład w dół.", function() return TimetableEditor.moveInChain(circulation, i, 1) end},
+			{"remove", "x", "Usuń rozkład z obiegu. Sam rozkład zostaje.", function() table.remove(circulation.timetables, i) return true end},
+		}
+		for j, definition in ipairs(buttons) do
+			local button = panel:add(Widgets.Button({left = self.columnX[#cells + 1] + j - 1, top = 0, width = 1, bottom = 0}, "", function()
+				if definition[4]() then
+					self.editor:onChanged()
+				end
+			end, definition[1]), "b" .. j)
+			button.fallbackText, button.tip = definition[2], definition[3]
+		end
+	end
+	box.scroll = scroll
+	local texts = {}
+	for i, problem in ipairs(TimetableEditor.getCirculationProblems(self:getFile(), circulation, self.editor.places)) do
+		texts[i] = Message.toText(problem, "pl")
+	end
+	self.problemsLabel:setText(table.concat(texts, "\n"))
+end
+
+---Gives the circulation selected the given ID, when Enter is pressed in its field, or tells why it cannot be done.
+---@param text string The ID entered.
+function UICirculationsTab:rename(text)
+	local id = assert(self.id)
+	local problem = TimetableEditor.renameCirculation(self:getFile(), id, text)
+	if problem then
+		_Notifications:post(problem, NotificationColor.RED)
+		local field = self.form:find("id") --[[@as GuiTextInput?]]
+		if field then
+			field:setText(id)
+		end
+		return
+	end
+	self.id = _Utils.strTrim(text)
+	self.editor:onChanged()
+end
+
+---Sets where the circulation selected starts: on a track or at an end of the scenery, keeping the place entered.
+---@param kind "track"|"sceneryEnd" Where.
+function UICirculationsTab:setStartKind(kind)
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	local _, place = TimetableEditor.getStart(circulation)
+	TimetableEditor.setStart(circulation, kind, place)
+	self:buildForm()
+	self.editor:onChanged()
+end
+
+---Sets the trainset of the circulation selected, or removes it for `nil`.
+---@param trainset string? The trainset, in one line.
+function UICirculationsTab:setTrainset(trainset)
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	circulation.start = type(circulation.start) == "table" and circulation.start or {}
+	circulation.start.trainset = trainset
+	self:buildForm()
+	self.editor:onChanged()
+end
+
+---Sets the trainset of the circulation selected from the clipboard, or tells that the clipboard has none.
+function UICirculationsTab:pasteTrainset()
+	local trainset = TimetableEditor.normalizeTrainset(TextInput.clipboard.get() or "")
+	if not trainset then
+		_Notifications:post("W schowku nie ma składu (tekstu od `trainset` do `endtrainset`).", NotificationColor.RED)
+		return
+	end
+	self:setTrainset(trainset)
+end
+
+---Adds the given timetable at the end of the chain of the circulation selected, or tells why it cannot be done.
+---@param number string The number of the timetable.
+function UICirculationsTab:addTimetable(number)
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	local problem = TimetableEditor.addToChain(self:getFile(), circulation, number)
+	if problem then
+		_Notifications:post(problem, NotificationColor.RED)
+		return
+	end
+	local field = self.form:find("addNumber") --[[@as GuiTextInput?]]
+	if field then
+		field:setText("")
+	end
+	self.editor:onChanged()
+end
+
+---Adds a new circulation, and selects it.
+function UICirculationsTab:addCirculation()
+	local id = TimetableEditor.addCirculation(self:getFile())
+	self:select(id)
+	self.editor:onChanged()
+end
+
+---Removes the circulation selected, after asking, and selects the next one.
+function UICirculationsTab:removeCirculation()
+	local id = self.id
+	if not id then
+		return
+	end
+	self.editor.ui:showDialog("Usuwanie obiegu", {string.format("Usunąć obieg %s?", id), "Jego rozkłady zostaną."}, {
+		{text = "Usuń", action = function()
+			local file = self:getFile()
+			local _, index = TimetableEditor.findCirculation(file, id)
+			TimetableEditor.removeCirculation(file, id)
+			local next = file.circulations[math.min(index or 1, #file.circulations)]
+			self:select(next and tostring(next.id) or nil)
+			self.editor:onChanged()
+		end},
+		{text = "Anuluj"},
+	})
+end
+
+return UICirculationsTab

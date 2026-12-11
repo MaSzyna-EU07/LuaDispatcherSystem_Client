@@ -1,5 +1,6 @@
 local TimetableFile = require("lua.core.TimetableFile")
 local json = require("lua.core.json")
+local Message = require("lua.core.Message")
 
 ---What the editor of the timetables of the project does with the data of the file of the timetables (see `Project.timetables`), without the window
 ---(see `UITimetableEditor`): the lines of its tables, and the changes of the timetables and their stations. The checks and the times are the ones
@@ -305,8 +306,9 @@ function TimetableEditor.moveStation(data, index, delta)
 	return true
 end
 
----Returns the stations of the project whose names start with the given text, in alphabetical order.
----@param stations table<string, table<string, true>> The stations of the project.
+---Returns the stations of the project whose names start with the given text, in alphabetical order, or the keys of any other table so,
+---e.g. the tracks of the project.
+---@param stations table<string, any> The stations of the project, or another table.
 ---@param text string The text.
 ---@return string[]
 function TimetableEditor.findStations(stations, text)
@@ -345,6 +347,323 @@ function TimetableEditor.getHint(stations, station, field, text)
 		return string.format("Tory stacji %s: %s", station.name, table.concat(list, ", "))
 	end
 	return nil
+end
+
+--################################################--
+---------------- C I R C U L A T I O N S ---------------
+--################################################--
+
+---The columns of the list of the circulations.
+---@type UITrainListColumn[]
+TimetableEditor.CIRCULATION_COLUMNS = {
+	{title = "ID", width = 6},
+	{title = "Początek", width = 8},
+	{title = "Rozkłady"},
+	{title = "Skład", width = 6},
+}
+
+---The columns of the chain of the timetables of a circulation: their widths in units, the last one taking the rest.
+TimetableEditor.CHAIN_COLUMNS = {
+	{title = "Rozkład", width = 7},
+	{title = "Trasa", width = 17},
+	{title = "Start", width = 5},
+	{title = "Przyjazd", width = 5},
+	{title = "Postój", width = 5},
+	{title = ""},
+}
+
+---The columns of the list of the trainsets of no circulation.
+---@type UITrainListColumn[]
+TimetableEditor.TRAINSET_COLUMNS = {
+	{title = "Nr", width = 2},
+	{title = "Skład", width = 12},
+	{title = "Tekst"},
+}
+
+---Returns the tracks and the ends of the scenery letting the trains in of the given project, where a circulation may start:
+---the track IDs of the tiles, and the ends as `"<schematic> <exit>"`, e.g. `"Nmo E_N"`, each as the keys of a table.
+---@param project Project The project.
+---@return {tracks: table<string, true>, sceneryEnds: table<string, true>}
+function TimetableEditor.getProjectPlaces(project)
+	local places = {tracks = {}, sceneryEnds = {}}
+	for i, entry in ipairs(project:getSchematics()) do
+		local schematic = project:getSchematic(entry.shortcut)
+		if schematic then
+			schematic:forEachTile(function(tile)
+				if tile.trackID then
+					places.tracks[tile.trackID] = true
+				end
+				if tile.warpID and tile.sceneryEndIn and tile.isSceneryEnd and tile:isSceneryEnd() then
+					places.sceneryEnds[entry.shortcut .. " " .. tile.warpID] = true
+				end
+			end)
+		end
+	end
+	return places
+end
+
+---Returns the circulation of the given ID, and its place in the file, or `nil` if there is none.
+---@param file table The data of the file.
+---@param id string? The ID.
+---@return table?, integer?
+function TimetableEditor.findCirculation(file, id)
+	for i, circulation in ipairs(file.circulations) do
+		if tostring(circulation.id) == id then
+			return circulation, i
+		end
+	end
+	return nil
+end
+
+---Returns where the given circulation starts: `"track"` or `"sceneryEnd"`, and the track or the end, or an empty text if it is not given.
+---@param circulation table The circulation.
+---@return "track"|"sceneryEnd", string
+function TimetableEditor.getStart(circulation)
+	local start = type(circulation.start) == "table" and circulation.start or {}
+	if start.sceneryEnd then
+		return "sceneryEnd", tostring(start.sceneryEnd)
+	end
+	return "track", start.track and tostring(start.track) or ""
+end
+
+---Sets where the given circulation starts, keeping its trainset: on the given track, or at the given end of the scenery; nowhere for an empty text.
+---@param circulation table The circulation.
+---@param kind "track"|"sceneryEnd" Where.
+---@param text string The track or the end.
+function TimetableEditor.setStart(circulation, kind, text)
+	local start = type(circulation.start) == "table" and circulation.start or {}
+	text = _Utils.strTrim(text)
+	start.track, start.sceneryEnd = nil, nil
+	if text ~= "" then
+		start[kind] = text
+	end
+	circulation.start = start
+end
+
+---Returns the given text of a trainset, as pasted, in one line, as the commands of the client have it, or `nil` if it is not a trainset:
+---it must start with `trainset` and end with `endtrainset`.
+---@param text string The text.
+---@return string?
+function TimetableEditor.normalizeTrainset(text)
+	local words = {}
+	for line in (text:gsub("\r", "") .. "\n"):gmatch("([^\n]*)\n") do
+		line = _Utils.strTrim(line)
+		if line ~= "" and not line:find("^#") then
+			table.insert(words, line)
+		end
+	end
+	local joined = table.concat(words, " ")
+	if not joined:find("^trainset%s") or not joined:find("%sendtrainset$") then
+		return nil
+	end
+	return joined
+end
+
+---Returns what is wrong with the given circulation: its problems in the file (see `TimetableFile.check()`), and, if the places of the project
+---are known, whether its track or its end of the scenery is in the project.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@param places {tracks: table<string, true>, sceneryEnds: table<string, true>}? The places of the project, see `getProjectPlaces()`.
+---@return Message[]
+function TimetableEditor.getCirculationProblems(file, circulation, places)
+	local id = tostring(circulation.id)
+	local problems = {}
+	for i, problem in ipairs(TimetableFile.check(file)) do
+		if problem.key == "circulations.problem" and problem.values.circulation == id then
+			table.insert(problems, problem)
+		end
+	end
+	local kind, place = TimetableEditor.getStart(circulation)
+	if places and place ~= "" then
+		if kind == "track" and next(places.tracks) and not places.tracks[place] then
+			table.insert(problems, Message("circulations.problem", {circulation = id, problem = Message("circulations.unknownTrack", {track = place})}))
+		elseif kind == "sceneryEnd" and not places.sceneryEnds[place] then
+			table.insert(problems, Message("circulations.problem", {circulation = id, problem = Message("circulations.unknownSceneryEnd", {["end"] = place})}))
+		end
+	end
+	return problems
+end
+
+---Returns the lines of the list of the circulations, in the order of the file: their IDs, starts, chains and trainsets, in red the ones
+---with a problem (see `getCirculationProblems()`).
+---@param file table The data of the file.
+---@param places {tracks: table<string, true>, sceneryEnds: table<string, true>}? The places of the project.
+---@return UITrainListLine[]
+function TimetableEditor.getCirculationLines(file, places)
+	local lines = {}
+	for i, circulation in ipairs(file.circulations) do
+		local id = tostring(circulation.id)
+		local kind, place = TimetableEditor.getStart(circulation)
+		local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+		local start = type(circulation.start) == "table" and circulation.start or {}
+		local cells = {id, place, table.concat(numbers, " → "), TimetableFile.describeTrainset(start.trainset) or ""}
+		local problem = #TimetableEditor.getCirculationProblems(file, circulation, places) > 0
+		local given = {}
+		for j, cell in ipairs(cells) do
+			if cell ~= "" then
+				table.insert(given, cell)
+			end
+		end
+		table.insert(lines, {text = table.concat(given, " | "), cells = cells, timetableID = id, color = problem and {1, 0.4, 0.4} or nil})
+	end
+	return lines
+end
+
+---Returns an ID for a new circulation which no circulation of the file has: the given one, or it with the lowest number after it.
+---@param file table The data of the file.
+---@param base string The ID wanted.
+---@return string
+function TimetableEditor.getFreeCirculationID(file, base)
+	if not TimetableEditor.findCirculation(file, base) then
+		return base
+	end
+	local i = 2
+	while TimetableEditor.findCirculation(file, base .. "_" .. i) do
+		i = i + 1
+	end
+	return base .. "_" .. i
+end
+
+---Adds a new circulation to the file, of the given timetable if one is given, and returns its ID.
+---@param file table The data of the file.
+---@param number string? The number of its first timetable, which gives its ID too.
+---@return string
+function TimetableEditor.addCirculation(file, number)
+	local id = TimetableEditor.getFreeCirculationID(file, number or "OBIEG")
+	table.insert(file.circulations, {id = id, start = {}, timetables = number and {number} or {}})
+	return id
+end
+
+---Removes the given circulation from the file. Its timetables stay.
+---@param file table The data of the file.
+---@param id string The ID of the circulation.
+function TimetableEditor.removeCirculation(file, id)
+	local _, index = TimetableEditor.findCirculation(file, id)
+	if index then
+		table.remove(file.circulations, index)
+	end
+end
+
+---Gives the given circulation another ID. Returns why it cannot be done, or `nil` if it has been done.
+---@param file table The data of the file.
+---@param id string The ID of the circulation.
+---@param newID string The new ID.
+---@return string?
+function TimetableEditor.renameCirculation(file, id, newID)
+	newID = _Utils.strTrim(newID)
+	if newID == id then
+		return nil
+	elseif newID == "" then
+		return "ID obiegu nie może być puste."
+	elseif TimetableEditor.findCirculation(file, newID) then
+		return string.format("Obieg %s już istnieje.", newID)
+	end
+	local circulation = assert(TimetableEditor.findCirculation(file, id))
+	circulation.id = newID
+	return nil
+end
+
+---Returns the numbers of the timetables of the file which are in no circulation, in their order.
+---@param file table The data of the file.
+---@return string[]
+function TimetableEditor.getFreeTimetables(file)
+	local free = {}
+	for i, number in ipairs(_Utils.tableGetSortedKeys(file.timetables)) do
+		if not TimetableEditor.getCirculation(file, number) then
+			table.insert(free, number)
+		end
+	end
+	return free
+end
+
+---Returns the time of a timetable of a circulation as it is shown: `"10:05"`, with the day after the first timetable, e.g. `"06:10+1"`.
+---@param time Time The time.
+---@return string
+function TimetableEditor.formatTime(time)
+	local day = math.floor(time:getInt() / (24 * 3600))
+	return time:str() .. (day > 0 and ("+" .. day) or "")
+end
+
+---@alias ChainRow {number: string, route: string, start: string, arrival: string, layover: string, problem: boolean}
+
+---Returns the rows of the chain of the timetables of the given circulation: each one with its route, its start and its arrival (see
+---`TimetableFile.findTimes()`), and the layover before it, and whether something is wrong with it: it is not in the file, or it starts
+---elsewhere than the one before it ends. A short layover is no problem, e.g. of a metro.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@return ChainRow[]
+function TimetableEditor.getChainRows(file, circulation)
+	local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+	local times = TimetableFile.findTimes(file.timetables, numbers, nil)
+	local rows = {}
+	for i, number in ipairs(numbers) do
+		local data = file.timetables[number]
+		local stations = data and type(data.stations) == "table" and data.stations or {}
+		local route = #stations > 0 and string.format("%s - %s", tostring(stations[1].name or "?"), tostring(stations[#stations].name or "?")) or ""
+		local row = {number = number, route = route, start = "", arrival = "", layover = "", problem = data == nil}
+		local time = times and times[i]
+		local before = times and times[i - 1]
+		if time then
+			row.start, row.arrival = TimetableEditor.formatTime(time.start), TimetableEditor.formatTime(time.arrival)
+			if before then
+				row.layover = string.format("%d min", math.floor((time.start:getInt() - before.arrival:getInt()) / 60))
+			end
+		end
+		local previous = i > 1 and file.timetables[numbers[i - 1]]
+		local previousStations = previous and type(previous.stations) == "table" and previous.stations or {}
+		local last = previousStations[#previousStations]
+		if last and stations[1] and last.name ~= stations[1].name then
+			row.problem = true
+		end
+		rows[i] = row
+	end
+	return rows
+end
+
+---Moves the given timetable of the chain of the given circulation up (-1) or down (1), if it can be moved so. Returns whether it has been moved.
+---@param circulation table The circulation.
+---@param index integer The place of the timetable.
+---@param delta integer -1 or 1.
+---@return boolean
+function TimetableEditor.moveInChain(circulation, index, delta)
+	local numbers = circulation.timetables
+	local other = index + delta
+	if not numbers[index] or not numbers[other] then
+		return false
+	end
+	numbers[index], numbers[other] = numbers[other], numbers[index]
+	return true
+end
+
+---Adds the given timetable at the end of the chain of the given circulation. Returns why it cannot be done, or `nil` if it has been done.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@param number string The number of the timetable.
+---@return string?
+function TimetableEditor.addToChain(file, circulation, number)
+	number = _Utils.strTrim(number)
+	if not file.timetables[number] then
+		return string.format("Nie ma rozkładu %s.", number)
+	end
+	local other = TimetableEditor.getCirculation(file, number)
+	if other then
+		return string.format("Rozkład %s jest już w obiegu %s.", number, tostring(other.id))
+	end
+	circulation.timetables = type(circulation.timetables) == "table" and circulation.timetables or {}
+	table.insert(circulation.timetables, number)
+	return nil
+end
+
+---Returns the lines of the list of the trainsets of no circulation: each one with its place, its description and its text.
+---@param file table The data of the file.
+---@return UITrainListLine[]
+function TimetableEditor.getTrainsetLines(file)
+	local lines = {}
+	for i, trainset in ipairs(type(file.trainsets) == "table" and file.trainsets or {}) do
+		local cells = {tostring(i), TimetableFile.describeTrainset(trainset) or "", tostring(trainset)}
+		table.insert(lines, {text = tostring(trainset), cells = cells, timetableID = tostring(i)})
+	end
+	return lines
 end
 
 return TimetableEditor

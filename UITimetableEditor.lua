@@ -7,8 +7,11 @@ local Window = require("gui.Window")
 local Table = require("gui.Table")
 local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
+local UICirculationsTab = require("UICirculationsTab")
+local UITrainsetsTab = require("UITrainsetsTab")
 
----The window of the editor of the timetables of the project (see `Project.timetables`): the table of the timetables on the left, and the form
+---The window of the editor of the timetables of the project (see `Project.timetables`), with three tabs: "Rozkłady", "Obiegi"
+---(see `UICirculationsTab`) and "Składy" (see `UITrainsetsTab`). The tab "Rozkłady": the table of the timetables on the left, and the form
 ---of the timetable selected on the right: its header, the table of its stations with the arrivals and departures found as the server finds them,
 ---a hint for the field being edited, e.g. the stations of the project, and what is wrong with the timetable. Each change is written
 ---to the data of the project at once, and saved with the project (see `Project:save()`). Tab goes through the fields in their order,
@@ -17,8 +20,10 @@ local ScrollBox = require("gui.ScrollBox")
 ---@overload fun(ui: UI): UITimetableEditor
 local UITimetableEditor = Class:derive("UITimetableEditor")
 
----The size of the window, in units.
-local WIDTH, HEIGHT = 76, 36
+---The size of the window, in units, with its title bar and its row of the tabs.
+local WIDTH, HEIGHT = 76, 37
+---The tabs: their names, the texts of their buttons, and their widths in units.
+local TABS = {{name = "timetables", text = "Rozkłady"}, {name = "circulations", text = "Obiegi"}, {name = "trainsets", text = "Składy"}}
 ---The width of the table of the timetables, in units.
 local LIST_WIDTH = 30
 ---The width of the form, in units.
@@ -46,20 +51,44 @@ function UITimetableEditor:new(ui)
 	self.window = ui.root.windows:add(Window("Rozkłady jazdy", WIDTH, HEIGHT), "timetables")
 	self.window.visible = false
 	local content = self.window.content
-	local add = content:add(Widgets.Button({left = 0, top = 0, width = 4, height = 1}, "Nowy", function() self:addTimetable() end), "add")
+	---The buttons of the tabs, and their containers, by their names.
+	---@type table<string, GuiButton>
+	self.tabButtons = {}
+	---@type table<string, GuiElement>
+	self.tabs = {}
+	for i, definition in ipairs(TABS) do
+		self.tabButtons[definition.name] = content:add(Widgets.Button({left = (i - 1) * 6, top = 0, width = 6, height = 1}, definition.text, function()
+			self:showTab(definition.name)
+		end), "tab_" .. definition.name)
+		local container = content:add(Element({left = 0, top = 1, right = 0, bottom = 0}), definition.name)
+		container.transparent = true
+		self.tabs[definition.name] = container
+	end
+	self.countLabel = content:add(Widgets.Label({left = #TABS * 6 + 1, top = 0, width = 20, height = 1}), "count")
+	---The name of the tab shown.
+	self.tabName = "timetables"
+	local tab = self.tabs.timetables
+	local add = tab:add(Widgets.Button({left = 0, top = 0, width = 4, height = 1}, "Nowy", function() self:addTimetable() end), "add")
 	add.tip = "Dodaj nowy rozkład."
-	local copy = content:add(Widgets.Button({left = 4, top = 0, width = 4, height = 1}, "Kopiuj", function() self:copyTimetable() end), "copy")
+	local copy = tab:add(Widgets.Button({left = 4, top = 0, width = 4, height = 1}, "Kopiuj", function() self:copyTimetable() end), "copy")
 	copy.tip = "Dodaj kopię zaznaczonego rozkładu."
-	local remove = content:add(Widgets.Button({left = 8, top = 0, width = 4, height = 1}, "Usuń", function() self:removeTimetable() end), "remove")
+	local remove = tab:add(Widgets.Button({left = 8, top = 0, width = 4, height = 1}, "Usuń", function() self:removeTimetable() end), "remove")
 	remove.tip = "Usuń zaznaczony rozkład, także z jego obiegu."
-	self.countLabel = content:add(Widgets.Label({left = 13, top = 0, width = LIST_WIDTH - 13, height = 1}), "count")
+	local circulation = tab:add(Widgets.Button({left = 12, top = 0, width = 6, height = 1}, "Utwórz obieg", function() self:createCirculation() end), "circulation")
+	circulation.tip = "Utwórz obieg z zaznaczonego rozkładu i przejdź do niego."
 	local columns = {}
 	for i, column in ipairs(TimetableEditor.TIMETABLE_COLUMNS) do
 		columns[i] = {title = column.title, width = column.width}
 	end
-	self.table = content:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end), "list")
-	self.form = content:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
+	self.table = tab:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end,
+		function(item) self:showCirculationOf(item.id) end), "list")
+	self.form = tab:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
 	self.form.transparent = true
+	---The places of the project where a circulation may start, found when the window is shown, see `TimetableEditor.getProjectPlaces()`.
+	---@type {tracks: table<string, true>, sceneryEnds: table<string, true>}?
+	self.places = nil
+	self.circulationsTab = UICirculationsTab(self, self.tabs.circulations)
+	self.trainsetsTab = UITrainsetsTab(self, self.tabs.trainsets)
 	---The number of the timetable selected, or `nil` if there is none.
 	---@type string?
 	self.number = nil
@@ -96,12 +125,67 @@ end
 function UITimetableEditor:show()
 	self.window:show()
 	self.stations = TimetableEditor.getStations(_Project)
+	self.places = TimetableEditor.getProjectPlaces(_Project)
 	if not self:getTimetable() then
 		self.number = _Utils.tableGetSortedKeys(self:getFile().timetables)[1]
 	end
 	self.shownList = nil
 	self:refreshList()
 	self:buildForm()
+	self:showTab(self.tabName)
+end
+
+---Shows the given tab, and hides the other ones.
+---@param name "timetables"|"circulations"|"trainsets" The name of the tab.
+function UITimetableEditor:showTab(name)
+	self.ui:unfocus()
+	self.tabName = name
+	for tabName, container in pairs(self.tabs) do
+		if tabName == name then
+			container:show()
+		else
+			container:hide()
+		end
+		self.tabButtons[tabName].selected = tabName == name
+	end
+	if name == "circulations" then
+		self.circulationsTab:show()
+	elseif name == "trainsets" then
+		self.trainsetsTab:refresh()
+	end
+end
+
+---Shows the given timetable in the tab "Rozkłady".
+---@param number string The number of the timetable.
+function UITimetableEditor:showTimetable(number)
+	self:showTab("timetables")
+	self:select(number)
+end
+
+---Shows the circulation of the given timetable in the tab "Obiegi", if it is of one.
+---@param number string The number of the timetable.
+function UITimetableEditor:showCirculationOf(number)
+	local circulation = TimetableEditor.getCirculation(self:getFile(), number)
+	if circulation then
+		self.circulationsTab.id = tostring(circulation.id)
+		self:showTab("circulations")
+	end
+end
+
+---Creates a circulation of the timetable selected, and shows it in the tab "Obiegi", or tells that the timetable is already in one.
+function UITimetableEditor:createCirculation()
+	local number = self.number
+	if not number then
+		return
+	end
+	local other = TimetableEditor.getCirculation(self:getFile(), number)
+	if other then
+		_Notifications:post(string.format("Rozkład %s jest już w obiegu %s.", number, tostring(other.id)), NotificationColor.RED)
+		return
+	end
+	self.circulationsTab.id = TimetableEditor.addCirculation(self:getFile(), number)
+	self:onChanged()
+	self:showTab("circulations")
 end
 
 ---Hides this window.
@@ -120,6 +204,11 @@ function UITimetableEditor:onChanged()
 	_Project:markTimetablesUnsaved()
 	self:refreshList()
 	self:refreshDerived()
+	if self.tabName == "circulations" then
+		self.circulationsTab:refresh()
+	elseif self.tabName == "trainsets" then
+		self.trainsetsTab:refresh()
+	end
 end
 
 ---Builds the table of the timetables again if its lines have changed, with the timetable selected marked.
