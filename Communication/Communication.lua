@@ -4,6 +4,7 @@ local Protocol = require("lua.core.Protocol")
 local NotificationColor = require("lua.core.Enums.NotificationColor")
 local LogFileReader = require("Communication.LogFileReader")
 local CommandFileWriter = require("Communication.CommandFileWriter")
+local NotificationHistory = require("NotificationHistory")
 
 ---The communication with the server: reading its log file of the session (see `Protocol`) and handling its messages, and sending it
 ---the commands, written to its command file.
@@ -54,8 +55,12 @@ local COM_FUNCTIONS = {
 			{name = "message", type = "string"}
 		},
 		handle = function(com, params)
+			-- Green, as `Notifications:post()` takes it, for a color which is not known.
+			local color = Protocol.decodeNotificationColor(params.color) or NotificationColor.GREEN
+			-- Kept also while catching up, so that the history tells what has happened before the client has connected.
+			com.notificationHistory:add(params.message, color, com.time)
 			if com.caughtUp then
-				_Notifications:post(params.message, Protocol.decodeNotificationColor(params.color))
+				_Notifications:post(params.message, color)
 			else
 				-- Do not display the notification if this is the initial read, as we might read a lot
 				-- and we don't want to flood the user each time with trash content. This is not TikTok.
@@ -764,6 +769,9 @@ function Communication:new()
 	---@type {schematics: ComIDToName, tracks: ComIDToName, switches: ComIDToName, semaphores: ComIDToName, blockades: ComIDToName, vehicles: ComIDToName, timetables: ComIDToName}
 	self.ids = nil
 
+	---The notifications of the server in the session read, see `NotificationHistory`. Cleared when the log file is read from its start.
+	self.notificationHistory = NotificationHistory()
+
 	---When the user has last been told that a command has not been sent, see `Communication:sendCommand()`.
 	---@type number?
 	self.lastRefusedAt = nil
@@ -786,6 +794,9 @@ function Communication:reset()
 	self.initialSize = nil
 	self.lastTickAt = nil
 	self.shownStatus = nil
+	if self.notificationHistory then
+		self.notificationHistory:clear()
+	end
 end
 ---Returns the real time in seconds, for the time since the last tick of the server.
 ---@return number

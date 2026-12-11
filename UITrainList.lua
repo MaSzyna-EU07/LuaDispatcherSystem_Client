@@ -102,21 +102,29 @@ function UITrainList:refresh()
 	self.table:setItems(UITrainList.getItems(lines))
 end
 
----Shows the schematic where the train of the given row stands, and flashes its tile.
----@param item GuiListItem The row.
-function UITrainList:goToTrain(item)
-	local timetableID = item.value
+---Shows the schematic where the given train stands, and flashes its tile. Returns whether it has been found; the user is told if not.
+---@param timetableID string? The timetable ID of the train.
+---@return boolean
+function UITrainList.showTrain(timetableID)
 	local tile, schematic = nil, nil
 	if timetableID then
 		tile, schematic = LineQueueView.findTrain(timetableID)
 	end
 	if not tile or not schematic then
 		_Notifications:post(string.format("Nie wiadomo, gdzie stoi pociąg %s.", tostring(timetableID)), NotificationColor.ORANGE)
-		return
+		return false
 	end
 	_Project:setCurrentSchematic(schematic.shortcut)
 	schematic:highlightTile(tile.x, tile.y, Protocol.HighlightType.FLASH)
-	self:hide()
+	return true
+end
+
+---Shows the schematic where the train of the given row stands, and flashes its tile, see `UITrainList.showTrain()`.
+---@param item GuiListItem The row.
+function UITrainList:goToTrain(item)
+	if UITrainList.showTrain(item.value) then
+		self:hide()
+	end
 end
 
 ---Refreshes the table every `REFRESH_TIME` seconds while the window is shown.

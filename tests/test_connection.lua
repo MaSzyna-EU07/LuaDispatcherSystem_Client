@@ -70,6 +70,31 @@ T.test("notifications: old ones are only printed, new ones are shown", function(
 	assert(#T.notifications == 1 and T.notifications[1] == "new", tostring(T.notifications[1]))
 end)
 
+T.test("the history keeps the old notifications too, at their simulation times, and is cleared when the file is read again", function()
+	reset()
+	local Protocol = require("lua.core.Protocol")
+	local Time = require("lua.core.Time")
+	local NotificationColor = require("lua.core.Enums.NotificationColor")
+	local function simTime(time)
+		local n = Protocol.encodeTime(time)
+		return bytes(Protocol.Op.SET_SIM_TIME, math.floor(n / 65536), math.floor(n / 256) % 256, n % 256)
+	end
+	local function colored(text, color)
+		return bytes(Protocol.Op.NOTIFY, Protocol.encodeNotificationColor(color)) .. text .. "\0"
+	end
+	write(HEADER .. notify("before the time") .. simTime(Time.hm(10, 23)) .. colored("old", NotificationColor.RED))
+	com:init(path, false)
+	assert(#T.notifications == 0, "not shown")
+	local entries = com.notificationHistory.entries
+	assert(#entries == 2 and entries[1].time == nil and entries[1].color == NotificationColor.GREEN, "an unknown color is green")
+	assert(entries[2].text == "old" and entries[2].color == NotificationColor.RED and entries[2].time:str() == "10:23")
+	write(colored("new", NotificationColor.ORANGE), "ab")
+	com:update(0)
+	assert(#T.notifications == 1 and #entries == 3 and entries[3].text == "new", "shown and kept")
+	com:init(path, false)
+	assert(#com.notificationHistory.entries == 3, "read again from the start: the same ones, not twice")
+end)
+
 T.test("a big log file is read in portions: the progress is shown, its old notifications are not", function()
 	reset()
 	local budget, chunk = com.FRAME_BUDGET, com.CHUNK_SIZE

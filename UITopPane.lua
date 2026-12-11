@@ -16,7 +16,14 @@ UITopPane.BUTTONS = {
 	{id = "lines", text = "Szlaki", width = 4, tip = "Pokaż listę pociągów czekających na wyjazd na szlak.", action = function(pane) pane.ui:showLineQueues() end},
 	{id = "trains", text = "Pociągi", width = 4, tip = "Pokaż listę wszystkich pociągów.", action = function(pane) pane.ui:showTrains() end},
 	{id = "timetables", text = "Rozkłady", width = 4, tip = "Edytuj rozkłady jazdy i obiegi pociągów projektu.", action = function(pane) pane.ui:showTimetables() end},
+	{id = "notifications", text = "Powiadomienia", width = 6, tip = "Pokaż historię powiadomień serwera z tej sesji.", action = function(pane) pane.ui:showNotifications() end},
 }
+
+---The width of all the buttons, in units: the name of the project is on their right.
+UITopPane.BUTTONS_WIDTH = 0
+for i, definition in ipairs(UITopPane.BUTTONS) do
+	UITopPane.BUTTONS_WIDTH = UITopPane.BUTTONS_WIDTH + definition.width
+end
 
 ---Constructs the UI top pane, in the tree of the interface of the given UI.
 ---@param ui UI UI which owns this pane.
@@ -24,12 +31,12 @@ function UITopPane:new(ui)
 	self.ui = ui
 	-- Up to the right pane, see `UIRightPane.WIDTH`.
 	self.pane = ui.root.panes:add(Widgets.Panel({left = 0, top = 0, height = 1, right = 14}), "top")
-	local buttons = self.pane:add(Widgets.Stack({left = 0, top = 0, bottom = 0, width = 28}, "horizontal"), "buttons")
+	local buttons = self.pane:add(Widgets.Stack({left = 0, top = 0, bottom = 0, width = UITopPane.BUTTONS_WIDTH}, "horizontal"), "buttons")
 	for i, definition in ipairs(UITopPane.BUTTONS) do
 		local button = buttons:add(Widgets.Button({width = definition.width}, definition.text, function() definition.action(self) end), definition.id)
 		button.tip = definition.tip
 	end
-	self.projectLabel = self.pane:add(Widgets.Label({left = 28, top = 0, bottom = 0, right = 0}), "project")
+	self.projectLabel = self.pane:add(Widgets.Label({left = UITopPane.BUTTONS_WIDTH, top = 0, bottom = 0, right = 0}), "project")
 	self:update()
 end
 
