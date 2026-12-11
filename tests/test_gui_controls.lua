@@ -129,6 +129,22 @@ T.test("a mixed field shows ..., is replaced by the first character or cleared, 
 	assert(input.text == "" and not input.mixed and changes[2] == "")
 end)
 
+T.test("an empty field shows its placeholder grayed, which is not its text", function()
+	local root = newRoot()
+	local field = root:add(TextInput({left = 0, top = 0, width = 10, height = 1}))
+	field.placeholder = "30"
+	root:updateLayout()
+	T.printed = {}
+	field:draw(root)
+	assert(T.printed[1] and T.printed[1].text == "30" and field.text == "", "the placeholder")
+	field:setText("5")
+	T.printed = {}
+	field:draw(root)
+	for _, printed in ipairs(T.printed) do
+		assert(printed.text ~= "30", "a field with a text shows no placeholder")
+	end
+end)
+
 T.test("a filter and the most characters keep out what does not fit", function()
 	local input = TextInput(nil, "")
 	input.filter = function(char) return char:find("%d") ~= nil end

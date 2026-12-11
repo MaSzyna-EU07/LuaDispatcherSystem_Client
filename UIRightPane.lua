@@ -97,6 +97,11 @@ local SECTIONS = {
 				tip = "Długość użyteczna toru w metrach, między semaforami lub ukresami.\nSerwer sprawdza nią, czy pociąg zmieści się na torze postoju, zastępczym lub do wyprzedzania.\nPuste = długość obwodu izolowanego z symulatora, jeśli ją podaje."}},
 			{{field = "targetW24", type = "boolean", text = "W24", x = 0,
 				tip = "Jeżeli przebieg przechodzi przez ten punkt, to na semaforze wyświetlony zostanie wskaźnik W24.\nZaleca się ustawienie tego tylko na kafelkach wyjazdowych."}},
+			{{field = "parkingTrack", type = "boolean", text = "Postojowy", x = 0,
+				tip = "Tor postojowy: pociąg obiegu z długim postojem jest tu odstawiany i wraca przed odjazdem.\nWystarczy zaznaczyć jeden kafelek toru. Tor musi być punktem końcowym jazd manewrowych,\na droga manewrowa musi prowadzić na niego z peronu i z powrotem."},
+				{label = "Przew.:", x = 6, w = 3},
+				{field = "parkingCarrier", type = "string", x = 9, w = 5,
+				tip = "Przewoźnik, którego pociągi mogą tu stawać, np. KM.\nPuste: tor niczyj, dla każdego pociągu."}},
 		},
 	},
 	{
@@ -210,6 +215,8 @@ local SECTIONS = {
 
 ---The width of the pane, in units.
 UIRightPane.WIDTH = 14
+---The sections of the property list, see `SECTIONS`.
+UIRightPane.SECTIONS = SECTIONS
 
 ---Constructs the UI right pane, along the right edge of the window, in the layer of the panes of the tree of the interface of the given UI.
 ---The properties of the tiles selected are in a scrolled container, so that they fit however many there are.

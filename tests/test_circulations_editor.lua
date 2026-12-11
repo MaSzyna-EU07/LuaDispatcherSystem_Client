@@ -75,6 +75,14 @@ T.test("circulations are added, renamed and removed, and their chains show the t
 	assert(rows[1].start == "10:00" and rows[1].arrival == "10:20" and rows[1].layover == "" and not rows[1].problem)
 	assert(rows[2].start == "10:25" and rows[2].layover == "5 min" and not rows[2].problem, "a short layover is no problem")
 	assert(rows[3].start == "23:50" and rows[3].arrival == "00:10+1" and rows[3].problem, "starts at C, not at A")
+	assert(rows[3].layover == "785 min P", "long enough to be parked: " .. rows[3].layover)
+	-- The parking of the circulation: from how many minutes, 0 for never.
+	circulation.parking = 5
+	assert(TimetableEditor.getChainRows(data, circulation)[2].layover == "5 min P")
+	circulation.parking = 0
+	assert(TimetableEditor.getChainRows(data, circulation)[3].layover == "785 min", "never parked")
+	circulation.parking = nil
+	assert(TimetableEditor.getChainRows(data, circulation)[2].layover == "5 min", "30 minutes by default")
 	assert(TimetableEditor.moveInChain(circulation, 3, -1) and circulation.timetables[2] == "R3" and not TimetableEditor.moveInChain(circulation, 1, -1))
 end)
 
@@ -183,7 +191,7 @@ T.test("the tab of the circulations edits the circulation selected: its ID, its 
 	for i = 1, 7 do
 		labels[i] = (row.children[i] --[[@as GuiLabel]]).text
 	end
-	assert(table.concat(labels, "|") == "R3|||C - A|23:50|00:10+1|785 min", table.concat(labels, "|"))
+	assert(table.concat(labels, "|") == "R3|||C - A|23:50|00:10+1|785 min P", table.concat(labels, "|"))
 	assert((row.children[1] --[[@as GuiLabel]]).color, "in red: it starts at C, not at A")
 	assert(tab.problemsLabel and tab.problemsLabel.text:find("R3 zaczyna się na stacji C"), tostring(tab.problemsLabel and tab.problemsLabel.text))
 	-- Moved up, removed from the chain.
@@ -197,8 +205,33 @@ T.test("the tab of the circulations edits the circulation selected: its ID, its 
 	local first = assert(tab.chainBox:find("1"))
 	first:onDoubleClick(0, 0)
 	assert(editor.tabName == "timetables" and editor.number == "R1")
-	-- Renamed, a new one, and removed after asking.
 	editor:showTab("circulations")
+	-- The carrier, with the carriers known suggested, and the parking, empty for the default one, shown grayed.
+	local carrier = assert(tab.form:find("carrier")) --[[@as GuiTextInput]]
+	data.circulations[2] = {id = "C9", carrier = "KM", timetables = {}}
+	ui.root:setFocus(carrier)
+	ui.root:textinput("K")
+	assert(carrier.suggestions and table.concat(carrier.suggestions.items, ",") == "KM")
+	ui.root:keypressed("return")
+	assert(data.circulations[1].carrier == "KM", tostring(data.circulations[1].carrier))
+	carrier:setText("K")
+	ui.root:keypressed("backspace")
+	assert(data.circulations[1].carrier == nil, "empty: no carrier")
+	ui.root:setFocus(nil)
+	table.remove(data.circulations, 2)
+	local parking = assert(tab.form:find("parking")) --[[@as GuiTextInput]]
+	assert(parking.text == "" and parking.placeholder == "30")
+	ui.root:setFocus(parking)
+	ui.root:textinput("0")
+	assert(data.circulations[1].parking == 0)
+	ui.root:textinput("x")
+	ui.root:textinput("9")
+	assert(data.circulations[1].parking == 9 and parking.text == "09", parking.text)
+	ui.root:keypressed("backspace")
+	ui.root:keypressed("backspace")
+	assert(data.circulations[1].parking == nil and TimetableFile.encode(data):find('"parking"') == nil, "empty: the default one")
+	ui.root:setFocus(nil)
+	-- Renamed, a new one, and removed after asking.
 	local id = assert(tab.form:find("id")) --[[@as GuiTextInput]]
 	id:setText("EN57-1")
 	id:onSubmit()

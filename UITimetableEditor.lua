@@ -87,7 +87,7 @@ function UITimetableEditor:new(ui)
 	self.form = tab:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
 	self.form.transparent = true
 	---The places of the project where a circulation may start, found when the window is shown, see `TimetableEditor.getProjectPlaces()`.
-	---@type {tracks: table<string, true>, sceneryEnds: table<string, true>}?
+	---@type {tracks: table<string, true>, sceneryEnds: table<string, true>, carriers: table<string, true>?}?
 	self.places = nil
 	---The network of the stations of the project, found when the window is shown, see `StationNetwork`.
 	---@type StationNetwork?

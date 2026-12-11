@@ -422,7 +422,7 @@ TimetableEditor.CHAIN_COLUMNS = {
 	{title = "Trasa", width = 14},
 	{title = "Start", width = 3},
 	{title = "Przyjazd", width = 3},
-	{title = "Postój", width = 4},
+	{title = "Postój", width = 4, tip = "Postój przed rozkładem.\nP: dość długi, by serwer spróbował odstawić skład na tor postojowy\n(potrzebny wolny tor i co najmniej 10 minut na nim)."},
 	{title = ""},
 }
 
@@ -436,17 +436,21 @@ TimetableEditor.TRAINSET_COLUMNS = {
 }
 
 ---Returns the tracks and the ends of the scenery letting the trains in of the given project, where a circulation may start:
----the track IDs of the tiles, and the ends as `"<schematic> <exit>"`, e.g. `"Nmo E_N"`, each as the keys of a table.
+---the track IDs of the tiles, and the ends as `"<schematic> <exit>"`, e.g. `"Nmo E_N"`, each as the keys of a table; and the carriers
+---of its parking tracks.
 ---@param project Project The project.
----@return {tracks: table<string, true>, sceneryEnds: table<string, true>}
+---@return {tracks: table<string, true>, sceneryEnds: table<string, true>, carriers: table<string, true>}
 function TimetableEditor.getProjectPlaces(project)
-	local places = {tracks = {}, sceneryEnds = {}}
+	local places = {tracks = {}, sceneryEnds = {}, carriers = {}}
 	for i, entry in ipairs(project:getSchematics()) do
 		local schematic = project:getSchematic(entry.shortcut)
 		if schematic then
 			schematic:forEachTile(function(tile)
 				if tile.trackID then
 					places.tracks[tile.trackID] = true
+				end
+				if tile.parkingTrack and type(tile.parkingCarrier) == "string" then
+					places.carriers[tile.parkingCarrier] = true
 				end
 				if tile.warpID and tile.sceneryEndIn and tile.isSceneryEnd and tile:isSceneryEnd() then
 					places.sceneryEnds[entry.shortcut .. " " .. tile.warpID] = true
@@ -455,6 +459,25 @@ function TimetableEditor.getProjectPlaces(project)
 		end
 	end
 	return places
+end
+
+---Returns the carriers known in the project, as the keys of a table: of its parking tracks (see `TimetableEditor.getProjectPlaces()`)
+---and of the circulations of the given file but the given one, e.g. the one whose carrier is being entered.
+---@param file table The data of the file.
+---@param places {carriers: table<string, true>?}? The places of the project.
+---@param except table? The circulation left out.
+---@return table<string, true>
+function TimetableEditor.getCarriers(file, places, except)
+	local carriers = {}
+	for carrier, _ in pairs(places and places.carriers or {}) do
+		carriers[carrier] = true
+	end
+	for i, circulation in ipairs(type(file.circulations) == "table" and file.circulations or {}) do
+		if circulation ~= except and type(circulation.carrier) == "string" and circulation.carrier ~= "" then
+			carriers[circulation.carrier] = true
+		end
+	end
+	return carriers
 end
 
 ---Returns the circulation of the given ID, and its place in the file, or `nil` if there is none.
@@ -640,17 +663,31 @@ function TimetableEditor.formatTime(time)
 	return TimetableEditor.formatStationTime(time) .. (day > 0 and ("+" .. day) or "")
 end
 
+---Returns from how many minutes of a layover the train of the given circulation is parked: its parking, or the default one
+---(`TimetableFile.PARKING_DEFAULT`); 0 for never.
+---@param circulation table The circulation.
+---@return number
+function TimetableEditor.getParking(circulation)
+	local parking = circulation.parking
+	if type(parking) == "number" then
+		return parking
+	end
+	return TimetableFile.PARKING_DEFAULT
+end
+
 ---@alias ChainRow {number: string, line: string, name: string, route: string, start: string, arrival: string, layover: string, problem: boolean}
 
 ---Returns the rows of the chain of the timetables of the given circulation: each one with its route, its start and its arrival (see
----`TimetableFile.findTimes()`), and the layover before it, and whether something is wrong with it: it is not in the file, it starts
----elsewhere than the one before it ends, or before it arrives. A short layover is no problem, e.g. of a metro.
+---`TimetableFile.findTimes()`), and the layover before it, marked with `P` if it is long enough for the train to be parked (see
+---`TimetableEditor.getParking()`), and whether something is wrong with it: it is not in the file, it starts elsewhere than the one before
+---it ends, or before it arrives. A short layover is no problem, e.g. of a metro.
 ---@param file table The data of the file.
 ---@param circulation table The circulation.
 ---@return ChainRow[]
 function TimetableEditor.getChainRows(file, circulation)
 	local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
 	local times = TimetableFile.findTimes(file.timetables, numbers, nil)
+	local parking = TimetableEditor.getParking(circulation)
 	local rows = {}
 	for i, number in ipairs(numbers) do
 		local data = file.timetables[number]
@@ -664,7 +701,7 @@ function TimetableEditor.getChainRows(file, circulation)
 			row.start, row.arrival = TimetableEditor.formatTime(time.start), TimetableEditor.formatTime(time.arrival)
 			if before then
 				local layover = time.start:getInt() - before.arrival:getInt()
-				row.layover = string.format("%d min", math.floor(layover / 60))
+				row.layover = string.format("%d min", math.floor(layover / 60)) .. (parking > 0 and layover >= parking * 60 and " P" or "")
 				row.problem = row.problem or layover < 0
 			end
 		end

@@ -150,6 +150,20 @@ T.test("each type of a field is written to the selected tiles and shown back the
 	local box = Checkbox()
 	pane:prependValue(box, list, "f", "boolean")
 	assert(box.value == "mixed")
+	-- The parking track and its carrier, in the section of the track; an empty carrier is none.
+	local fields = {}
+	for _, section in ipairs(UIRightPane.SECTIONS) do
+		for _, row in ipairs(section.rows) do
+			for _, element in ipairs(row) do
+				if element.field then
+					fields[element.field] = section.header .. ":" .. element.type
+				end
+			end
+		end
+	end
+	assert(fields.parkingTrack == "Tor:boolean" and fields.parkingCarrier == "Tor:string")
+	pane:writeField("parkingCarrier", "string", "")
+	assert(tiles[1].parkingCarrier == nil)
 	-- Enter puts the ID as it has been written back into the input.
 	pane.schematicAutofill.value = true
 	local input = TextInput()
@@ -221,6 +235,22 @@ T.test("version 5 projects get the switch speeds swapped on load and are saved a
 	assert(saved.version == 6 and saved.stations.S.tiles["1,1"].maxSpeedMinus == 40)
 	p:deserialize(saved)
 	assert(p.schematics.S:getTile(1, 1).maxSpeedMinus == 40, "version 6 must not be migrated again")
+end)
+
+T.test("a parking track and its carrier are saved with the project, and the carriers are found for the suggestions", function()
+	local p = setmetatable({}, {__index = Project})
+	p.updateSchematicLists = function() end
+	local tiles = {["1,1"] = {id = "track-", trackID = "S_P1", parkingTrack = true, parkingCarrier = "KM"}, ["1,2"] = {id = "track-", trackID = "S_P2", parkingTrack = true}}
+	p:deserialize({version = 6, stationIndex = {"S"}, stations = {S = {name = "S", shortcut = "S", w = 1, h = 2, tiles = tiles}}})
+	local saved = p:serialize()
+	local first, second = saved.stations.S.tiles["1,1"], saved.stations.S.tiles["1,2"]
+	assert(first.parkingTrack == true and first.parkingCarrier == "KM" and second.parkingTrack == true and second.parkingCarrier == nil)
+	local TimetableEditor = require("TimetableEditor")
+	p.getSchematics = function() return {{shortcut = "S"}} end
+	p.getSchematic = function(_, shortcut) return p.schematics[shortcut] end
+	local places = TimetableEditor.getProjectPlaces(p)
+	local carriers = TimetableEditor.getCarriers({circulations = {{id = "C1", carrier = "IC"}, {id = "C2"}}}, places)
+	assert(table.concat(_Utils.tableGetSortedKeys(carriers), ",") == "IC,KM")
 end)
 
 T.test("a failed load keeps the current project name", function()

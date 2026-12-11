@@ -65,6 +65,9 @@ function TextInput:new(layout, text, onChange, onSubmit)
 	---The list of the suggestions, while it is there.
 	---@type GuiSuggestions?
 	self.suggestions = nil
+	---The text shown grayed while the field is empty, e.g. the value taken when nothing is entered; it is not the text of the field.
+	---@type string?
+	self.placeholder = nil
 	---Whether a text changed is submitted also when the field loses the focus, e.g. when another object is selected, as with Enter.
 	self.submitOnBlur = false
 	---The text submitted last, or the one the field has got the focus with, to tell whether it has changed, see `submitOnBlur`.
@@ -530,6 +533,10 @@ function TextInput:draw(root)
 			love.graphics.setColor(root.theme:getColor("selection"))
 			local x1, x2 = font:getWidth(self.text:sub(1, first)), font:getWidth(self.text:sub(1, last))
 			love.graphics.rectangle("fill", left + x1, textY, x2 - x1, font:getHeight())
+		end
+		if self.text == "" and self.placeholder then
+			love.graphics.setColor(root.theme:getColor("textDisabled"))
+			love.graphics.print(self.placeholder, math.floor(left + 0.5), textY)
 		end
 		love.graphics.setColor(root.theme:getColor(enabled and "text" or "textDisabled"))
 		love.graphics.print(self.text, math.floor(left + 0.5), textY)

@@ -127,6 +127,27 @@ function UICirculationsTab:buildForm()
 	local id = form:add(TextInput({left = 2, top = ID_Y, width = 8, height = 1}, tostring(circulation.id), nil, function(text) self:rename(text) end), "id")
 	id.tip = "ID obiegu. Zmianę zatwierdza Enter albo wyjście z pola."
 	id.submitOnBlur = true
+	-- The carrier, with the ones known suggested, and the parking: from how many minutes of a layover the train is parked.
+	form:add(Widgets.Label({left = 10, top = ID_Y, width = 5, height = 1}, "Przewoźnik"))
+	local carrier = form:add(TextInput({left = 15, top = ID_Y, width = 5, height = 1}, type(circulation.carrier) == "string" and circulation.carrier or "", function(text)
+		self:setCarrier(text)
+	end), "carrier")
+	carrier.filter = function(char) return not char:find("%s") end
+	carrier.suggest = function(text)
+		return TimetableEditor.findStations(TimetableEditor.getCarriers(self:getFile(), self.editor.places, circulation), text)
+	end
+	carrier.tip = "Przewoźnik pociągu obiegu, np. KM. Pociąg jest odstawiany na tory postojowe swojego przewoźnika\nalbo na tory niczyje. Puste: tylko na tory niczyje."
+	form:add(Widgets.Label({left = 20, top = ID_Y, width = 5, height = 1}, "Odstawiaj od"))
+	local parking = form:add(TextInput({left = 25, top = ID_Y, width = 3, height = 1}, circulation.parking ~= nil and tostring(circulation.parking) or "", function(text)
+		self:setParking(text)
+	end), "parking")
+	parking.filter = function(char) return char:find("%d") ~= nil end
+	parking.maxLength = 4
+	parking.placeholder = tostring(TimetableFile.PARKING_DEFAULT)
+	parking.tip = string.format("Od ilu minut postoju pociąg jest odstawiany na tor postojowy (puste: %d, 0: nigdy).\n"
+		.. "Potrzebny jest wolny tor postojowy na stacji i co najmniej 10 minut na nim.\n"
+		.. "Pociąg wraca 5–10 minut przed odjazdem, a 20–30 minut, gdy lokomotywa musi go objechać.", TimetableFile.PARKING_DEFAULT)
+	form:add(Widgets.Label({left = 28, top = ID_Y, width = 2, height = 1}, "min"))
 	-- Where it starts: the choice of a track or an end of the scenery, and the place, with the places of the project suggested.
 	local kind, place = TimetableEditor.getStart(circulation)
 	form:add(Widgets.Label({left = 0, top = START_Y, width = 4, height = 1}, "Początek"))
@@ -170,7 +191,9 @@ function UICirculationsTab:buildForm()
 	for i, column in ipairs(TimetableEditor.CHAIN_COLUMNS) do
 		self.columnX[i] = x
 		local layout = column.width and {left = x, top = 0, bottom = 0, width = column.width} or {left = x, top = 0, bottom = 0, right = 0}
-		titles:add(Widgets.Panel(layout, "header")):add(Widgets.Label({}, column.title))
+		local title = titles:add(Widgets.Panel(layout, "header"))
+		title:add(Widgets.Label({}, column.title))
+		title.tip = column.tip
 		x = x + (column.width or 0)
 	end
 	self.chainBox = form:add(ScrollBox({left = 0, top = CHAIN_Y, right = 0, height = ADD_Y - CHAIN_Y}), "chain")
@@ -259,6 +282,30 @@ function UICirculationsTab:rename(text)
 		return
 	end
 	self.id = _Utils.strTrim(text)
+	self.editor:onChanged()
+end
+
+---Sets the carrier of the circulation selected, or removes it for an empty text.
+---@param text string The carrier entered.
+function UICirculationsTab:setCarrier(text)
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	text = _Utils.strTrim(text)
+	circulation.carrier = text ~= "" and text or nil
+	self.editor:onChanged()
+end
+
+---Sets from how many minutes of a layover the train of the circulation selected is parked, or removes it for an empty text: the default
+---one is taken then (`TimetableFile.PARKING_DEFAULT`).
+---@param text string The minutes entered.
+function UICirculationsTab:setParking(text)
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	circulation.parking = tonumber(text)
 	self.editor:onChanged()
 end
 
