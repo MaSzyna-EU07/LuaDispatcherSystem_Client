@@ -63,8 +63,12 @@ function love.update(dt)
 	_UI:update(dt)
 	_Com:update(dt)
 
-	-- Temporary HACK because Linux: Update window size every frame
-	love.resize(love.window.getMode())
+	-- Temporary HACK because Linux: the window size is read every frame, as `love.resize` is not always called there.
+	-- The interface is placed again only when the size has changed.
+	local width, height = love.window.getMode()
+	if width ~= _WWIDTH or height ~= _WHEIGHT then
+		love.resize(width, height)
+	end
 end
 
 function love.draw()

@@ -15,8 +15,8 @@ local ScrollBox = require("gui.ScrollBox")
 ---@overload fun(editor: UITimetableEditor, container: GuiElement): UICirculationsTab
 local UICirculationsTab = Class:derive("UICirculationsTab")
 
----The width of the table of the circulations, in units.
-local LIST_WIDTH = 30
+---The width of the table of the circulations, in units, as the one of the timetables (see `UITimetableEditor`).
+local LIST_WIDTH = 28
 ---The rows of the form: the ID, the start, the trainset, the titles of the chain, its first row, the field to add a timetable, and the problems.
 local ID_Y, START_Y, TRAINSET_Y, TITLES_Y, CHAIN_Y, ADD_Y, PROBLEMS_Y = 0, 1, 2, 4, 5, 29, 30
 ---The color of a timetable of the chain with a problem, and of the problems.

@@ -23,11 +23,11 @@ local StationNetwork = require("StationNetwork")
 local UITimetableEditor = Class:derive("UITimetableEditor")
 
 ---The size of the window, in units, with its title bar and its row of the tabs.
-local WIDTH, HEIGHT = 76, 37
+local WIDTH, HEIGHT = 72, 37
 ---The tabs: their names, the texts of their buttons, and their widths in units.
 local TABS = {{name = "timetables", text = "Rozkłady"}, {name = "circulations", text = "Obiegi"}, {name = "trainsets", text = "Składy"}}
 ---The width of the table of the timetables, in units.
-local LIST_WIDTH = 30
+local LIST_WIDTH = 28
 ---The width of the form, in units.
 local FORM_WIDTH = WIDTH - LIST_WIDTH
 ---The rows of the form: the header, the titles of the columns of the stations, the first row of the stations, the hint and the problems.
@@ -41,7 +41,7 @@ local HEADER_FIELDS = {
 	{label = "Start", x = 14, labelWidth = 3, width = 5, field = "start",
 		tip = "Godzina odjazdu z pierwszej stacji, np. 09:40.\nZ +N, np. 06:10+1: N dni po pierwszym rozkładzie obiegu.\nBez dni: pierwszy dzień po przyjeździe poprzedniego rozkładu obiegu."},
 	{label = "Linia", x = 22, labelWidth = 3, width = 4, field = "line"},
-	{label = "Nazwa", x = 29, labelWidth = 3, width = 14, field = "name"},
+	{label = "Nazwa", x = 29, labelWidth = 3, width = 11, field = "name"},
 }
 ---The color of the problems.
 local PROBLEM_COLOR = {1, 0.4, 0.4}

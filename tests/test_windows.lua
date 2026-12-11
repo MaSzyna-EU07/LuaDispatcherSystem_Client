@@ -129,4 +129,27 @@ T.test("the bottom pane sends a command and shows the status and the time, and t
 	_Com, _Project = previousCom, previousProject
 end)
 
+T.test("the editor of the timetables fits in a window of 1600 by 900 pixels with the unit of 22 pixels, with its form and its stations", function()
+	local Root = require("gui.Root")
+	local UI = require("UI")
+	local UITimetableEditor = require("UITimetableEditor")
+	local previousUnit, previous = Root.BASE_UNIT, _Project
+	Root.BASE_UNIT = 22
+	_Project = {timetables = {version = 1, timetables = {R1 = {start = "10:00", stations = {{name = "A", travelTime = 0}, {name = "B", travelTime = 5}}}}, circulations = {}},
+		getSchematics = function() return {} end, markTimetablesUnsaved = function() end}
+	local ui = UI()
+	---@diagnostic disable-next-line: duplicate-set-field
+	ui.root.getFont = function() return FONT end
+	ui:resize(1600, 900)
+	local editor = UITimetableEditor(ui)
+	editor:show()
+	ui.root:updateLayout()
+	local window = editor.window
+	assert(window.w == 72 * 22 and window.x >= window.outset and window.x + window.w + window.outset <= 1600, window.x .. "+" .. window.w)
+	-- The last field of the header and the buttons of the stations within the form.
+	local name, remove = assert(editor.form:find("h_name")), assert(editor.form:find("stations/1/b4"))
+	assert(name.x + name.w <= editor.form.x + editor.form.w and remove.x + remove.w <= editor.form.x + editor.form.w)
+	Root.BASE_UNIT, _Project = previousUnit, previous
+end)
+
 T.finish()
