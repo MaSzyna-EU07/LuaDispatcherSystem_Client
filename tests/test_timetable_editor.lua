@@ -85,15 +85,13 @@ T.test("stations are added, moved and removed", function()
 	assert(#data.stations == 3 and data.stations[2].name == "Rembertów")
 end)
 
-T.test("the hints tell the stations starting with the text and the tracks of the station, and Tab completes the common start", function()
-	assert(TimetableEditor.getHint(STATIONS, {}, "name", "re") == "Stacje: Rembertów (Tab uzupełnia)")
-	assert(TimetableEditor.getHint(STATIONS, {}, "name", "Rembertów") == nil, "complete")
+T.test("the stations starting with the text are found, and the hint of a track tells the tracks of its station", function()
+	assert(table.concat(TimetableEditor.findStations(STATIONS, "re"), ",") == "Rembertów")
+	assert(table.concat(TimetableEditor.findStations(STATIONS, "W"), ",") == "Warszawa Wschodnia,Wołomin")
+	assert(#TimetableEditor.findStations(STATIONS, "") == 0, "nothing for no text")
+	assert(TimetableEditor.getHint(STATIONS, {}, "name", "re") == nil, "the name is suggested in a list instead")
 	assert(TimetableEditor.getHint(STATIONS, {name = "Warszawa Wschodnia"}, "track", "") == "Tory stacji Warszawa Wschodnia: 4, 6")
 	assert(TimetableEditor.getHint(STATIONS, {name = "Wołomin"}, "track", "") == nil, "no tracks known")
-	assert(TimetableEditor.complete(STATIONS, "wa") == "Warszawa Wschodnia")
-	local more = {["Warszawa Wschodnia"] = {}, ["Warszawa Wawer"] = {}}
-	assert(TimetableEditor.complete(more, "war") == "Warszawa W", TimetableEditor.complete(more, "war"))
-	assert(TimetableEditor.complete(more, "x") == "x")
 end)
 
 T.test("the stations of the project are the ones of the tiles and the ones behind the ends of the scenery", function()
@@ -104,82 +102,130 @@ T.test("the stations of the project are the ones of the tiles and the ones behin
 	assert(stations.A["1"] and stations.A["2"] and stations.B and not next(stations.B) and stations.C)
 end)
 
-T.test("the window edits the timetable selected: its fields, its stations, the times and the problems shown, and the project is unsaved", function()
+---Returns the window of the editor on the new interface, with the data of the given file, and its UI, with a font of 10 pixels a byte.
+local function newEditor(data, onUnsaved)
 	local UI = require("UI")
 	local UITimetableEditor = require("UITimetableEditor")
-	local font = {getWidth = function(_, text) return #text end, getHeight = function() return 10 end, getWrap = function(_, text) return #text, {text} end}
-	require("Gspot").style.font = font
-	local unsaved = 0
-	local previous = _Project
-	_Project = {timetables = file(), getSchematics = function() return {} end, markTimetablesUnsaved = function() unsaved = unsaved + 1 end}
+	_Project = {timetables = data, getSchematics = function() return {} end, markTimetablesUnsaved = onUnsaved or function() end}
 	local ui = UI()
+	---@diagnostic disable-next-line: duplicate-set-field
+	ui.root.getFont = function() return {getWidth = function(_, text) return #text * 10 end, getHeight = function() return 10 end} end
 	local editor = UITimetableEditor(ui)
 	editor:show()
+	ui.root:updateLayout()
+	return editor, ui
+end
+
+T.test("the window edits the timetable selected: its fields, its stations, the times and the problems shown, and the project is unsaved", function()
+	local unsaved = 0
+	local previous = _Project
+	local editor, ui = newEditor(file(), function() unsaved = unsaved + 1 end)
+	local form = editor.form
 	assert(editor.number == "R1", "the first one selected")
-	assert(ui.elements["tt/list/R1"] and ui.elements["tt/list/R2"], "the list")
-	local arrival = assert(ui.elements["tt/form/stations/2_arrival"])
-	assert(arrival.label == "10:09", tostring(arrival.label))
+	assert(editor.table.list.rows:find("R1") and editor.table.list.rows:find("R2"), "the table")
+	local arrival = assert(form:find("stations/2/arrival")) --[[@as GuiLabel]]
+	assert(arrival.text == "10:09", tostring(arrival.text))
 	-- Typing a start moves the times.
-	local start = ui.elements["tt/form/h_start"] --[[@as table]]
-	start.value, start.cursor = "10:0", 4
-	start:textinput("5")
-	assert(_Project.timetables.timetables.R1.start == "10:05" and arrival.label == "10:14" and unsaved == 1, arrival.label)
+	local start = assert(form:find("h_start")) --[[@as GuiTextInput]]
+	start:onKeyPressed("backspace", {})
+	start:onTextInput("5")
+	assert(_Project.timetables.timetables.R1.start == "10:05" and arrival.text == "10:14" and unsaved == 2, arrival.text)
 	-- A track which the station has not is told.
 	editor.stations = STATIONS
-	local track = ui.elements["tt/form/stations/2_track"] --[[@as table]]
-	track.value, track.cursor = "", 0
-	track:textinput("9")
-	assert(editor.problemsLabel and editor.problemsLabel.label == "Rozkład R1: stacja Rembertów nie ma toru 9", tostring(editor.problemsLabel and editor.problemsLabel.label))
-	-- Tab completes the name of a station.
-	local name = ui.elements["tt/form/stations/3_name"] --[[@as table]]
-	name.value, name.cursor = "Sul", 3
-	name:keypress("backspace")
-	name:keypress("tab")
-	assert(name.value == "Sulejówek" and _Project.timetables.timetables.R1.stations[3].name == "Sulejówek", name.value)
-	-- A station added after the first one.
-	local add = ui.elements["tt/form/stations/1_b1"] --[[@as table]]
-	add:click()
-	assert(#_Project.timetables.timetables.R1.stations == 4 and ui.elements["tt/form/stations/4_name"], "a row more")
+	local track = assert(form:find("stations/2/track")) --[[@as GuiTextInput]]
+	track:setText("")
+	track:onTextInput("9")
+	assert(editor.problemsLabel and editor.problemsLabel.text == "Rozkład R1: stacja Rembertów nie ma toru 9", tostring(editor.problemsLabel and editor.problemsLabel.text))
+	-- The name of a station is suggested in a list under its field: the arrows and Enter put it in.
+	local more = {["Warszawa Wschodnia"] = {}, ["Warszawa Wawer"] = {}, ["Warszawa Rembertów"] = {}}
+	editor.stations = more
+	local name = assert(form:find("stations/3/name")) --[[@as GuiTextInput]]
+	name:setText("")
+	ui.root:setFocus(name)
+	ui.root:textinput("w")
+	local suggestions = assert(name.suggestions)
+	assert(suggestions.visible and table.concat(suggestions.items, ",") == "Warszawa Rembertów,Warszawa Wawer,Warszawa Wschodnia")
+	ui.root:keypressed("down")
+	ui.root:keypressed("return")
+	assert(name.text == "Warszawa Wawer" and _Project.timetables.timetables.R1.stations[3].name == "Warszawa Wawer" and not suggestions.visible, name.text)
+	-- Escape closes the list, and the field keeps the focus; Tab goes on to the next field.
+	ui.root:keypressed("backspace")
+	assert(suggestions.visible)
+	ui.root:keypressed("escape")
+	assert(not suggestions.visible and ui.root.focus == name)
+	ui.root:keypressed("tab")
+	assert(ui.root.focus == form:find("stations/3/track"), "the next field")
+	assert(name.suggestions == nil and suggestions.parent == nil, "the list is gone with the focus")
+	-- A click on a suggestion puts it in, without taking the focus from the field.
+	ui.root:setFocus(name)
+	name:setText("Warszawa")
+	ui.root:textinput(" ")
+	suggestions = assert(name.suggestions)
+	ui.root:updateLayout()
+	assert(suggestions.y == name.y + name.h and suggestions.x == name.x, "under the field")
+	ui.root:mousepressed(suggestions.x + 5, suggestions.y + 25, 1)
+	assert(ui.root.focus == name)
+	ui.root:mousereleased(suggestions.x + 5, suggestions.y + 25, 1)
+	assert(name.text == "Warszawa Wawer", name.text)
+	editor.stations = STATIONS
+	-- A station added after the first one: its name gets the focus.
+	local add = assert(form:find("stations/1/b1"))
+	local icons = {}
+	for j = 1, 4 do
+		local button = assert(form:find("stations/1/b" .. j)) --[[@as GuiButton]]
+		icons[j] = button.icon .. "/" .. tostring(button.fallbackText)
+	end
+	assert(table.concat(icons, ",") == "add/+,move_up/^,move_down/v,remove/x", table.concat(icons, ","))
+	ui.root:mousepressed(add.x + 2, add.y + 2, 1)
+	ui.root:mousereleased(add.x + 2, add.y + 2, 1)
+	assert(#_Project.timetables.timetables.R1.stations == 4 and form:find("stations/4/name"), "a row more")
+	assert(ui.root.focus == form:find("stations/2/name"), "the new station")
 	-- Renamed with Enter.
-	local number = ui.elements["tt/form/h_number"] --[[@as table]]
-	number.value = "ROJ1"
-	number:done()
-	assert(editor.number == "ROJ1" and _Project.timetables.timetables.ROJ1 and ui.elements["tt/list/ROJ1"])
-	assert(_Project.timetables.circulations[1].timetables[1] == "ROJ1")
+	local number = assert(form:find("h_number")) --[[@as GuiTextInput]]
+	number:setText("ROJ1")
+	number:onSubmit()
+	assert(editor.number == "ROJ1" and _Project.timetables.timetables.ROJ1 and editor.table.list.rows:find("ROJ1"))
+	assert(_Project.timetables.circulations[1].timetables[1] == "ROJ1" and editor.table.list.selected == "ROJ1")
+	-- A number taken is told, and the field shows the number again.
+	T.notifications = {}
+	number:setText("R2")
+	number:onSubmit()
+	assert(T.notifications[1] == "Rozkład R2 już istnieje." and number.text == "ROJ1")
 	-- A new one.
 	editor:addTimetable()
-	assert(editor.number == "NOWY" and ui.elements["tt/form/stations/2_name"])
+	assert(editor.number == "NOWY" and form:find("stations/2/name"))
 	_Project = previous
 end)
 
-T.test("clicking an entry of the list again rebuilds the form without removing other elements, and the starts are shown the same way", function()
-	local UI = require("UI")
-	local UITimetableEditor = require("UITimetableEditor")
-	local gui = require("Gspot")
-	local font = {getWidth = function(_, text) return #text end, getHeight = function() return 10 end, getWrap = function(_, text) return #text, {text} end}
-	gui.style.font = font
+T.test("a timetable selected in the table shows its form, the stations stay scrolled when changed, and the starts are shown the same way", function()
 	local previous = _Project
 	local data = file()
 	data.timetables.R1.start = "9:40"
-	_Project = {timetables = data, getSchematics = function() return {} end, markTimetablesUnsaved = function() end}
-	local ui = UI()
-	local editor = UITimetableEditor(ui)
-	editor:show()
-	local count = #gui.elements
-	local entry = ui.elements["tt/list/R1"] --[[@as table]]
-	for i = 1, 3 do
-		entry:click()
-		assert(#gui.elements == count, string.format("click %d: %d elements, not %d", i, #gui.elements, count))
+	for i = 1, 30 do
+		table.insert(data.timetables.R2.stations, {name = "S" .. i, travelTime = 1})
 	end
-	for id, element in pairs(ui.elements) do
-		assert(gui.getindex(gui.elements, element), "removed from the GUI: " .. id)
-	end
+	local editor, ui = newEditor(data)
 	assert(TimetableEditor.getTimetableLines(data, nil)[1].cells[3] == "09:40")
-	local start = ui.elements["tt/form/h_start"] --[[@as table]]
-	assert(start.value == "09:40")
-	start.value, start.cursor = "9:4", 3
-	start:textinput("5")
+	local start = assert(editor.form:find("h_start")) --[[@as GuiTextInput]]
+	assert(start.text == "09:40")
+	start:setText("9:4")
+	start:onTextInput("5")
 	assert(data.timetables.R1.start == "09:45", data.timetables.R1.start)
+	-- Selected by a click on its row.
+	ui.root:updateLayout()
+	local row = assert(editor.table.list.rows:find("R2"))
+	ui.root:mousepressed(row.x + 5, row.y + 5, 1)
+	ui.root:mousereleased(row.x + 5, row.y + 5, 1)
+	assert(editor.number == "R2" and editor.form:find("stations/32/name"))
+	ui.root:updateLayout()
+	local box = assert(editor.stationBox)
+	box:setScroll(100)
+	ui.root:updateLayout()
+	local remove = assert(editor.form:find("stations/10/b4"))
+	ui.root:mousepressed(remove.x + 2, remove.y + 2, 1)
+	ui.root:mousereleased(remove.x + 2, remove.y + 2, 1)
+	ui.root:updateLayout()
+	assert(#data.timetables.R2.stations == 31 and editor.stationBox and editor.stationBox.scroll == 100, "still scrolled")
 	_Project = previous
 end)
 

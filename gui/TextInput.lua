@@ -1,4 +1,5 @@
 local Element = require("gui.Element")
+local Suggestions = require("gui.Suggestions")
 
 ---A field of one line of text: the cursor and the selection moved with the mouse and the keys (Shift, Ctrl for words, Home, End, Ctrl+A),
 ---the clipboard (Ctrl+C, Ctrl+X, Ctrl+V), undoing (Ctrl+Z) and redoing (Ctrl+Y, Ctrl+Shift+Z), and a text longer than the field scrolled
@@ -58,6 +59,49 @@ function TextInput:new(layout, text, onChange, onSubmit)
 	self.selecting = false
 	---The key repeat of LÖVE before this field has got the focus, set back when it loses it.
 	self.previousKeyRepeat = false
+	---Returns the suggestions for the given text, shown in a list under the field while it has the focus (see `GuiSuggestions`), if any.
+	---@type (fun(text: string): string[])?
+	self.suggest = nil
+	---The list of the suggestions, while it is there.
+	---@type GuiSuggestions?
+	self.suggestions = nil
+end
+
+---Shows the suggestions for the text (see `suggest`) under the field, on top of the other windows, or none: also when the only one
+---is the text itself.
+function TextInput:updateSuggestions()
+	local root = self:getRoot()
+	local items = self.suggest and root and root.focus == self and self.suggest(self.text) or {}
+	if #items == 1 and items[1] == self.text then
+		items = {}
+	end
+	if #items == 0 then
+		if self.suggestions then
+			self.suggestions:close()
+		end
+		return
+	end
+	if not root then
+		return
+	end
+	if not self.suggestions then
+		self.suggestions = Suggestions(self)
+	end
+	-- On top of everything, also of a window shown later.
+	root.windows:add(self.suggestions, "suggestions")
+	self.suggestions:setItems(items)
+end
+
+---Puts the suggestion selected in the field, as typed, and closes the list.
+function TextInput:acceptSuggestion()
+	local suggestions = self.suggestions
+	local text = suggestions and suggestions:getSelected()
+	if not suggestions or not text then
+		return
+	end
+	suggestions:close()
+	self:edit(text, #text)
+	suggestions:close()
 end
 
 ---Sets the text, as the program does: without calling `onChange`, without undoing, and not mixed.
@@ -193,6 +237,7 @@ function TextInput:edit(text, cursor)
 	if self.changeAction then
 		self.changeAction(text)
 	end
+	self:updateSuggestions()
 end
 
 ---Puts the given text in place of the selection, or at the cursor; in place of all text of a mixed field. The characters not let in
@@ -276,6 +321,23 @@ end
 function TextInput:onKeyPressed(key, modifiers)
 	local ctrl, shift = modifiers.ctrl, modifiers.shift
 	local text = self.text
+	local suggestions = self.suggestions
+	if suggestions and suggestions.visible then
+		-- The list of the suggestions takes the arrows, Enter and Escape.
+		if key == "down" or key == "up" then
+			suggestions:move(key == "down" and 1 or -1)
+			return true
+		elseif key == "pagedown" or key == "pageup" then
+			suggestions:move((key == "pagedown" and 1 or -1) * Suggestions.MAX_ROWS)
+			return true
+		elseif key == "return" or key == "kpenter" then
+			self:acceptSuggestion()
+			return true
+		elseif key == "escape" then
+			suggestions:close()
+			return true
+		end
+	end
 	if key == "left" then
 		self:moveCursor((ctrl and TextInput.previousWord or TextInput.previousChar)(text, self.cursor), shift)
 	elseif key == "right" then
@@ -329,12 +391,17 @@ function TextInput:onFocus()
 	local success, repeating = pcall(love.keyboard.hasKeyRepeat)
 	self.previousKeyRepeat = success and repeating == true
 	pcall(love.keyboard.setKeyRepeat, true)
+	self:updateSuggestions()
 end
 
 function TextInput:onBlur()
 	self.anchor = nil
 	self.selecting = false
 	pcall(love.keyboard.setKeyRepeat, self.previousKeyRepeat)
+	if self.suggestions then
+		self.suggestions:remove()
+		self.suggestions = nil
+	end
 end
 
 ---Returns the margin of the text within the field, in pixels.
@@ -428,6 +495,9 @@ end
 function TextInput:draw(root)
 	local focused = root.focus == self
 	local enabled = self:isEnabled()
+	if self.suggestions and self.suggestions.visible then
+		self.suggestions:place()
+	end
 	root.theme:drawSlice(focused and {"input_focus", "input"} or {"input"}, self.x, self.y, self.w, self.h, root:getPixelScale())
 	local font = root:getFont()
 	local margin = self:getMargin(root)

@@ -82,14 +82,14 @@ T.test("the statuses are colored: blue for the routes set, yellow for waiting fo
 end)
 
 T.test("a line too long for the window is cut at a whole character, with an ellipsis", function()
-	local UITrainList = require("UITrainList")
+	local Widgets = require("gui.Widgets")
 	-- Each byte takes 1 pixel: "ó" takes 2, and "…" takes 3.
 	local font = {getWidth = function(_, text) return #text end}
-	assert(select(2, UITrainList.fitText("Rembertów", font, 10)) == false, "it fits")
-	local text, cut = UITrainList.fitText("Rembertów", font, 9)
+	assert(select(2, Widgets.fitText("Rembertów", font, 10)) == false, "it fits")
+	local text, cut = Widgets.fitText("Rembertów", font, 9)
 	assert(cut and text == "Rember…", text)
 	-- "ó" goes whole, not only its last byte.
-	text = UITrainList.fitText("Rembertów, tor 4", font, 11)
+	text = Widgets.fitText("Rembertów, tor 4", font, 11)
 	assert(text == "Rembert…", text)
 end)
 

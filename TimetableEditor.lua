@@ -321,25 +321,15 @@ function TimetableEditor.findStations(stations, text)
 	return found
 end
 
----Returns the hint for the input box of the given column of a station: the stations of the project starting with its text, or the tracks
----of its station, or `nil` if there is none.
+---Returns the hint for the input box of the given column of a station: the tracks of its station, or `nil` if there is none. The stations
+---of the project starting with the text of the name are suggested in a list under its field instead, see `TimetableEditor.findStations()`.
 ---@param stations table<string, table<string, true>> The stations of the project.
 ---@param station table The station.
 ---@param field string The field edited.
 ---@param text string The text of the input box.
 ---@return string?
 function TimetableEditor.getHint(stations, station, field, text)
-	if field == "name" then
-		local found = TimetableEditor.findStations(stations, text)
-		if #found == 0 or (#found == 1 and found[1] == text) then
-			return nil
-		end
-		local shown = {}
-		for i = 1, math.min(#found, 6) do
-			shown[i] = found[i]
-		end
-		return string.format("Stacje: %s%s (Tab uzupełnia)", table.concat(shown, ", "), #found > 6 and ", …" or "")
-	elseif field == "track" then
+	if field == "track" then
 		local tracks = station.name and stations[station.name]
 		if not tracks or not next(tracks) then
 			return nil
@@ -355,31 +345,6 @@ function TimetableEditor.getHint(stations, station, field, text)
 		return string.format("Tory stacji %s: %s", station.name, table.concat(list, ", "))
 	end
 	return nil
-end
-
----Returns the text the input box of a station name is completed with by Tab: the longest start common to the stations of the project starting
----with its text, or the text itself if there is none.
----@param stations table<string, table<string, true>> The stations of the project.
----@param text string The text of the input box.
----@return string
-function TimetableEditor.complete(stations, text)
-	local found = TimetableEditor.findStations(stations, text)
-	if #found == 0 then
-		return text
-	end
-	local common = found[1]
-	for i = 2, #found do
-		local j = 0
-		while j < #common and j < #found[i] and common:sub(j + 1, j + 1):lower() == found[i]:sub(j + 1, j + 1):lower() do
-			j = j + 1
-		end
-		common = common:sub(1, j)
-	end
-	-- Not cut within a character of UTF-8.
-	while #common > 0 and common:byte(#common) >= 0x80 and #common < #found[1] and found[1]:byte(#common + 1) >= 0x80 and found[1]:byte(#common + 1) < 0xC0 do
-		common = common:sub(1, -2)
-	end
-	return #common >= #text and common or text
 end
 
 return TimetableEditor

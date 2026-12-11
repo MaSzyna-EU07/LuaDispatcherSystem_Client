@@ -214,6 +214,22 @@
 		}
 	},
 	"icons": {
+		"add": {
+			"file": "add.png",
+			"description": "A button which adds something, e.g. a station of a timetable after this one."
+		},
+		"move_up": {
+			"file": "move_up.png",
+			"description": "A button which moves something up, e.g. a station of a timetable."
+		},
+		"move_down": {
+			"file": "move_down.png",
+			"description": "A button which moves something down, e.g. a station of a timetable."
+		},
+		"remove": {
+			"file": "remove.png",
+			"description": "A button which removes something, e.g. a station of a timetable."
+		},
 		"sort_ascending": {
 			"file": "sort_ascending.png",
 			"description": "The arrow at the title of the column a table is sorted by, from the smallest."

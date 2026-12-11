@@ -65,7 +65,8 @@ function Widgets.drawText(root, text, x, y, w, h, align)
 	return cut
 end
 
----A text. The mouse goes through it, to the element below. A text which does not fit is cut with `…`, and shown whole as the tip.
+---A text, or several lines of it, each in a row of a unit from the top. The mouse goes through it, to the element below. A text which does not fit
+---is cut with `…`, and shown whole as the tip.
 ---@class GuiLabel : GuiElement
 ---@overload fun(layout: GuiLayout?, text: string?, align: ("left"|"center")?): GuiLabel
 local Label = Element:derive("GuiLabel")
@@ -96,15 +97,30 @@ end
 ---@param root GuiRoot
 function Label:draw(root)
 	love.graphics.setColor(self.color or root.theme:getColor("text"))
-	local cut = Widgets.drawText(root, self.text, self.x, self.y, self.w, self.h, self.align)
+	local cut = false
+	if self.text:find("\n") then
+		-- Several lines, from the top, each in a row of a unit, as many as fit.
+		local row = 0
+		for line in (self.text .. "\n"):gmatch("([^\n]*)\n") do
+			if (row + 1) * root.unit > self.h then
+				cut = true
+				break
+			end
+			cut = Widgets.drawText(root, line, self.x, self.y + row * root.unit, self.w, root.unit, self.align) or cut
+			row = row + 1
+		end
+	else
+		cut = Widgets.drawText(root, self.text, self.x, self.y, self.w, self.h, self.align)
+	end
 	self.tip = cut and self.text or self.ownTip
 	-- Over a cut text the mouse stops, so that its tip can be shown.
 	self.transparent = not self.tip
 end
 
 ---Returns where the icon and the text of a button are drawn in its rectangle: the icon, of the given size, on the left of the text, both centered
----together, with a space between them; the icon alone, or the text alone, centered. The icon is made smaller if it is higher than the rectangle
----without its margins. Returns the position and the size of the icon, if any, and the left edge and the width of the place of the text.
+---together, with the margin of the text between them; the icon alone, or the text alone, centered. The icon is made smaller only if it does not
+---fit in the rectangle without the given inset. Returns the position and the size of the icon, if any, and the left edge and the width
+---of the place of the text.
 ---@param x number The rectangle.
 ---@param y number
 ---@param w number
@@ -112,16 +128,24 @@ end
 ---@param iconW number? The size of the icon, if any.
 ---@param iconH number?
 ---@param textW number The width of the text, 0 for none.
----@param margin number The margin within the rectangle, and the space between the icon and the text.
+---@param margin number The margin of the text within the rectangle, and the space between the icon and the text.
+---@param inset number The space kept around the icon within the rectangle.
 ---@return {x: number, y: number, w: number, h: number}?, number, number
-function Widgets.placeIconAndText(x, y, w, h, iconW, iconH, textW, margin)
+function Widgets.placeIconAndText(x, y, w, h, iconW, iconH, textW, margin, inset)
 	if not iconW or not iconH then
 		return nil, x, w
 	end
-	local fit = math.min(1, (h - margin * 2) / iconH)
+	-- Smaller only if it does not fit within the small inset of the icon, not within the margins of the text.
+	local fit = math.min(1, (h - inset * 2) / iconH)
+	if textW == 0 then
+		fit = math.min(fit, (w - inset * 2) / iconW)
+	end
 	local iw, ih = math.floor(iconW * fit + 0.5), math.floor(iconH * fit + 0.5)
 	local total = textW > 0 and iw + margin + textW or iw
-	local left = math.max(x + margin, math.floor(x + (w - total) / 2 + 0.5))
+	local left = math.floor(x + (w - total) / 2 + 0.5)
+	if textW > 0 then
+		left = math.max(x + margin, left)
+	end
 	local icon = {x = left, y = math.floor(y + (h - ih) / 2 + 0.5), w = iw, h = ih}
 	local textX = left + iw + margin
 	return icon, textX, math.max(x + w - margin - textX, 0)
@@ -225,7 +249,7 @@ function Button:draw(root)
 	if image then
 		iconW, iconH = image:getWidth() * pixelScale, image:getHeight() * pixelScale
 	end
-	local icon, textX, textWidth = Widgets.placeIconAndText(self.x, self.y, self.w, self.h, iconW, iconH, textW, margin)
+	local icon, textX, textWidth = Widgets.placeIconAndText(self.x, self.y, self.w, self.h, iconW, iconH, textW, margin, pixelScale)
 	if image and icon then
 		-- The icon of a disabled button is dimmed.
 		love.graphics.setColor(1, 1, 1, enabled and 1 or 0.4)

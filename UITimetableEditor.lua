@@ -1,29 +1,33 @@
 local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local TimetableEditor = require("TimetableEditor")
-local UITrainList = require("UITrainList")
+local Element = require("gui.Element")
+local Widgets = require("gui.Widgets")
+local Window = require("gui.Window")
+local Table = require("gui.Table")
+local TextInput = require("gui.TextInput")
+local ScrollBox = require("gui.ScrollBox")
 
----The window of the editor of the timetables of the project (see `Project.timetables`): the list of the timetables on the left, and the form
+---The window of the editor of the timetables of the project (see `Project.timetables`): the table of the timetables on the left, and the form
 ---of the timetable selected on the right: its header, the table of its stations with the arrivals and departures found as the server finds them,
----a hint for the input box being edited, e.g. the stations of the project, and what is wrong with the timetable. Each change is written
----to the data of the project at once, and saved with the project (see `Project:save()`).
+---a hint for the field being edited, e.g. the stations of the project, and what is wrong with the timetable. Each change is written
+---to the data of the project at once, and saved with the project (see `Project:save()`). Tab goes through the fields in their order,
+---and the field of the name of a station suggests the stations of the project starting with its text, in a list under it.
 ---@class UITimetableEditor : Class
 ---@overload fun(ui: UI): UITimetableEditor
 local UITimetableEditor = Class:derive("UITimetableEditor")
 
----The ID of the window.
-local ID = "tt"
----The size of the window, in tiles.
+---The size of the window, in units.
 local WIDTH, HEIGHT = 76, 36
----The width of the list of the timetables, in tiles, with its scroll bar.
+---The width of the table of the timetables, in units.
 local LIST_WIDTH = 30
----The width of the form, in tiles.
+---The width of the form, in units.
 local FORM_WIDTH = WIDTH - LIST_WIDTH
 ---The rows of the form: the header, the titles of the columns of the stations, the first row of the stations, the hint and the problems.
 local HEADER_Y, TITLES_Y, STATIONS_Y, HINT_Y, PROBLEMS_Y = 0, 2, 3, 28, 29
 ---The number of rows of the table of the stations.
 local STATIONS_HEIGHT = HINT_Y - STATIONS_Y - 1
----The fields of the header of a timetable: the label, its input box, and the field it edits.
+---The fields of the header of a timetable: the label, its field, and the field of the timetable it edits (none for the number).
 local HEADER_FIELDS = {
 	{label = "Numer", x = 0, labelWidth = 3, width = 6},
 	{label = "Kat.", x = 9, labelWidth = 2, width = 3, field = "category"},
@@ -35,27 +39,27 @@ local HEADER_FIELDS = {
 ---The color of the problems.
 local PROBLEM_COLOR = {1, 0.4, 0.4}
 
----Constructs the window.
+---Constructs the window, hidden, in the layer of the windows of the tree of the interface of the given UI.
 ---@param ui UI UI which owns this window.
 function UITimetableEditor:new(ui)
 	self.ui = ui
-	self.window = self.ui:createCenteredWindow(ID, "Rozkłady jazdy", WIDTH, HEIGHT)
-	local add = self.ui:addButton(ID, nil, "Nowy", 0, 1, 4, 1, self, self.addTimetable)
+	self.window = ui.root.windows:add(Window("Rozkłady jazdy", WIDTH, HEIGHT), "timetables")
+	self.window.visible = false
+	local content = self.window.content
+	local add = content:add(Widgets.Button({left = 0, top = 0, width = 4, height = 1}, "Nowy", function() self:addTimetable() end), "add")
 	add.tip = "Dodaj nowy rozkład."
-	local copy = self.ui:addButton(ID, nil, "Kopiuj", 4, 1, 4, 1, self, self.copyTimetable)
+	local copy = content:add(Widgets.Button({left = 4, top = 0, width = 4, height = 1}, "Kopiuj", function() self:copyTimetable() end), "copy")
 	copy.tip = "Dodaj kopię zaznaczonego rozkładu."
-	local remove = self.ui:addButton(ID, nil, "Usuń", 8, 1, 4, 1, self, self.removeTimetable)
+	local remove = content:add(Widgets.Button({left = 8, top = 0, width = 4, height = 1}, "Usuń", function() self:removeTimetable() end), "remove")
 	remove.tip = "Usuń zaznaczony rozkład, także z jego obiegu."
-	self.countLabel = self.ui:addLabel(ID, nil, "", 13, 1, LIST_WIDTH - 13, 1)
-	-- The list of the timetables, with the titles of its columns.
-	self.listSpans = UITrainList.getColumnSpans(TimetableEditor.TIMETABLE_COLUMNS, LIST_WIDTH - 1)
-	local header = self.ui:addPane(ID, nil, nil, 0, 2, LIST_WIDTH, 1)
-	header.style.bg = self.ui.accentColor
+	self.countLabel = content:add(Widgets.Label({left = 13, top = 0, width = LIST_WIDTH - 13, height = 1}), "count")
+	local columns = {}
 	for i, column in ipairs(TimetableEditor.TIMETABLE_COLUMNS) do
-		self.ui:addLabel(ID, nil, column.title, self.listSpans[i].x, 2, self.listSpans[i].width, 1)
+		columns[i] = {title = column.title, width = column.width}
 	end
-	self.list = self.ui:addComboBox(ID, "list", 0, 3, LIST_WIDTH, HEIGHT - 3)
-	self.form = self.ui:addPane(ID, "form", nil, LIST_WIDTH, 1, FORM_WIDTH, HEIGHT - 1)
+	self.table = content:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end), "list")
+	self.form = content:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
+	self.form.transparent = true
 	---The number of the timetable selected, or `nil` if there is none.
 	---@type string?
 	self.number = nil
@@ -63,15 +67,17 @@ function UITimetableEditor:new(ui)
 	---@type table<string, table<string, true>>
 	self.stations = {}
 	---The labels of the arrival and the departure at each station.
-	---@type {arrival: Gspot.text, departure: Gspot.text}[]
+	---@type {arrival: GuiLabel, departure: GuiLabel}[]
 	self.timeLabels = {}
-	---The lines of the list shown, joined, to tell whether the list has to be built again.
+	---The lines of the table shown, joined, to tell whether the table has to be built again.
 	self.shownList = nil
-	---The labels of the hint and the problems of the form, once it has been built.
-	---@type Gspot.text?
+	---The labels of the hint and the problems of the form, and the container of the stations, once the form has been built.
+	---@type GuiLabel?
 	self.hintLabel = nil
-	---@type Gspot.text?
+	---@type GuiLabel?
 	self.problemsLabel = nil
+	---@type GuiScrollBox?
+	self.stationBox = nil
 end
 
 ---Returns the data of the file of the timetables of the project, see `TimetableEditor.getFile()`.
@@ -86,11 +92,9 @@ function UITimetableEditor:getTimetable()
 	return self.number and self:getFile().timetables[self.number]
 end
 
----Shows this window, with the timetables of the project as they are now.
+---Shows this window on top, with the timetables of the project as they are now.
 function UITimetableEditor:show()
 	self.window:show()
-	self.window:setlevel()
-	self.list.scrollh:hide()
 	self.stations = TimetableEditor.getStations(_Project)
 	if not self:getTimetable() then
 		self.number = _Utils.tableGetSortedKeys(self:getFile().timetables)[1]
@@ -108,48 +112,35 @@ end
 ---Returns whether this window is shown.
 ---@return boolean
 function UITimetableEditor:isShown()
-	return self.window.display == true
+	return self.window.visible
 end
 
----Tells the project that its timetables have changed, and shows what follows from the change: the list, the times and the problems.
+---Tells the project that its timetables have changed, and shows what follows from the change: the table, the times and the problems.
 function UITimetableEditor:onChanged()
 	_Project:markTimetablesUnsaved()
 	self:refreshList()
 	self:refreshDerived()
 end
 
----Builds the list of the timetables again if its lines have changed, with the timetable selected marked.
+---Builds the table of the timetables again if its lines have changed, with the timetable selected marked.
 function UITimetableEditor:refreshList()
 	local file = self:getFile()
 	local lines = TimetableEditor.getTimetableLines(file, self.stations)
-	local texts = {tostring(self.number)}
+	local texts = {}
 	for i, line in ipairs(lines) do
-		texts[i + 1] = line.text .. (line.color and "!" or "")
+		texts[i] = line.text .. (line.color and "!" or "")
 	end
 	local joined = table.concat(texts, "\n")
-	self.countLabel.label = string.format("Rozkładów: %d, obiegów: %d", #lines, #file.circulations)
-	if joined == self.shownList then
-		return
-	end
-	self.shownList = joined
-	local listID = ID .. "/list"
-	self.ui:removeElementChildren(listID)
-	for i, line in ipairs(lines) do
-		local entry = self.ui:addEntry(listID, line.timetableID, line.text, 0, i - 1, LIST_WIDTH - 1, 1, self, self.onTimetableClicked) --[[@as UITrainListEntry]]
-		entry.fullText, entry.lineColor, entry.cells = line.text, line.color, line.cells
-		entry.spans = {}
-		for j, span in ipairs(self.listSpans) do
-			entry.spans[j] = {x = span.x * self.ui.U, width = span.width * self.ui.U}
+	self.countLabel:setText(string.format("Rozkładów: %d, obiegów: %d", #lines, #file.circulations))
+	if joined ~= self.shownList then
+		self.shownList = joined
+		local items = {}
+		for i, line in ipairs(lines) do
+			items[i] = {id = line.timetableID, text = line.text, cells = line.cells, color = line.color}
 		end
-		entry.draw = UITrainList.drawLine
+		self.table:setItems(items)
 	end
-	self.list.value = self.number
-end
-
----Selects the timetable of the given entry of the list.
----@param entry Gspot.option The entry.
-function UITimetableEditor:onTimetableClicked(entry)
-	self:select(tostring(entry.value))
+	self.table.list.selected = self.number
 end
 
 ---Selects the given timetable, and shows its form.
@@ -157,159 +148,155 @@ end
 function UITimetableEditor:select(number)
 	self.ui:unfocus()
 	self.number = number
-	self.list.value = number
+	self.table.list.selected = number
 	self:buildForm()
 end
 
----Builds the form of the timetable selected again: its header, its stations, the hint and the problems.
-function UITimetableEditor:buildForm()
-	local formID = ID .. "/form"
-	-- All the elements of the form, also the ones without IDs, e.g. the labels, which `UI:removeElementChildren()` does not know.
-	for i = #self.form.children, 1, -1 do
-		self.ui:removeElement(self.form.children[i])
-	end
-	self.ui:removeElementChildren(formID)
+---Builds the form of the timetable selected again: its header, its stations, the hint and the problems. The stations stay scrolled as they were.
+---@param focusStation integer? The station whose name gets the focus, e.g. one just added.
+function UITimetableEditor:buildForm(focusStation)
+	local scroll = self.stationBox and self.stationBox.scroll or 0
+	self.form:clear()
 	self.timeLabels = {}
-	self.hintLabel, self.problemsLabel = nil, nil
+	self.hintLabel, self.problemsLabel, self.stationBox = nil, nil, nil
 	local data = self:getTimetable()
 	if not data then
-		self.ui:addLabel(formID, "empty", "Brak rozkładów. Dodaj nowy przyciskiem „Nowy”.", 1, HEADER_Y, FORM_WIDTH - 2, 1)
+		self.form:add(Widgets.Label({left = 1, top = HEADER_Y, width = FORM_WIDTH - 2, height = 1}, "Brak rozkładów. Dodaj nowy przyciskiem „Nowy”."), "empty")
 		return
 	end
 	for i, field in ipairs(HEADER_FIELDS) do
-		local label = self.ui:addLabel(formID, nil, field.label, field.x, HEADER_Y, field.labelWidth, 1)
-		label.tip = field.tip
+		local label = self.form:add(Widgets.Label({left = field.x, top = HEADER_Y, width = field.labelWidth, height = 1}, field.label))
+		label.ownTip = field.tip
+		local layout = {left = field.x + field.labelWidth, top = HEADER_Y, width = field.width, height = 1}
 		local input
 		if field.field then
-			input = self.ui:addInput(formID, "h_" .. field.field, field.x + field.labelWidth, HEADER_Y, field.width, 1, self, function(editor, this)
-				TimetableEditor.setField(data, field.field, this.value)
-				editor:onChanged()
-			end)
-			input.value = TimetableEditor.getFieldText(data[field.field], field.field)
+			input = self.form:add(TextInput(layout, TimetableEditor.getFieldText(data[field.field], field.field), function(text)
+				TimetableEditor.setField(data, field.field, text)
+				self:onChanged()
+			end), "h_" .. field.field)
+			input.tip = field.tip
 		else
-			input = self.ui:addInput(formID, "h_number", field.x + field.labelWidth, HEADER_Y, field.width, 1, self, nil, self.renameTimetable)
-			input.value = self.number
+			input = self.form:add(TextInput(layout, self.number, nil, function(text) self:renameTimetable(text) end), "h_number")
 			input.tip = "Numer rozkładu. Zmianę zatwierdza Enter."
 		end
-		input.tip = input.tip or field.tip
-		input.cursor = #input.value
 	end
 	self:buildStations(data)
-	local add = self.ui:addButton(formID, nil, "Dodaj stację", 0, HINT_Y - 1, 6, 1, self, function(editor)
+	if self.stationBox then
+		self.stationBox.scroll = scroll
+	end
+	local add = self.form:add(Widgets.Button({left = 0, top = HINT_Y - 1, width = 6, height = 1}, "Dodaj stację", function()
 		TimetableEditor.addStation(data, #(data.stations or {}))
-		editor:onStationsChanged()
-	end)
+		self:onStationsChanged(#data.stations)
+	end), "addStation")
 	add.tip = "Dodaj stację na końcu rozkładu."
-	self.hintLabel = self.ui:addLabel(formID, "hint", "", 0, HINT_Y, FORM_WIDTH, 1)
-	self.problemsLabel = self.ui:addLabel(formID, "problems", "", 0, PROBLEMS_Y, FORM_WIDTH, HEIGHT - 1 - PROBLEMS_Y)
-	self.problemsLabel.style.labelfg = PROBLEM_COLOR
+	self.hintLabel = self.form:add(Widgets.Label({left = 0, top = HINT_Y, width = FORM_WIDTH, height = 1}), "hint")
+	self.problemsLabel = self.form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, width = FORM_WIDTH, bottom = 0}), "problems")
+	self.problemsLabel.color = PROBLEM_COLOR
 	self:refreshDerived()
+	local root = self.ui.root
+	local field = focusStation and self.stationBox and self.stationBox:find(string.format("%d/name", focusStation))
+	if field then
+		root:setFocus(field)
+	end
 end
 
----Builds the table of the stations of the given timetable: the titles of its columns, and a row of input boxes for each station, with
+---Builds the table of the stations of the given timetable: the titles of its columns, and a row of fields for each station, with
 ---the times found and the buttons which add a station after it, move it and remove it.
 ---@param data table The timetable data.
 function UITimetableEditor:buildStations(data)
-	local formID = ID .. "/form"
-	local titles = self.ui:addPane(formID, nil, nil, 0, TITLES_Y, FORM_WIDTH, 1)
-	titles.style.bg = self.ui.accentColor
+	-- The titles touch one another, each on its own part of the header, the last one to the right end.
+	local titles = self.form:add(Element({left = 0, top = TITLES_Y, width = FORM_WIDTH, height = 1}), "titles")
+	titles.childMargin = 0
+	titles.transparent = true
 	local x = 0
 	local columnX = {}
 	for i, column in ipairs(TimetableEditor.STATION_COLUMNS) do
 		columnX[i] = x
-		local label = self.ui:addLabel(formID, nil, column.title, x, TITLES_Y, column.width, 1)
-		label.tip = column.tip
+		local last = i == #TimetableEditor.STATION_COLUMNS
+		local panel = titles:add(Widgets.Panel(last and {left = x, top = 0, bottom = 0, right = 0} or {left = x, top = 0, bottom = 0, width = column.width}, "header"))
+		local label = panel:add(Widgets.Label({}, column.title))
+		label.ownTip = column.tip
 		x = x + column.width
 	end
 	local buttonsX = x
-	local tableID = formID .. "/stations"
-	self.ui:addComboBox(formID, "stations", 0, STATIONS_Y, FORM_WIDTH, STATIONS_HEIGHT)
+	local box = self.form:add(ScrollBox({left = 0, top = STATIONS_Y, width = FORM_WIDTH, height = STATIONS_HEIGHT}), "stations")
+	-- The rows touch one another, and their fields stand apart within them, as the other elements of the window do.
+	box.childMargin = 0
+	self.stationBox = box
 	local stations = type(data.stations) == "table" and data.stations or {}
-	local previous = nil
 	for i, station in ipairs(stations) do
-		local y = i - 1
+		local row = box:add(Element({left = 0, top = i - 1, right = 0, height = 1}), tostring(i))
+		row.transparent = true
+		row.childMargin = Window.ELEMENT_SPACING / 2
 		for j, column in ipairs(TimetableEditor.STATION_COLUMNS) do
+			local layout = {left = columnX[j], top = 0, width = column.width, bottom = 0}
 			if column.field then
-				local input = self.ui:addInput(tableID, string.format("%d_%s", i, column.field), columnX[j], y, column.width, 1, self, function(editor, this)
-					TimetableEditor.setField(station, column.field, this.value, column.number)
-					editor:onChanged()
-					editor:showHint(station, column.field, this.value)
-				end)
-				input.value = TimetableEditor.getFieldText(station[column.field])
-				input.cursor = #input.value
+				local input = row:add(TextInput(layout, TimetableEditor.getFieldText(station[column.field]), function(text)
+					TimetableEditor.setField(station, column.field, text, column.number)
+					self:onChanged()
+					self:showHint(station, column.field, text)
+				end), column.field)
 				input.tip = column.tip
-				self:addInputHint(input --[[@as table]], station, column.field)
-				if previous then
-					previous.next = input
-				end
-				previous = input
-			elseif column.title == "Przyj." then
-				self.timeLabels[i] = self.timeLabels[i] or {}
-				self.timeLabels[i].arrival = self.ui:addLabel(tableID, string.format("%d_arrival", i), "", columnX[j], y, column.width, 1)
+				self:addInputHint(input, station, column.field)
 			else
+				local label = row:add(Widgets.Label(layout), column.title == "Przyj." and "arrival" or "departure")
 				self.timeLabels[i] = self.timeLabels[i] or {}
-				self.timeLabels[i].departure = self.ui:addLabel(tableID, string.format("%d_departure", i), "", columnX[j], y, column.width, 1)
+				self.timeLabels[i][column.title == "Przyj." and "arrival" or "departure"] = label
 			end
 		end
+		-- Their icons, or the characters without them.
 		local buttons = {
-			{"+", "Dodaj stację po tej.", function() TimetableEditor.addStation(data, i) return true end},
-			{"^", "Przesuń stację w górę.", function() return TimetableEditor.moveStation(data, i, -1) end},
-			{"v", "Przesuń stację w dół.", function() return TimetableEditor.moveStation(data, i, 1) end},
-			{"x", "Usuń stację.", function() TimetableEditor.removeStation(data, i) return true end},
+			{"add", "+", "Dodaj stację po tej.", function() TimetableEditor.addStation(data, i) return i + 1 end},
+			{"move_up", "^", "Przesuń stację w górę.", function() return TimetableEditor.moveStation(data, i, -1) and 0 end},
+			{"move_down", "v", "Przesuń stację w dół.", function() return TimetableEditor.moveStation(data, i, 1) and 0 end},
+			{"remove", "x", "Usuń stację.", function() TimetableEditor.removeStation(data, i) return 0 end},
 		}
 		for j, button in ipairs(buttons) do
-			local element = self.ui:addButton(tableID, string.format("%d_b%d", i, j), button[1], buttonsX + j - 1, y, 1, 1, self, function(editor)
-				local changed = button[3]()
+			local element = row:add(Widgets.Button({left = buttonsX + j - 1, top = 0, width = 1, bottom = 0}, "", function()
+				local changed = button[4]()
 				if changed then
-					editor:onStationsChanged()
+					self:onStationsChanged(changed > 0 and changed or nil)
 				end
-			end)
-			element.tip = button[2]
+			end, button[1]), "b" .. j)
+			element.fallbackText = button[2]
+			element.tip = button[3]
 		end
 	end
 end
 
----Shows the hint of the input box of the given field of a station when it is clicked, and lets Tab complete the name of a station
----(see `TimetableEditor.complete()`) before going on to the next input box.
----@param input table The input box.
+---Shows the hint of the given field of a station when it gets the focus, and suggests the stations of the project for its name
+---(see `TimetableEditor.findStations()`).
+---@param input GuiTextInput The field.
 ---@param station table The station.
 ---@param field string The field edited.
 function UITimetableEditor:addInputHint(input, station, field)
-	local click = input.click
-	input.click = function(this)
-		click(this)
-		self:showHint(station, field, this.value)
+	local onFocus = input.onFocus
+	input.onFocus = function(this)
+		onFocus(this)
+		self:showHint(station, field, this.text)
 	end
-	local keypress = input.keypress
-	input.keypress = function(this, key)
-		if key == "tab" and field == "name" then
-			local completed = TimetableEditor.complete(self.stations, this.value)
-			if completed ~= this.value then
-				this.value, this.cursor = completed, #completed
-				TimetableEditor.setField(station, field, completed)
-				self:onChanged()
-				self:showHint(station, field, completed)
-				return
-			end
+	if field == "name" then
+		input.suggest = function(text)
+			return TimetableEditor.findStations(self.stations, text)
 		end
-		keypress(this, key)
 	end
 end
 
----Shows the hint for the input box of the given field of a station, see `TimetableEditor.getHint()`.
+---Shows the hint for the field of the given field of a station, see `TimetableEditor.getHint()`.
 ---@param station table The station.
 ---@param field string The field edited.
----@param text string The text of the input box.
+---@param text string The text of the field.
 function UITimetableEditor:showHint(station, field, text)
 	if self.hintLabel then
-		self.hintLabel.label = TimetableEditor.getHint(self.stations, station, field, text) or ""
+		self.hintLabel:setText(TimetableEditor.getHint(self.stations, station, field, text) or "")
 	end
 end
 
 ---Builds the table of the stations again after they have been added, moved or removed, and shows what follows from it.
-function UITimetableEditor:onStationsChanged()
+---@param focusStation integer? The station whose name gets the focus, e.g. one just added.
+function UITimetableEditor:onStationsChanged(focusStation)
 	self.ui:unfocus()
-	self:buildForm()
+	self:buildForm(focusStation)
 	self:onChanged()
 end
 
@@ -322,28 +309,31 @@ function UITimetableEditor:refreshDerived()
 	for i, time in ipairs(TimetableEditor.getStationTimes(data)) do
 		local labels = self.timeLabels[i]
 		if labels then
-			labels.arrival.label, labels.departure.label = time.arrival, time.departure
+			labels.arrival:setText(time.arrival)
+			labels.departure:setText(time.departure)
 		end
 	end
 	local texts = {}
 	for i, problem in ipairs(TimetableEditor.checkTimetable(assert(self.number), data, self.stations)) do
 		texts[i] = Message.toText(problem, "pl")
 	end
-	self.problemsLabel.label = table.concat(texts, "\n")
+	self.problemsLabel:setText(table.concat(texts, "\n"))
 end
 
----Gives the timetable selected the number of the input box of its number, when Enter is pressed, or tells why it cannot be done.
----@param input Gspot.input The input box.
-function UITimetableEditor:renameTimetable(input)
-	self.ui:unfocus()
+---Gives the timetable selected the given number, when Enter is pressed in the field of its number, or tells why it cannot be done.
+---@param text string The number entered.
+function UITimetableEditor:renameTimetable(text)
 	local number = assert(self.number)
-	local problem = TimetableEditor.renameTimetable(self:getFile(), number, input.value)
+	local problem = TimetableEditor.renameTimetable(self:getFile(), number, text)
+	local input = self.form:find("h_number") --[[@as GuiTextInput?]]
 	if problem then
 		_Notifications:post(problem, NotificationColor.RED)
-		input.value = number
+		if input then
+			input:setText(number)
+		end
 		return
 	end
-	self.number = _Utils.strTrim(input.value)
+	self.number = _Utils.strTrim(text)
 	self:onChanged()
 end
 

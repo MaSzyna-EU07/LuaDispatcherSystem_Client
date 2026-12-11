@@ -401,11 +401,18 @@ function Root:mousepressed(x, y, button)
 		raised = parent
 	end
 	if button == 1 then
-		local focus = element
-		while focus and not (focus.focusable and focus:isEnabled()) do
-			focus = focus.parent
+		-- An element which keeps the focus where it is, e.g. the list of the suggestions of a field, does not take it.
+		local keeps = element
+		while keeps and not keeps.keepsFocus do
+			keeps = keeps.parent
 		end
-		self:setFocus(focus)
+		if not keeps then
+			local focus = element
+			while focus and not (focus.focusable and focus:isEnabled()) do
+				focus = focus.parent
+			end
+			self:setFocus(focus)
+		end
 		self.pressed = element
 	end
 	if not element then

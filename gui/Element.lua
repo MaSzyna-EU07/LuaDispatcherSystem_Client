@@ -48,6 +48,8 @@ function Element:new(layout)
 	self.raiseOnPress = false
 	---How far this element is drawn beyond its rectangle on each side, in pixels, e.g. the background of a window.
 	self.outset = 0
+	---Whether pressing this element leaves the focus where it is, e.g. the list of the suggestions of a field.
+	self.keepsFocus = false
 	---How far within its rectangle its children are cut, on each side, in pixels, if it clips them, e.g. within the frame of a list.
 	self.clipInset = 0
 	---How far each child is moved in from where its layout places it, on each side, in pixels of the images (see `GuiTheme.getPixelScale()`),

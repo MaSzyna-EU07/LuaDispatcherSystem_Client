@@ -97,13 +97,17 @@ T.test("a button is drawn with the slice of its state, and its icon and text are
 	assert(button:getSliceNames()[1] == "button_pressed")
 	button.enabled = false
 	assert(button:getSliceNames()[1] == "button_disabled")
-	-- An icon of 16×16 and a text of 30 pixels in 100×20 with margins of 5: the icon made 10 high, both centered together.
-	local icon, textX, textW = Widgets.placeIconAndText(0, 0, 100, 20, 16, 16, 30, 5)
-	assert(icon and icon.w == 10 and icon.h == 10 and icon.x == 28 and icon.y == 5, icon and (icon.x .. "," .. icon.w))
-	assert(textX == 43 and textW == 52)
-	icon = Widgets.placeIconAndText(0, 0, 40, 40, 16, 16, 0, 5)
-	assert(icon and icon.x == 12 and icon.y == 12 and icon.w == 16, "alone, centered")
-	assert(Widgets.placeIconAndText(0, 0, 40, 20, nil, nil, 30, 5) == nil)
+	-- An icon of 12×12 and a text of 30 pixels in 100×18, with the margins of the text of 5 and the inset of the icon of 1: the icon as it is.
+	local icon, textX, textW = Widgets.placeIconAndText(0, 0, 100, 18, 12, 12, 30, 5, 1)
+	assert(icon and icon.w == 12 and icon.h == 12 and icon.x == 27 and icon.y == 3, icon and (icon.x .. "," .. icon.w))
+	assert(textX == 44 and textW == 51, textX .. "," .. textW)
+	-- Alone in a button of 18×18: centered, not moved by the margin of the text.
+	icon = Widgets.placeIconAndText(0, 0, 18, 18, 12, 12, 0, 5, 1)
+	assert(icon and icon.x == 3 and icon.y == 3 and icon.w == 12)
+	-- Too large: made smaller to fit within the inset.
+	icon = Widgets.placeIconAndText(0, 0, 18, 18, 32, 32, 0, 5, 1)
+	assert(icon and icon.w == 16 and icon.x == 1)
+	assert(Widgets.placeIconAndText(0, 0, 40, 20, nil, nil, 30, 5, 1) == nil)
 end)
 
 T.test("a button pressed and released away from it, or hidden while held, is not pressed any more", function()

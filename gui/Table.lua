@@ -64,9 +64,10 @@ function Title:draw(root)
 	end
 	local width = self.w
 	if arrow then
-		-- The arrow at the right edge, made smaller if it is higher than the title without its margins.
+		-- The arrow at the right edge, made smaller only if it does not fit in the title with a small inset, as the icons of the buttons.
 		local margin = math.floor(root.unit / 4)
-		local scale = math.min(root:getPixelScale(), (self.h - margin * 2) / arrow:getHeight())
+		local pixelScale = root:getPixelScale()
+		local scale = math.min(pixelScale, (self.h - pixelScale * 2) / arrow:getHeight())
 		local aw, ah = arrow:getWidth() * scale, arrow:getHeight() * scale
 		love.graphics.setColor(1, 1, 1)
 		love.graphics.draw(arrow, math.floor(self.x + self.w - margin - aw + 0.5), math.floor(self.y + (self.h - ah) / 2 + 0.5), 0, scale, scale)
