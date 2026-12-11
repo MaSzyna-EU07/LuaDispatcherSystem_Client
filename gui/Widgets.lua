@@ -53,10 +53,11 @@ end
 ---@param w number
 ---@param h number
 ---@param align "left"|"center" How the text is placed.
+---@param margin number? The margin of the text at its sides, in pixels: a quarter of a unit by default.
 ---@return boolean
-function Widgets.drawText(root, text, x, y, w, h, align)
+function Widgets.drawText(root, text, x, y, w, h, align, margin)
 	local font = root:getFont()
-	local margin = math.floor(root.unit / 4)
+	margin = margin or math.floor(root.unit / 4)
 	local fitted, cut = Widgets.fitText(text, font, w - margin * 2)
 	local tx = align == "center" and x + (w - font:getWidth(fitted)) / 2 or x + margin
 	local ty = y + (h - font:getHeight()) / 2

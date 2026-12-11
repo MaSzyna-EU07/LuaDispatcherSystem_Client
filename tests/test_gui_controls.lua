@@ -38,6 +38,13 @@ T.test("a checkbox goes from mixed to checked, and is switched by a click and by
 	assert(box.value == false)
 	box:setValue("mixed")
 	assert(table.concat(values, ",") == "true,false", "set by the program: not told")
+	-- A short text in a narrow checkbox: right after the box, without the margins of the other texts.
+	local narrow = root:add(Checkbox({left = 0, top = 2, width = 4, height = 1}, "man."))
+	root:updateLayout()
+	T.printed = {}
+	narrow:draw(root)
+	local text = T.printed[#T.printed]
+	assert(text.text == "man." and text.x == 20 + 2, tostring(text.text) .. " at " .. tostring(text.x))
 	root:draw()
 end)
 

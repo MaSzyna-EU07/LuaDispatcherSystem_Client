@@ -62,14 +62,14 @@ T.test("an untouched \"...\" is neither written by moving around nor by Enter", 
 end)
 
 T.test("the right pane marks inputs with differing values", function()
-	local input = newInput("")
+	local input = require("gui.TextInput")()
 	local same, different = TileList(), TileList()
 	same:insert({maxSpeed = 40}); same:insert({maxSpeed = 40})
 	different:insert({maxSpeed = 40}); different:insert({maxSpeed = 60})
 	UIRightPane.prependValue({}, input, different, "maxSpeed", "speed")
-	assert(input.value == "..." and input.mixed == true)
+	assert(input.mixed == true)
 	UIRightPane.prependValue({}, input, same, "maxSpeed", "speed")
-	assert(input.value == "40" and input.mixed == false)
+	assert(input.text == "40" and input.mixed == false)
 end)
 
 T.finish()

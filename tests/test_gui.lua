@@ -256,7 +256,7 @@ T.test("the top pane is stretched up to the right pane at the scale of the windo
 	assert(ui:isMouseInUI(), "the schematic does not take the mouse over the pane")
 	ui:resize(1920, 1080)
 	ui.root:updateLayout()
-	assert(pane.h == 25 and pane.w == 1920 - 280, "the right pane keeps its width in pixels")
+	assert(pane.h == 25 and pane.w == 1920 - 14 * 25, "up to the right pane, which grows with the scale too")
 	assert(trains.w == 4 * 25)
 	_MouseX, _MouseY = 0, 0
 	_Project = previous

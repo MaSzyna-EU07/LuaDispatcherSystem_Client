@@ -1,4 +1,9 @@
 local Class = require("lua.core.class")
+local Widgets = require("gui.Widgets")
+local Window = require("gui.Window")
+local Checkbox = require("gui.Checkbox")
+local TextInput = require("gui.TextInput")
+local ScrollBox = require("gui.ScrollBox")
 
 ---@class UIRightPane : Class
 ---@overload fun(ui): UIRightPane
@@ -162,7 +167,7 @@ local SECTIONS = {
 				{field = "warpTargetID", type = "string", x = 11, w = 3,
 				tip = "Wskaż identyfikator punktu końcowego, do którego prowadzi ta strzałka na wskazanym schemacie, np. `MMz_N`."}},
 			{{field = "warpSuburban", type = "boolean", text = "Tory podmiejskie", x = 0,
-				tip = "Oznacza, że ta strzałka prowadzi na tory podmiejskie, np. linię 448 obok linii 2.\nPociągi regionalne wybierają trasy po torach podmiejskich, a pozostałe po torach dalekobieżnych,\no ile trasa po innych torach nie jest dużo szybsza.\nWystarczy zaznaczyć jedną z dwóch strzałek połączenia.\nW przyszłości posłuży też do wyświetlania wskaźników W26a i W26b."}},
+				tip = "Oznacza, że ta strzałka prowadzi na tory podmiejskie, np. linię 448 obok linii 2.\nPociągi regionalne wybierają trasy po torach podmiejskich, a pozostałe po torach dalekobieżnych,\no ile trasa po innych torach nie jest dużo szybsza.\nWystarczy zaznaczyć jedną z dwóch strzałek połączenia."}},
 			{{field = "sceneryEnd", type = "boolean", text = "Koniec scenerii", x = 0,
 				tip = "Oznacza, że ta strzałka nie prowadzi do innego schematu, a tor za nią kończy się portalem,\nw którym pociągi opuszczają symulację. Pole „Cel” zostaje wtedy puste."},
 				{field = "sceneryEndOut", type = "boolean", text = "wyjazd", x = 7,
@@ -204,47 +209,48 @@ local SECTIONS = {
 }
 
 
----Constructs the UI right pane.
+---The width of the pane, in units.
+UIRightPane.WIDTH = 14
+
+---Constructs the UI right pane, along the right edge of the window, in the layer of the panes of the tree of the interface of the given UI.
+---The properties of the tiles selected are in a scrolled container, so that they fit however many there are.
 ---@param ui UI UI which owns this pane.
 function UIRightPane:new(ui)
-    self.ui = ui
-	self.pane = self.ui:addPane(nil, "right", "Informacje o schemacie", _WWIDTH / self.ui.U - 14, 0, 14, _WHEIGHT / self.ui.U)
+	self.ui = ui
+	local width = UIRightPane.WIDTH
+	self.pane = ui.root.panes:add(Widgets.Panel({right = 0, top = 0, bottom = 0, width = width}), "right")
+	-- The fields stand apart, as in the windows.
+	self.pane.childMargin = Window.ELEMENT_SPACING / 2
+	self.pane:add(Widgets.Panel({left = 0, top = 0, right = 0, height = 1}, "window_title")):add(Widgets.Label({}, "Informacje o schemacie"))
 
 	-- Schematic name and list button
-	self.header = self.ui:addLabel("right", "header", "", 0, 1, 11, 1)
-	self.ui:addButton("right", "bSchematicList", "Lista", 11, 1, 3, 1, self.ui, self.ui.showSchematicList)
+	self.header = self.pane:add(Widgets.Label({left = 0, top = 1, width = width - 3, height = 1}), "schematic")
+	self.pane:add(Widgets.Button({left = width - 3, top = 1, width = 3, height = 1}, "Lista", function() self.ui:showSchematicList() end), "list")
 
 	-- Tile Settings
 	-- Read by `:prepareID()`.
-	self.schematicAutofill = self.ui:addCheckbox("right", "schematicAutofill", "Autouzupełnianie ID schematu", 0, 3, 1, 1)
-	self.schematicAutofill.value = true
-	---The headers and the labels of the property list.
-	---@type (Gspot.group|Gspot.text)[]
-	self.headers = {}
-	---The inputs and the checkboxes of the property list, keyed by the tile field they edit.
-	---@type table<string, any>
+	self.schematicAutofill = self.pane:add(Checkbox({left = 0, top = 2, right = 0, height = 1}, "Autouzupełnianie ID schematu", true), "autofill")
+	---The properties of the tiles selected: the headers, the labels, and the fields and the checkboxes.
+	self.properties = self.pane:add(ScrollBox({left = 0, top = 3, right = 0, bottom = 0}), "properties")
+	---The fields and the checkboxes of the property list, keyed by the tile field they edit.
+	---@type table<string, GuiTextInput|GuiCheckbox>
 	self.widgets = {}
 
-	self.uiGenY = 4
+	self.uiGenY = 0
 
 	self:update()
 end
 
 function UIRightPane:update()
 	local schematic = _Project:getCurrentSchematic()
-	self.header.label = string.format("Schemat: %s", schematic and schematic:getFullName() or "(brak)")
+	self.header:setText(string.format("Schemat: %s", schematic and schematic:getFullName() or "(brak)"))
 end
 
 ---Adds a header to the property list.
 ---@param name string Header contents.
----@param color [number, number, number]? Header's background color, accent color by default.
-function UIRightPane:addHeader(name, color)
-	local text = "  " .. name
-	local header = self.ui:addPane("right", nil, nil, 0, self.uiGenY, 14, 1)
-	local headerLabel = self.ui:addLabel("right", nil, text, 0, self.uiGenY, 14, 1)
-	header.style.bg = color or self.ui.accentColor
-	table.insert(self.headers, header)
-	table.insert(self.headers, headerLabel)
+function UIRightPane:addHeader(name)
+	local header = self.properties:add(Widgets.Panel({left = 0, top = self.uiGenY, right = 0, height = 1}, "header"))
+	header:add(Widgets.Label({}, name))
 	self.uiGenY = self.uiGenY + 1
 end
 
@@ -269,7 +275,7 @@ function UIRightPane:addSection(section)
 	self:addHeader(section.header)
 	for i, row in ipairs(section.rows) do
 		for j, element in ipairs(row) do
-			self:addElement(element)
+			self:addElement(element, row[j + 1])
 		end
 		self.uiGenY = self.uiGenY + 1
 	end
@@ -278,24 +284,28 @@ end
 ---Adds an element of a row of the property list in the current row.
 ---@private
 ---@param element UIRightPaneElement The element.
-function UIRightPane:addElement(element)
+---@param following UIRightPaneElement? The element after it in the row, up to which a checkbox reaches with its text.
+function UIRightPane:addElement(element, following)
+	local y = self.uiGenY
 	if element.label then
-		table.insert(self.headers, self.ui:addLabel("right", nil, element.label, element.x, self.uiGenY, element.w, 1))
+		self.properties:add(Widgets.Label({left = element.x, top = y, width = element.w, height = 1}, element.label))
 		return
 	end
 	local field = assert(element.field, "Field name must exist")
 	local fieldType = assert(element.type, "Field type must exist")
 	local widget
 	if fieldType == "boolean" then
-		widget = self.ui:addCheckbox("right", field, element.text, element.x, self.uiGenY, 1, 1, self, function(pane, checkbox)
-			pane:writeField(field, fieldType, checkbox)
+		local width = element.w or ((following and following.x or UIRightPane.WIDTH) - element.x)
+		widget = Checkbox({left = element.x, top = y, width = width, height = 1}, element.text, false, function(value)
+			self:writeField(field, fieldType, value)
 		end)
 	else
-		local onSubmit = element.confirm and function(pane, input) pane:confirmField(field, fieldType, input) end or nil
-		widget = self.ui:addInput("right", field, element.x, self.uiGenY, element.w, 1, self, function(pane, input)
-			pane:writeField(field, fieldType, input)
+		local onSubmit = element.confirm and function(text) self:confirmField(field, fieldType, text) end or nil
+		widget = TextInput({left = element.x, top = y, width = element.w, height = 1}, "", function(text)
+			self:writeField(field, fieldType, text)
 		end, onSubmit)
 	end
+	self.properties:add(widget, field)
 	if element.tip then
 		widget.tip = element.tip
 	end
@@ -304,21 +314,15 @@ end
 
 ---Removes all tile setting groups from the UI panel.
 function UIRightPane:removeAllSettings()
-	for i, header in ipairs(self.headers) do
-		self.ui:removeElement(header)
-	end
-	_Utils.emptyTable(self.headers)
-	for name, widget in pairs(self.widgets) do
-		self.ui:removeElement(widget)
-	end
+	self.properties:clear()
 	_Utils.emptyTable(self.widgets)
 	-- Prepare for next additions (start from scratch)
-	self.uiGenY = 4
+	self.uiGenY = 0
 end
 
----Prepends a value for an input widget.
----If the value differs between the tiles, the input shows "..." and its `mixed` field is set, see `UI:addInput()`.
----@param widget any The UI element to be changed the value for.
+---Sets the value of a field or a checkbox from the given tiles: the value they have, or, if it differs between them, `...` in a field
+---(see `GuiTextInput:setMixed()`) and a checkbox checked for some of them (`"mixed"`).
+---@param widget GuiTextInput|GuiCheckbox The field or the checkbox.
 ---@param tiles TileList The list of tiles to fetch the data from.
 ---@param field string Field name as it is in the tile data.
 ---@param fieldType string The type of the field, see `FIELD_TYPES`.
@@ -327,7 +331,6 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 		return
 	end
 	local typeData = FIELD_TYPES[fieldType]
-	widget.mixed = false
 	local value = tiles:get(1)[field]
 	for i = 2, tiles:size() do
 		local newValue = tiles:get(i)[field]
@@ -339,17 +342,18 @@ function UIRightPane:prependValue(widget, tiles, field, fieldType)
 			differs = newValue ~= value
 		end
 		if differs then
-			-- Consensus broken - prepend ... and bail out...
-			-- TODO: After switch to another UI library, the checkbox should be "half-checked"
-			widget.value = fieldType ~= "boolean" and "..." or false
-			widget.mixed = fieldType ~= "boolean"
+			if fieldType == "boolean" then
+				(widget --[[@as GuiCheckbox]]):setValue("mixed")
+			else
+				(widget --[[@as GuiTextInput]]):setMixed()
+			end
 			return
 		end
 	end
 	if fieldType == "boolean" then
-		widget.value = value
+		(widget --[[@as GuiCheckbox]]):setValue(value == true)
 	else
-		widget.value = typeData.show(self, value)
+		(widget --[[@as GuiTextInput]]):setText(typeData.show(self, value))
 	end
 end
 
@@ -375,29 +379,32 @@ function UIRightPane:setValuesForTiles(tiles)
 	end
 end
 
----Writes the value of the given input or checkbox to the given field of the selected tiles, see `FIELD_TYPES`.
+---Writes the given value of a field or a checkbox to the given field of the selected tiles, see `FIELD_TYPES`.
 ---@param field string The tile field.
 ---@param fieldType string The type of the field.
----@param widget {value: any} The input or the checkbox.
-function UIRightPane:writeField(field, fieldType, widget)
+---@param value string|boolean The text of the field, or the value of the checkbox.
+function UIRightPane:writeField(field, fieldType, value)
 	local read = FIELD_TYPES[fieldType].read
 	self:forEachTile(function(tile)
 		if read then
-			tile[field] = read(self, widget.value)
+			tile[field] = read(self, value --[[@as string]])
 		else
-			tile[field] = widget.value
+			tile[field] = value
 		end
 	end)
 end
 
----Writes the value of the given input to the given field of the selected tiles when Enter is pressed,
----and puts the value as it has been written (e.g. an ID with the schematic shortcut added) back into the input.
+---Writes the given text of a field to the given field of the selected tiles when Enter is pressed,
+---and puts the value as it has been written (e.g. an ID with the schematic shortcut added) back into the field.
 ---@param field string The tile field.
 ---@param fieldType string The type of the field.
----@param input {value: string} The input.
-function UIRightPane:confirmField(field, fieldType, input)
-	self:writeField(field, fieldType, input)
-	input.value = FIELD_TYPES[fieldType].read(self, input.value) or ""
+---@param text string The text of the field.
+function UIRightPane:confirmField(field, fieldType, text)
+	self:writeField(field, fieldType, text)
+	local widget = self.widgets[field] --[[@as GuiTextInput?]]
+	if widget then
+		widget:setText(FIELD_TYPES[fieldType].read(self, text) or "")
+	end
 	self.ui:unfocus()
 end
 
@@ -483,7 +490,7 @@ function UIRightPane:prepareID(id)
 	if id == "" then
 		return nil
 	end
-	if self.schematicAutofill.value and not _Utils.strContains(id, "_") and not _Utils.strContains(id, "@") then
+	if self.schematicAutofill.value == true and not _Utils.strContains(id, "_") and not _Utils.strContains(id, "@") then
 		local schematic = _Project:getCurrentSchematic()
 		if schematic then
 			return schematic.shortcut .. "_" .. id
@@ -495,7 +502,7 @@ end
 ---Prepares a semaphore ID. In addition to what `:prepareID()` does, entering a number by itself will prefix it with "Tm".
 ---@param id string The entered ID.
 function UIRightPane:prepareSemaphoreID(id)
-	if self.schematicAutofill.value and tonumber(id) then
+	if self.schematicAutofill.value == true and tonumber(id) then
 		return self:prepareID("Tm" .. id)
 	end
 	return self:prepareID(id)

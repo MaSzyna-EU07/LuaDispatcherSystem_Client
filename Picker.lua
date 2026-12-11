@@ -114,6 +114,14 @@ function Picker:new()
     self.electrified = true
 end
 
+---Moves the picker to the given point, e.g. under the top pane, which grows with the scale of the interface (see `UI:resize()`).
+---@param x number The position of its first tile, in pixels.
+---@param y number
+function Picker:setPosition(x, y)
+	self.x, self.y = x, y
+	self.boxX, self.boxY = self.x - self.margin, self.y - self.margin
+end
+
 function Picker:getTilePos(i)
 	return self.x + (i - 1) * self.tileSize, self.y
 end

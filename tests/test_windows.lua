@@ -1,4 +1,5 @@
--- The windows of the client moved onto the new interface (`gui`): the list of the schematics.
+-- The windows and the panes of the client moved onto the new interface (`gui`): the list of the schematics, the right, bottom and train panes,
+-- and where the panes and the picker of the tiles are at the size of the window and the scale.
 local T = dofile("tests/helper.lua")
 
 ---A font of 10 pixels a byte.
@@ -69,6 +70,58 @@ T.test("the list of the schematics selects one, saves its name, shortcut and len
 	list.schematics:activate()
 	assert(calls[4] == "go Su" and not list.window.visible)
 	_Project = previous
+end)
+
+T.test("the panes are at the edges of the window, grow with the scale, and the picker of the tiles stays under the top pane", function()
+	local UI = require("UI")
+	local UIRightPane, UIBottomPane, UITrainPane, UITopPane = require("UIRightPane"), require("UIBottomPane"), require("UITrainPane"), require("UITopPane")
+	local previous, picker = _Project, _Picker
+	_Project = {getCurrentSchematic = function() return nil end, getSavePath = function() return nil end, isUnsaved = function() return false end}
+	_Picker = require("Picker")()
+	local ui = UI()
+	ui.topPane, ui.rightPane, ui.bottomPane, ui.trainPane = UITopPane(ui), UIRightPane(ui), UIBottomPane(ui), UITrainPane(ui)
+	ui:resize(1600, 900)
+	ui.root:updateLayout()
+	local right, bottom, train, top = ui.rightPane.pane, ui.bottomPane.pane, ui.trainPane.pane, ui.topPane.pane
+	assert(right.x == 1600 - 280 and right.w == 280 and right.h == 900)
+	assert(bottom.y == 880 and bottom.w == 1320 and top.w == 1320)
+	assert(train.x == 1320 - 200 and train.y == 880 - 240, train.x .. "," .. train.y)
+	assert(_Picker.y == 25 and _Picker.boxY == 25 - _Picker.margin)
+	ui:resize(2400, 1350)
+	ui.root:updateLayout()
+	assert(ui.root.scale == 1.5 and right.w == 420 and right.x == 2400 - 420 and bottom.y == 1350 - 30 and bottom.w == 2400 - 420)
+	assert(train.x == 2400 - 420 - 300 and _Picker.y == 35, "under the top pane of 30 pixels")
+	_Project, _Picker = previous, picker
+end)
+
+T.test("the bottom pane sends a command and shows the status and the time, and the train pane sends the timetable to the train", function()
+	local UI = require("UI")
+	local UIBottomPane, UITrainPane = require("UIBottomPane"), require("UITrainPane")
+	local Time = require("lua.core.Time")
+	local previousCom, previousProject = _Com, _Project
+	local sent = {}
+	_Com = {sendCommand = function(_, command) table.insert(sent, command) end}
+	local ui = UI()
+	local bottom = UIBottomPane(ui)
+	bottom.command:setText("ob Rem_4")
+	bottom.command:onSubmit()
+	assert(sent[1] == "ob Rem_4" and bottom.command.text == "")
+	bottom:setStatus("Połączono", {0, 1, 0}, "log")
+	assert(bottom.comStatus.text == "Połączono" and bottom.comStatus.color[2] == 1 and bottom.comStatus.ownTip == "log")
+	bottom:setTime(Time({s = 24 * 3600 + 3600}))
+	assert(bottom.timeLabel.text == "01:00" and bottom.timeLabel.ownTip == "Dzień 2")
+	local commands = {}
+	local tile = {trackID = "Rem_4", sendTrainCommand = function(_, command, a, b) table.insert(commands, command) end}
+	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile, tile} end}} end}
+	local train = UITrainPane(ui)
+	T.notifications = {}
+	local button = assert(train.pane:find("timetable")) --[[@as GuiButton]]
+	button:onClick()
+	assert(T.notifications[1] and #commands == 0, "no timetable given")
+	train.timetableID:setText("ROJ1")
+	button:onClick()
+	assert(commands[1] == "Timetable:luascript/ROJ1" and #commands == 1, "once for the track")
+	_Com, _Project = previousCom, previousProject
 end)
 
 T.finish()

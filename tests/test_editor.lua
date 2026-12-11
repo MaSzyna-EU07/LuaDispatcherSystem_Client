@@ -93,10 +93,11 @@ T.test("equal short speeds are not shown as mixed, different ones are", function
 	local same, different = TileList(), TileList()
 	same:insert({semaphoreShortSpeed = {[0] = 40}}); same:insert({semaphoreShortSpeed = {[0] = 40}})
 	different:insert({semaphoreShortSpeed = {[0] = 40}}); different:insert({semaphoreShortSpeed = {[0] = 60}})
-	local w1, w2 = {}, {}
+	local TextInput = require("gui.TextInput")
+	local w1, w2 = TextInput(), TextInput()
 	UIRightPane.prependValue(pane, w1, same, "semaphoreShortSpeed", "shortSpeed")
 	UIRightPane.prependValue(pane, w2, different, "semaphoreShortSpeed", "shortSpeed")
-	assert(w1.value ~= "..." and w2.value == "...")
+	assert(not w1.mixed and w1.text == "40" and w2.mixed)
 end)
 
 T.test("repeaters are entered as a comma separated list", function()
@@ -108,15 +109,16 @@ T.test("repeaters are entered as a comma separated list", function()
 	assert(#list == 3 and list[1] == "a" and list[2] == "b" and list[3] == "c")
 	local tiles = {{}, {}}
 	_Project = {getCurrentSchematic = function() return {forEachSelectedTile = function(_, f) for _, t in ipairs(tiles) do f(t) end end, markUnsaved = function() end} end}
-	pane:writeField("semaphoreRepeaters", "list", {value = "R1, R2"})
+	pane:writeField("semaphoreRepeaters", "list", "R1, R2")
 	assert(tiles[1].semaphoreRepeaters[2] == "R2" and tiles[1].semaphoreRepeaters ~= tiles[2].semaphoreRepeaters, "each tile gets its own list")
 	local same, different = TileList(), TileList()
 	same:insert({semaphoreRepeaters = {"R1", "R2"}}); same:insert({semaphoreRepeaters = {"R1", "R2"}})
 	different:insert({semaphoreRepeaters = {"R1"}}); different:insert({semaphoreRepeaters = {"R2"}})
-	local w1, w2 = {}, {}
+	local TextInput = require("gui.TextInput")
+	local w1, w2 = TextInput(), TextInput()
 	UIRightPane.prependValue(pane, w1, same, "semaphoreRepeaters", "list")
 	UIRightPane.prependValue(pane, w2, different, "semaphoreRepeaters", "list")
-	assert(w1.value == "R1,R2" and w2.value == "..." and w2.mixed)
+	assert(w1.text == "R1,R2" and w2.mixed)
 end)
 
 T.test("each type of a field is written to the selected tiles and shown back the same", function()
@@ -130,24 +132,38 @@ T.test("each type of a field is written to the selected tiles and shown back the
 	list:insert(tiles[1]); list:insert(tiles[2])
 	local cases = {{"string", "abc"}, {"id", "ST_A"}, {"semaphoreID", "ST_B"}, {"speed", "80"}, {"speed", ""}, {"semaphoreType", "1"},
 		{"shortSpeed", "0:40,40:100"}, {"next", ":ST_X"}, {"next", "60"}, {"list", "R1,R2"}, {"boolean", true}, {"boolean", false}}
+	local TextInput, Checkbox = require("gui.TextInput"), require("gui.Checkbox")
 	for _, case in ipairs(cases) do
-		pane:writeField("f", case[1], {value = case[2]})
-		local widget = {}
-		pane:prependValue(widget, list, "f", case[1])
-		assert(widget.value == case[2] and not widget.mixed, case[1] .. ": " .. tostring(widget.value))
+		pane:writeField("f", case[1], case[2])
+		if case[1] == "boolean" then
+			local box = Checkbox()
+			pane:prependValue(box, list, "f", case[1])
+			assert(box.value == case[2], case[1] .. ": " .. tostring(box.value))
+		else
+			local input = TextInput()
+			pane:prependValue(input, list, "f", case[1])
+			assert(input.text == case[2] and not input.mixed, case[1] .. ": " .. tostring(input.text))
+		end
 	end
+	-- A checkbox of differing values is checked for some of them.
+	tiles[1].f, tiles[2].f = true, false
+	local box = Checkbox()
+	pane:prependValue(box, list, "f", "boolean")
+	assert(box.value == "mixed")
 	-- Enter puts the ID as it has been written back into the input.
 	pane.schematicAutofill.value = true
-	local input = {value = "C"}
-	pane:confirmField("trackID", "id", input)
-	assert(input.value == "ST_C" and tiles[1].trackID == "ST_C" and tiles[2].trackID == "ST_C" and unfocused)
+	local input = TextInput()
+	pane.widgets = {trackID = input}
+	pane:confirmField("trackID", "id", "C")
+	assert(input.text == "ST_C" and tiles[1].trackID == "ST_C" and tiles[2].trackID == "ST_C" and unfocused)
 end)
 
 T.test("all sections of the right pane are built, with the inputs named after the tile fields", function()
 	local UIRightPane = require("UIRightPane")
 	local TileList = require("TileList")
-	local element = function() return {style = {}} end
-	local ui = setmetatable({U = 20, showAllTileProperties = true}, {__index = function() return element end})
+	local UI = require("UI")
+	local ui = UI()
+	ui.showAllTileProperties = true
 	_Project = {getCurrentSchematic = function() return nil end}
 	local pane = UIRightPane(ui)
 	local list = TileList()
@@ -157,10 +173,12 @@ T.test("all sections of the right pane are built, with the inputs named after th
 	for _, field in ipairs({"trackID", "electrified", "maxSpeed", "switchID", "maxSpeedPlus", "maxSpeedMinus", "semaphoreID", "semaphoreRepeaters", "warpTargetID", "blockadeID", "command"}) do
 		assert(pane.widgets[field], field)
 	end
-	assert(pane.widgets.trackID.value == "" and pane.widgets.semaphoreType.value == "0")
-	assert(pane.widgets.maxSpeed.value == "", "a speed which is not set is shown like Vmax: " .. tostring(pane.widgets.maxSpeed.value))
+	local trackID, semaphoreType, maxSpeed = pane.widgets.trackID, pane.widgets.semaphoreType, pane.widgets.maxSpeed --[[@as GuiTextInput]]
+	assert(trackID.text == "" and semaphoreType.text == "0")
+	assert(maxSpeed.text == "", "a speed which is not set is shown like Vmax: " .. tostring(maxSpeed.text))
+	assert(pane.properties:find("trackID") == trackID, "in the scrolled container")
 	pane:removeAllSettings()
-	assert(next(pane.widgets) == nil and #pane.headers == 0)
+	assert(next(pane.widgets) == nil and #pane.properties.children == 0)
 end)
 
 T.test("the stops of a station are listed in the order of their times there, the ones without a time last, each stop of a train", function()

@@ -25,6 +25,13 @@ function Checkbox:new(layout, text, value, onChange)
 	self.hovered = false
 end
 
+---Returns the space between the box and the text, in pixels: an eighth of a unit, at least 2.
+---@param root GuiRoot
+---@return integer
+function Checkbox.getTextGap(root)
+	return math.max(2, math.floor(root.unit / 8))
+end
+
 ---Sets the value, without calling `changeAction`.
 ---@param value boolean|"mixed"
 function Checkbox:setValue(value)
@@ -96,8 +103,10 @@ function Checkbox:draw(root)
 		end
 	end
 	if self.text ~= "" then
+		-- Close to the box, and without a margin on the right, so that a short text fits in a narrow checkbox, e.g. of 3 units.
+		local gap = Checkbox.getTextGap(root)
 		love.graphics.setColor(root.theme:getColor(enabled and "text" or "textDisabled"))
-		Widgets.drawText(root, self.text, self.x + size, self.y, self.w - size, self.h, "left")
+		Widgets.drawText(root, self.text, self.x + size + gap, self.y, self.w - size - gap, self.h, "left", 0)
 	end
 	if root.focus == self then
 		love.graphics.setColor(root.theme:getColor("focus"))

@@ -20,7 +20,7 @@ local GuiTheme = require("gui.Theme")
 local UI = class:derive("UI")
 
 function UI:new()
-	self.U = 20
+	self.U = 22
 	--self.accentColor = {0.6, 0.4, 0.2}
 	self.accentColor = {0.1, 0.5, 0.2}
 
@@ -322,22 +322,14 @@ function UI:unfocus()
 	self.root:setFocus(nil)
 end
 
----Takes the new size of the window: the tree of the interface is placed again at the scale following from it, and the panes of Gspot
----at the edges are moved to them.
+---Takes the new size of the window: the tree of the interface is placed again at the scale following from it, and the picker of the tiles
+---is moved under the top pane, which grows with the scale.
 ---@param width number The width of the window, in pixels.
 ---@param height number The height of the window, in pixels.
 function UI:resize(width, height)
 	self.root:setSize(width, height)
-	if self.topPane then
-		self.topPane:resize()
-	end
-	local right = self.elements["right"]
-	if right then
-		right.pos.x, right.pos.h = width - 14 * self.U, height
-	end
-	local bottom = self.elements["bottom"]
-	if bottom then
-		bottom.pos.y, bottom.pos.w = height - self.U, width - 14 * self.U
+	if _Picker and _Picker.setPosition then
+		_Picker:setPosition(10, self.root.unit + 5)
 	end
 end
 
