@@ -5,7 +5,8 @@ local Widgets = require("gui.Widgets")
 ---An item of a list: its ID, its text, or its cells in the columns of a table (see `GuiTable`), the color of its text (the one of the theme
 ---by default), its tip, and whether it is a header, e.g. of a group of the rows of a table, drawn across the whole width with the slice
 ---`header`, which cannot be selected.
----@alias GuiListItem {id: string, text: string?, cells: string[]?, color: number[]?, tip: string?, header: boolean?}
+---The value is anything the owner of the list keeps with the item, e.g. the train of a row.
+---@alias GuiListItem {id: string, text: string?, cells: string[]?, color: number[]?, tip: string?, header: boolean?, value: any?}
 
 ---A list of items, one in a row, scrolled up and down (see `GuiScrollBox`): an item is selected by a click, or by the arrows, Page Up,
 ---Page Down, Home and End while the list has the focus, and activated by a double click or Enter. The rows are drawn with the slices
@@ -113,8 +114,7 @@ function List:new(layout, onSelect, onActivate)
 	ScrollBox.new(self, layout)
 	self.focusable = true
 	self.style = "list"
-	-- The rows within the frame of the background, touching one another.
-	self.paddingPixels = 2
+	-- The rows touching one another.
 	self.childMargin = 0
 	self.selectAction = onSelect
 	self.activateAction = onActivate
@@ -255,11 +255,18 @@ function List:onKeyPressed(key)
 	return true
 end
 
----The background is drawn with the slice `list`, or `list_focus` while the list has the focus.
+---While the list has the focus, the slice `list_focus` is drawn over its rows, e.g. a frame; without it, a frame of the color `focus`.
 ---@param root GuiRoot
----@return string[]
-function List:getSliceNames(root)
-	return root.focus == self and {"list_focus", "list"} or {"list"}
+function List:drawOver(root)
+	if root.focus ~= self then
+		return
+	end
+	if root.theme:getSlice({"list_focus"}) then
+		root.theme:drawSlice({"list_focus"}, self.x, self.y, self.w, self.h, root:getPixelScale())
+	else
+		love.graphics.setColor(root.theme:getColor("focus"))
+		love.graphics.rectangle("line", self.x + 0.5, self.y + 0.5, self.w - 1, self.h - 1)
+	end
 end
 
 return List

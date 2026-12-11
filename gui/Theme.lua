@@ -30,7 +30,6 @@ Theme.DEFAULT_COLORS = {
 	input_focus = {0.125, 0.125, 0.125},
 	checkbox = {0.125, 0.125, 0.125},
 	list = {0.16, 0.16, 0.16},
-	list_focus = {0.16, 0.16, 0.16},
 	list_entry = {96 / 255, 96 / 255, 96 / 255},
 	list_entry_hover = {128 / 255, 128 / 255, 128 / 255},
 	list_entry_selected = {160 / 255, 160 / 255, 160 / 255},

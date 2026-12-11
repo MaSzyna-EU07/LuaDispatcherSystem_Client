@@ -93,43 +93,49 @@ T.test("a line too long for the window is cut at a whole character, with an elli
 	assert(text == "Rembert…", text)
 end)
 
-T.test("the window draws the cells of each line in their columns, in its color, and a header across it on the accent background", function()
+T.test("the window shows the lines in a table, the headers as its groups, keeps the row selected when refreshed, and goes to a train", function()
 	local UI = require("UI")
 	local UITrainList = require("UITrainList")
-	-- A font of 1 pixel a byte, also for the labels of the titles, which wrap their text.
-	local font = {getWidth = function(_, text) return #text end, getHeight = function() return 10 end, getWrap = function(_, text) return #text, {text} end}
-	require("Gspot").style.font = font
 	local ui = UI()
-	-- Columns of 2 and 3 tiles (20 pixels each), and the rest.
-	local columns = {{title = "A", width = 2}, {title = "B"}, {title = "C", width = 3}}
-	local spans = UITrainList.getColumnSpans(columns)
-	assert(spans[1].x == 0 and spans[2].x == 2 and spans[3].x == spans[2].x + spans[2].width and spans[3].width == 3)
-	assert(spans[1].width + spans[2].width + spans[3].width == 63, "the width of a line")
-	local window = UITrainList(ui, "test", "Test", columns, function()
-		return {
-			{text = "Blokada B", header = true},
-			{text = "R1: przebiegi ustawione", cells = {"R1", "przebiegi ustawione", "10:00"}, timetableID = "R1", color = TrainStatusView.COLORS.ROUTES_SET},
-		}
-	end)
+	---@diagnostic disable-next-line: duplicate-set-field
+	ui.root.getFont = function() return {getWidth = function(_, text) return #text * 10 end, getHeight = function() return 10 end} end
+	local lines = {
+		{text = "Blokada B", header = true},
+		{text = "R2: czeka", cells = {"R2", "czeka", "10:05"}, timetableID = "R2", color = TrainStatusView.COLORS.WAITS_FOR_TRAIN},
+		{text = "R1: przebiegi ustawione", cells = {"R1", "przebiegi ustawione", "10:00"}, timetableID = "R1", color = TrainStatusView.COLORS.ROUTES_SET},
+		{text = "Blokada C", header = true},
+		{text = "R1: czeka", cells = {"R1", "czeka", "10:01"}, timetableID = "R1"},
+	}
+	local window = UITrainList(ui, "test", "Test", {{title = "Pociąg", width = 4}, {title = "Stan"}, {title = "Od", width = 3}}, function() return lines end)
+	window:show()
+	ui.root:updateLayout()
+	local list = window.table.list
+	local ids = {}
+	for i, item in ipairs(list.items) do
+		ids[i] = item.id
+	end
+	assert(table.concat(ids, ",") == "header:Blokada B#1,train:R2#1,train:R1#1,header:Blokada C#1,train:R1#2", table.concat(ids, ","))
+	assert(list.items[1].header and list.items[2].color == TrainStatusView.COLORS.WAITS_FOR_TRAIN and list.items[2].value == "R2")
+	-- Sorted by the train: within each blockade.
+	window.table:sortBy(1)
+	assert(list.items[2].value == "R1" and list.items[3].value == "R2" and list.items[4].header)
+	list:select("train:R2#1")
+	lines[2].text = "R2: czeka dłużej"
 	window:refresh()
-	local header = ui.elements["test/list/1:"] --[[@as UITrainListEntry]]
-	local train = ui.elements["test/list/2:R1"] --[[@as UITrainListEntry]]
-	assert(header and train, "the entries")
-	header.style.font, train.style.font = font, font
-	T.printed = {}
-	header:draw({x = 100, y = 0, w = 1260, h = 20})
-	train:draw({x = 100, y = 20, w = 1260, h = 20})
-	assert(#T.printed == 4 and T.printed[1].text == "Blokada B" and T.printed[1].x == 105, "the header across the line")
-	assert(T.printed[2].text == "R1" and T.printed[2].x == 105, "the first column")
-	assert(T.printed[3].text == "przebiegi ustawione" and T.printed[3].x == 100 + 40 + 5, tostring(T.printed[3].x))
-	assert(T.printed[4].text == "10:00" and T.printed[4].x == 100 + (2 + spans[2].width) * 20 + 5, tostring(T.printed[4].x))
-	local blue = TrainStatusView.COLORS.ROUTES_SET
-	assert(T.printed[2].color[1] == blue[1] and T.printed[2].color[3] == blue[3], "blue")
-	assert(header.headerColor == ui.accentColor and train.headerColor == nil and train.tip == nil, "nothing cut")
-	-- A cell too long for its column is cut, and the whole text of the line is shown when hovering over it.
-	train.cells = {"R1", "przebiegi ustawione", string.rep("10:00 ", 12)}
-	train:draw({x = 100, y = 20, w = 1260, h = 20})
-	assert(T.printed[7].text:find("…$") and train.tip == "R1: przebiegi ustawione", T.printed[7].text)
+	assert(list.selected == "train:R2#1" and list.items[3].text == "R2: czeka dłużej", "still selected, and still sorted")
+	-- Activated: the schematic of the train is shown.
+	local LineQueueView = require("LineQueueView")
+	local findTrain = LineQueueView.findTrain
+	local highlighted = nil
+	---@diagnostic disable-next-line: duplicate-set-field
+	LineQueueView.findTrain = function(timetableID)
+		return {x = 3, y = 4}, {shortcut = "Rem", highlightTile = function(_, x, y) highlighted = timetableID .. "@" .. x .. "," .. y end}
+	end
+	local previous = _Project
+	_Project = {setCurrentSchematic = function() end}
+	list:activate()
+	assert(highlighted == "R2@3,4" and not window:isShown())
+	LineQueueView.findTrain, _Project = findTrain, previous
 end)
 
 T.test("a reason naming a station track tells the track of the station", function()

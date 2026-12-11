@@ -238,10 +238,17 @@ T.test("a list selects its items by a click and the keys, skipping the headers, 
 	root:mousepressed(5, 5, 1)
 	root:mousereleased(5, 5, 1)
 	assert(activated[2] == "1")
-	-- The background of the slice of the focus, and the rows within its frame of 2 pixels.
-	assert(list:getSliceNames(root)[1] == "list_focus" and list.clipInset == 2 and list.rows.x == 2)
+	-- The rows from the edges, and the frame of the focus over them, drawn after them.
+	assert(list.clipInset == 0 and list.rows.x == 0)
+	T.printed = {}
+	local order = {}
+	local drawOver, drawRow = list.drawOver, List.Row.draw
+	list.drawOver = function(this, r) table.insert(order, "over") drawOver(this, r) end
+	List.Row.draw = function(this, r) table.insert(order, "row") drawRow(this, r) end
+	root:draw()
+	list.drawOver, List.Row.draw = drawOver, drawRow
+	assert(order[#order] == "over" and order[1] == "row", table.concat(order, ","))
 	root:setFocus(nil)
-	assert(list:getSliceNames(root)[1] == "list")
 	list:setItems(items(5))
 	assert(list.selected == "1", "still there")
 	list:setItems({{id = "x", text = "x"}})
@@ -264,6 +271,24 @@ T.test("a table places its cells in its columns, cuts the long ones with their r
 	assert(tbl.spans[1].x == 0 and tbl.spans[1].w == 80 and tbl.spans[2].w == 400 - 15 - 80 - 60 and tbl.spans[3].x == 80 + 245)
 	local title = tbl.titles[1]
 	assert(title.x == 0 and title.w == 80)
+	-- Each title its own part of the header, the last one to the right end of the table, over the scroll bar too.
+	assert(tbl.titles[2].x == 80 and tbl.titles[2].w == 245 and tbl.titles[3].x == 80 + 245 and tbl.titles[3].w == 60 + 15)
+	-- The arrow of the sorting: drawn from the icon, or as a character without it.
+	local drawn = {}
+	root.theme.icons.sort_ascending = {getWidth = function() return 10 end, getHeight = function() return 10 end}
+	local draw = love.graphics.draw
+	---@diagnostic disable-next-line: duplicate-set-field
+	love.graphics.draw = function(image) table.insert(drawn, image) end
+	tbl:sortBy(2)
+	T.printed = {}
+	tbl.titles[2]:draw(root)
+	love.graphics.draw = draw
+	assert(drawn[1] == root.theme.icons.sort_ascending and T.printed[1].text == "Stan", "the icon, and the title without a character")
+	root.theme.icons.sort_ascending = nil
+	T.printed = {}
+	tbl.titles[2]:draw(root)
+	assert(T.printed[1].text == "Stan ▲", T.printed[1].text)
+	tbl.sortColumn = nil
 	root:mousepressed(5, 5, 1)
 	root:mousereleased(5, 5, 1)
 	local order = {}

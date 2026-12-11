@@ -237,6 +237,11 @@ end
 function Element:draw(root)
 end
 
+---Draws over the children of this element, after them, e.g. the frame of the focus of a list. Nothing by default.
+---@param root GuiRoot The root.
+function Element:drawOver(root)
+end
+
 -- The events. Each returns `true` if it has been handled, and otherwise it goes on to the parent. Nothing is handled by default.
 
 ---@param x number

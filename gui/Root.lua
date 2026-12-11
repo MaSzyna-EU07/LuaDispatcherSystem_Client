@@ -527,6 +527,12 @@ function Root:draw(layer)
 		for i, child in ipairs(element.children) do
 			drawElement(child, childClip)
 		end
+		if clip then
+			love.graphics.setScissor(clip[1], clip[2], clip[3], clip[4])
+		else
+			love.graphics.setScissor()
+		end
+		element:drawOver(self)
 	end
 	for i, child in ipairs(self.children) do
 		if not layer or child == layer then

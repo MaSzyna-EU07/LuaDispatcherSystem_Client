@@ -1,40 +1,44 @@
 local Class = require("lua.core.class")
+local Widgets = require("gui.Widgets")
+local Window = require("gui.Window")
+local List = require("gui.List")
+local TextInput = require("gui.TextInput")
 
+---The window of the schematics: the list of the schematics of the project, and the name, the shortcut and the length of the one selected,
+---with the buttons which add, save, go to, move and delete a schematic.
 ---@class UISchematicList : Class
 ---@overload fun(ui): UISchematicList
 local UISchematicList = Class:derive("UISchematicList")
 
----Constructs the UI schematic list.
+---Constructs the window, hidden, in the layer of the windows of the tree of the interface of the given UI.
 ---@param ui UI UI which owns this window.
 function UISchematicList:new(ui)
-    self.ui = ui
-
-	self.window = self.ui:createCenteredWindow("sl", "Lista schematów", 30, 20)
-	self.ui:addLabel("sl", nil, "Schematy", 0, 1, 17, 1)
-	self.schematics = self.ui:addComboBox("sl", "schematics", 0, 2, 17, 17)
-
-	-- Add a schematic, rename a schematic and go to schematic
-	self.ui:addButton("sl", "bAdd", "Dodaj schemat", 0, 19, 17, 1, self, self.addSchematic)
-
-	self.ui:addLabel("sl", nil, "Nazwa", 17, 1, 4, 1)
-	self.name = self.ui:addInput("sl", "name", 21, 1, 9, 1, self, nil, self.saveSchematic)
-	self.ui:addLabel("sl", nil, "Identyfikator", 17, 2, 8, 1)
-	self.id = self.ui:addInput("sl", "id", 25, 2, 5, 1, self, nil, self.saveSchematic)
-	self.ui:addLabel("sl", nil, "Długość [km]", 17, 3, 8, 1)
-	self.length = self.ui:addInput("sl", "length", 25, 3, 5, 1, self, nil, self.saveSchematic)
+	self.ui = ui
+	self.window = ui.root.windows:add(Window("Lista schematów", 30, 20), "schematics")
+	self.window.visible = false
+	local content = self.window.content
+	content:add(Widgets.Label({left = 0, top = 0, width = 17, height = 1}, "Schematy"))
+	self.schematics = content:add(List({left = 0, top = 1, width = 17, height = 17}, function(item) self:select(item and item.id) end,
+		function() self:goToSchematic() end), "list")
+	content:add(Widgets.Button({left = 0, top = 18, width = 17, height = 1}, "Dodaj schemat", function() self:addSchematic() end), "add")
+	local save = function() self:saveSchematic() end
+	content:add(Widgets.Label({left = 17, top = 0, width = 4, height = 1}, "Nazwa"))
+	self.name = content:add(TextInput({left = 21, top = 0, width = 9, height = 1}, "", nil, save), "name")
+	content:add(Widgets.Label({left = 17, top = 1, width = 8, height = 1}, "Identyfikator"))
+	self.id = content:add(TextInput({left = 25, top = 1, width = 5, height = 1}, "", nil, save), "id")
+	content:add(Widgets.Label({left = 17, top = 2, width = 8, height = 1}, "Długość [km]"))
+	self.length = content:add(TextInput({left = 25, top = 2, width = 5, height = 1}, "", nil, save), "length")
 	self.length.tip = "Długość linii narysowanej na tym schemacie w kilometrach, np. `4,5`. Puste = nie podano.\nWpisz ją dla schematów szlaków, na których narysowano mniej odstępów niż jest w rzeczywistości.\nSerwer mierzy wtedy trasy przez schemat tą długością zamiast liczbą narysowanych semaforów (1,3 km na semafor),\nco wpływa na wybór najszybszej trasy i na decyzje o wyprzedzaniu."
-	self.ui:addButton("sl", "bSave", "Zapisz zmiany", 18, 5, 11, 1, self, self.saveSchematic)
-	self.ui:addButton("sl", "bGo", "Skocz do schematu", 18, 6, 11, 1, self, self.goToSchematic)
-	self.ui:addButton("sl", "bMoveUp", "Przenieś do góry", 18, 7, 11, 1, self, self.moveSchematicUp)
-	self.ui:addButton("sl", "bMoveDown", "Przenieś na dół", 18, 8, 11, 1, self, self.moveSchematicDown)
-	self.ui:addButton("sl", nil, "Usuń schemat", 18, 14, 11, 1, self, self.deleteSchematic)
+	content:add(Widgets.Button({left = 18, top = 4, width = 11, height = 1}, "Zapisz zmiany", save), "save")
+	content:add(Widgets.Button({left = 18, top = 5, width = 11, height = 1}, "Skocz do schematu", function() self:goToSchematic() end), "go")
+	content:add(Widgets.Button({left = 18, top = 6, width = 11, height = 1}, "Przenieś do góry", function() self:moveSchematicUp() end), "up")
+	content:add(Widgets.Button({left = 18, top = 7, width = 11, height = 1}, "Przenieś na dół", function() self:moveSchematicDown() end), "down")
+	content:add(Widgets.Button({left = 18, top = 13, width = 11, height = 1}, "Usuń schemat", function() self:deleteSchematic() end), "delete")
 end
 
----Shows this window.
+---Shows this window on top, with the schematics as they are now, and the current one selected.
 function UISchematicList:show()
 	self.window:show()
-	self.window:setlevel()
-	self.schematics.scrollh:hide()
 	self:updateList()
 	self:selectCurrentSchematic()
 end
@@ -44,27 +48,28 @@ function UISchematicList:hide()
 	self.window:hide()
 end
 
+---Builds the list of the schematics again.
 function UISchematicList:updateList()
-	self.ui:removeElementChildren("sl/schematics")
+	local items = {}
 	for i, schematic in ipairs(_Project:getSchematics()) do
-		self.ui:addEntry("sl/schematics", schematic.shortcut, schematic:getFullName(), 0, i - 1, 16, 1, self, self.onEntrySelected, self.goToSchematic)
+		table.insert(items, {id = schematic.shortcut, text = schematic:getFullName()})
 	end
+	self.schematics:setItems(items)
 end
 
+---Selects the current schematic of the project.
 function UISchematicList:selectCurrentSchematic()
 	self:select(_Project.currentSchematicID)
 end
 
-function UISchematicList:onEntrySelected(entry)
-	self:select(entry.value)
-end
-
+---Selects the given schematic, and shows its name, shortcut and length in the fields.
+---@param shortcut string? The shortcut of the schematic.
 function UISchematicList:select(shortcut)
 	local schematic = _Project:getSchematic(shortcut)
-	self.name.value = schematic and schematic.name or ""
-	self.id.value = shortcut or ""
-	self.length.value = schematic and schematic.length and tostring(schematic.length) or ""
-	self.schematics.value = shortcut
+	self.name:setText(schematic and schematic.name or "")
+	self.id:setText(shortcut or "")
+	self.length:setText(schematic and schematic.length and tostring(schematic.length) or "")
+	self.schematics.selected = shortcut
 end
 
 function UISchematicList:addSchematic()
@@ -90,48 +95,53 @@ end
 
 ---Saves the changes made in the schematic list to the currently selected schematic.
 function UISchematicList:saveSchematic()
-	local length, valid = UISchematicList.parseLength(self.length.value)
+	local length, valid = UISchematicList.parseLength(self.length.text)
 	if not valid then
 		_Notifications:post("Długość schematu musi być liczbą kilometrów większą od zera albo pusta!", NotificationColor.RED)
 		return
 	end
-	if self.id.value == "" then
+	local selected = self.schematics.selected
+	local id = self.id.text
+	if not selected then
+		return
+	end
+	if id == "" then
 		_Notifications:post("Skrót schematu nie może być pusty!", NotificationColor.RED)
 		return
 	end
 	-- The shortcut can stay the same if only the name changes.
-	if self.id.value ~= self.schematics.value and _Project:getSchematic(self.id.value) then
-		_Notifications:post(string.format("Skrót schematu `%s` jest już zajęty!", self.id.value), NotificationColor.RED)
+	if id ~= selected and _Project:getSchematic(id) then
+		_Notifications:post(string.format("Skrót schematu `%s` jest już zajęty!", id), NotificationColor.RED)
 		return
 	end
-	_Project:setSchematicLength(self.schematics.value, length)
-	_Project:renameSchematic(self.schematics.value, self.name.value, self.id.value)
+	_Project:setSchematicLength(selected, length)
+	_Project:renameSchematic(selected, self.name.text, id)
 	-- Select the renamed entry, otherwise an error will appear.
-	self.schematics.value = self.id.value
+	self.schematics.selected = id
 	self:updateList()
 end
 
 ---Sets the project's current schematic to the selected schematic.
 function UISchematicList:goToSchematic()
-	_Project:setCurrentSchematic(self.schematics.value)
+	_Project:setCurrentSchematic(self.schematics.selected)
 	self:hide()
 end
 
 ---Moves the selected schematic up on the list.
 function UISchematicList:moveSchematicUp()
-	_Project:moveSchematicUp(self.schematics.value)
+	_Project:moveSchematicUp(self.schematics.selected)
 	self:updateList()
 end
 
 ---Moves the selected schematic down on the list.
 function UISchematicList:moveSchematicDown()
-	_Project:moveSchematicDown(self.schematics.value)
+	_Project:moveSchematicDown(self.schematics.selected)
 	self:updateList()
 end
 
 ---Deletes the selected schematic from the project, once the user has confirmed it, saying how many arrows lead to it.
 function UISchematicList:deleteSchematic()
-	local shortcut = self.schematics.value
+	local shortcut = self.schematics.selected
 	local schematic = _Project:getSchematic(shortcut)
 	if not schematic then
 		return

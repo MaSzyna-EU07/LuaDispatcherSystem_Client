@@ -7,7 +7,8 @@ local ScrollBox = require("gui.ScrollBox")
 ---(by default it can).
 ---@alias GuiTableColumn {title: string, width: number?, sortable: boolean?}
 
----A table: the titles of its columns on the slice `header` above a list of its rows (see `GuiList`), each item with its cells. A cell too long
+---A table: the titles of its columns above a list of its rows, each title on its own slice `header`, with the icon `sort_ascending`
+---or `sort_descending` at the column the rows are sorted by (see `GuiList`), each item with its cells. A cell too long
 ---for its column is cut with `…`, and the whole row shown as its tip. A click on the title of a column sorts the rows by it, and another one
 ---the other way: the rows of each group (the rows after a header, see `GuiListItem`) are sorted among themselves, the numbers in the texts
 ---as numbers (see `Table.compareCells()`).
@@ -39,16 +40,42 @@ function Title:onClick()
 	return true
 end
 
+---Returns the names of the icons of the arrow of the sorting, the one wanted first: `sort_descending` or `sort_ascending`, and then the arrows
+---of the scroll bar.
+---@param descending boolean Whether the rows are sorted the other way.
+---@return string[]
+function Title.getArrowNames(descending)
+	return descending and {"sort_descending", "arrow_down"} or {"sort_ascending", "arrow_up"}
+end
+
 ---@param root GuiRoot
 function Title:draw(root)
+	root.theme:drawSlice({"header"}, self.x, self.y, self.w, self.h, root:getPixelScale())
 	local column = self.owner.columns[self.index]
 	local text = column.title
+	local arrow = nil
 	if self.owner.sortColumn == self.index then
-		text = text .. (self.owner.sortDescending and " ▼" or " ▲")
+		for i, name in ipairs(Title.getArrowNames(self.owner.sortDescending)) do
+			arrow = arrow or root.theme:getIcon(name)
+		end
+		if not arrow then
+			text = text .. (self.owner.sortDescending and " ▼" or " ▲")
+		end
+	end
+	local width = self.w
+	if arrow then
+		-- The arrow at the right edge, made smaller if it is higher than the title without its margins.
+		local margin = math.floor(root.unit / 4)
+		local scale = math.min(root:getPixelScale(), (self.h - margin * 2) / arrow:getHeight())
+		local aw, ah = arrow:getWidth() * scale, arrow:getHeight() * scale
+		love.graphics.setColor(1, 1, 1)
+		love.graphics.draw(arrow, math.floor(self.x + self.w - margin - aw + 0.5), math.floor(self.y + (self.h - ah) / 2 + 0.5), 0, scale, scale)
+		width = self.w - margin - aw
 	end
 	love.graphics.setColor(root.theme:getColor("text"))
-	Widgets.drawText(root, text, self.x, self.y, self.w, self.h, "left")
+	Widgets.drawText(root, text, self.x, self.y, width, self.h, "left")
 end
+
 
 ---Creates a table.
 ---@param layout GuiLayout? Where it is placed.
@@ -71,7 +98,8 @@ function Table:new(layout, columns, onSelect, onActivate)
 	---The spans of the columns, in pixels from the left of a row, found by the layout.
 	---@type {x: number, w: number}[]
 	self.spans = {}
-	self.header = self:add(Widgets.Panel({left = 0, top = 0, right = 0, height = 1}, "header"), "header")
+	-- The titles each draw their own part of the header.
+	self.header = self:add(Element({left = 0, top = 0, right = 0, height = 1}), "header")
 	self.titles = {}
 	for i = 1, #columns do
 		self.titles[i] = self.header:add(Title(self, i), "title" .. i)
@@ -106,6 +134,11 @@ function Table:layoutChildren(unit)
 	self.spans = Table.getSpans(self.columns, self.w - math.floor(ScrollBox.BAR_WIDTH * unit + 0.5), unit)
 	for i, title in ipairs(self.titles) do
 		title.layout = {left = self.spans[i].x / unit, width = self.spans[i].w / unit, top = 0, bottom = 0}
+	end
+	-- The title of the last column reaches the right end of the table, over the scroll bar too.
+	local last = self.titles[#self.titles]
+	if last then
+		last.layout = {left = self.spans[#self.spans].x / unit, right = 0, top = 0, bottom = 0}
 	end
 	Element.layoutChildren(self, unit)
 end

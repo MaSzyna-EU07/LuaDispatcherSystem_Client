@@ -47,7 +47,7 @@ local STATION_TRACK_REASONS = {
 ---The colors of the statuses in the window of the trains: blue for a train whose routes are set, yellow for one waiting for another train,
 ---red for a problem which may keep the train from finishing its timetable, or leave it stuck.
 TrainStatusView.COLORS = {
-	ROUTES_SET = {0.45, 0.7, 1},
+	ROUTES_SET = {0.3, 0.55, 1},
 	WAITS_FOR_TRAIN = {1, 0.85, 0.3},
 	PROBLEM = {1, 0.4, 0.4},
 }

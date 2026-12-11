@@ -110,7 +110,7 @@
 				4,
 				4
 			],
-			"description": "The background of a list or of the rows of a table; the rows are 2 pixels within its edges."
+			"description": "The background of a list or of the rows of a table."
 		},
 		"list_focus": {
 			"file": "list_focus.png",
@@ -120,7 +120,7 @@
 				4,
 				4
 			],
-			"description": "The background of a list with the focus: its rows are selected by the arrows."
+			"description": "Drawn over a list with the focus, over its rows too, e.g. a frame with a transparent middle: its rows are selected by the arrows."
 		},
 		"checkbox": {
 			"file": "checkbox.png",
@@ -214,6 +214,14 @@
 		}
 	},
 	"icons": {
+		"sort_ascending": {
+			"file": "sort_ascending.png",
+			"description": "The arrow at the title of the column a table is sorted by, from the smallest."
+		},
+		"sort_descending": {
+			"file": "sort_descending.png",
+			"description": "The arrow at the title of the column a table is sorted by, from the largest."
+		},
 		"check_mark": {
 			"file": "check_mark.png",
 			"description": "The mark of a checked checkbox."
