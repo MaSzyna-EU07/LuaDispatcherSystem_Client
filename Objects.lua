@@ -21,7 +21,7 @@ function Objects:new()
 	---@type Registry<Vehicle>
 	self.vehicles = Registry("vehicle", true)
 	---The consist of each train as the server has told it, keyed by its timetable ID: the IDs of its vehicles in their order, from one end
-	---of the train to the other, each marked if it is turned the other way, and the length of the train in metres, if known.
+	---of the train to the other, each marked if it is turned the other way, and the length of the train in meters, if known.
 	---@type table<string, {vehicles: {id: string, reversed: boolean}[], length: number?}>
 	self.trainConsists = {}
 	---What the dispatcher of each schematic does with each train, or why the train waits there, as the server has told it
@@ -57,7 +57,7 @@ end
 ---Sets the consist of the given train, see `trainConsists`, or forgets it if it is empty.
 ---@param timetableID string The timetable ID of the train.
 ---@param vehicles {id: string, reversed: boolean}[] The vehicles, in their order.
----@param length number? The length of the train in metres, if known.
+---@param length number? The length of the train in meters, if known.
 function Objects:setTrainConsist(timetableID, vehicles, length)
 	-- An empty consist is one forgotten, e.g. as its vehicles go on under another number: they are not shown as two trains.
 	self.trainConsists[timetableID] = #vehicles > 0 and {vehicles = vehicles, length = length} or nil

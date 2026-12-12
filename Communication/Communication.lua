@@ -238,7 +238,7 @@ local COM_FUNCTIONS = {
 		},
 		handle = function(com, params)
 			local track = _Obj:getTrack(com.ids.tracks[params.trackID])
-			-- Semaphore ID 0 means that the reservation has been cancelled.
+			-- Semaphore ID 0 means that the reservation has been canceled.
 			local semaphore = _Obj:getSemaphore(com.ids.semaphores[params.semaphoreID])
 			if track then
 				track:setSemaphore(semaphore)

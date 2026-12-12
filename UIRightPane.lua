@@ -27,7 +27,7 @@ local FIELD_TYPES = {
 		read = function(pane, text) return pane:prepareSemaphoreID(text) end,
 		show = function(pane, value) return value or "" end,
 	},
-	-- A length in metres, with a dot or a comma; nothing or anything else is no length.
+	-- A length in meters, with a dot or a comma; nothing or anything else is no length.
 	length = {
 		read = function(pane, text)
 			local length = tonumber((text:gsub(",", ".")))

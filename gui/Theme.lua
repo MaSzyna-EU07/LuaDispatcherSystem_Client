@@ -1,5 +1,6 @@
 local Class = require("lua.core.class")
 local json = require("lua.core.json")
+local Severity = require("lua.core.Utils.LogSeverity")
 
 ---The look of the interface: the nine-slice images and the icons of `data/ui/theme.json` (see `data/ui/README.md`), and the colors.
 ---An element drawn with a slice which is not there, e.g. without the file, is drawn with the flat color of the same name, as the interface
@@ -152,7 +153,7 @@ end
 function Theme:problem(text)
 	table.insert(self.problems, text)
 	if _Log then
-		_Log.write(text)
+		_Log.write(text, Severity.WARNING)
 	end
 end
 

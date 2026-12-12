@@ -13,7 +13,7 @@ function Track:new(id)
 	self.semaphore = nil
 	---@type table<string, integer>
 	self.vehicles = {}
-	---The length of the isolated circuit of this track in metres, as the simulator gives it, if it does (since protocol 5.16).
+	---The length of the isolated circuit of this track in meters, as the simulator gives it, if it does (since protocol 5.16).
 	---@type number?
 	self.simLength = nil
 	---Whether the simulator has an isolated circuit of this track, i.e. one with a track of the scenery in it, as it tells the server
