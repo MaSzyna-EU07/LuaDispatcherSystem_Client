@@ -38,9 +38,6 @@ function Schematic:new(name, shortcut)
 	---For how many seconds a tile with a problem with a route is highlighted, see `:highlightTile()`.
 	self.PROBLEM_HIGHLIGHT_TIME = 3
 	self.CANVAS_MARGIN = 2
-	---The index of what is drawn on this schematic, see `SchematicIndex`, made when the map is indexed (see `MapIndex`).
-	---@type SchematicIndex?
-	self.index = nil
 
 	if type(name) == "table" then
 		self:deserialize(name)
