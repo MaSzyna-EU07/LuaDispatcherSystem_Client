@@ -252,9 +252,9 @@ function TrainStatusView.getCirculation(timetableID)
 	if not data then
 		return nil
 	end
-	local timetables = type(data.timetables) == "table" and data.timetables or {}
-	for i, circulation in ipairs(type(data.circulations) == "table" and data.circulations or {}) do
-		local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+	local timetables = _Utils.asTable(data.timetables)
+	for i, circulation in ipairs(_Utils.asTable(data.circulations)) do
+		local numbers = _Utils.asTable(circulation.timetables)
 		for j, number in ipairs(numbers) do
 			if number == timetableID then
 				local next = numbers[j + 1]

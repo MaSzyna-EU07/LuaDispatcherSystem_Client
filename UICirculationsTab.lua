@@ -23,6 +23,18 @@ local ID_Y, START_Y, TRAINSET_Y, TITLES_Y, CHAIN_Y, ADD_Y, PROBLEMS_Y = 0, 1, 2,
 ---The color of a timetable of the chain with a problem, and of the problems.
 local PROBLEM_COLOR = {1, 0.4, 0.4}
 
+---Returns the text of the label of the given trainset of a circulation: its short description (see `TimetableEditor.describeTrainset()`),
+---`?` for a trainset without vehicles, or `—` for none.
+---@param trainset string? The trainset.
+---@return string
+function UICirculationsTab.describeTrainset(trainset)
+	if not trainset then
+		return "—"
+	end
+	local description = TimetableEditor.describeTrainset(trainset)
+	return description ~= "" and description or "?"
+end
+
 ---Creates the tab in the given container.
 ---@param editor UITimetableEditor The editor.
 ---@param container GuiElement The container of the tab.
@@ -170,7 +182,7 @@ function UICirculationsTab:buildForm()
 	-- The trainset, pasted from the clipboard.
 	local trainset = type(circulation.start) == "table" and circulation.start.trainset or nil
 	form:add(Widgets.Label({left = 0, top = TRAINSET_Y, width = 3, height = 1}, "Skład"))
-	local description = form:add(Widgets.Label({left = 3, top = TRAINSET_Y, width = 25, height = 1}, TimetableFile.describeTrainset(trainset) or (trainset and "?" or "—")), "trainset")
+	local description = form:add(Widgets.Label({left = 3, top = TRAINSET_Y, width = 25, height = 1}, UICirculationsTab.describeTrainset(trainset)), "trainset")
 	description.ownTip = TimetableEditor.formatTrainset(trainset)
 	-- Its header: where it is put on the tracks, how fast, and which way.
 	if trainset then
@@ -329,7 +341,7 @@ function UICirculationsTab:setTrainset(trainset)
 	if not circulation then
 		return
 	end
-	circulation.start = type(circulation.start) == "table" and circulation.start or {}
+	circulation.start = _Utils.asTable(circulation.start)
 	circulation.start.trainset = trainset
 	self:buildForm()
 	self.editor:onChanged()

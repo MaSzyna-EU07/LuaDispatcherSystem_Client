@@ -82,7 +82,7 @@ function UITrainsetsTab:paste()
 		return
 	end
 	local file = self.editor:getFile()
-	file.trainsets = type(file.trainsets) == "table" and file.trainsets or {}
+	file.trainsets = _Utils.asTable(file.trainsets)
 	table.insert(file.trainsets, trainset)
 	self.editor:onChanged()
 end

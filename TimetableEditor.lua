@@ -38,8 +38,8 @@ TimetableEditor.STATION_COLUMNS = {
 function TimetableEditor.getFile(project)
 	local file = project.timetables or {version = 1, timetables = {}, circulations = {}}
 	project.timetables = file
-	file.timetables = type(file.timetables) == "table" and file.timetables or {}
-	file.circulations = type(file.circulations) == "table" and file.circulations or {}
+	file.timetables = _Utils.asTable(file.timetables)
+	file.circulations = _Utils.asTable(file.circulations)
 	return file
 end
 
@@ -82,7 +82,7 @@ end
 function TimetableEditor.checkTimetable(number, data, stations, network)
 	local known = nil
 	if stations and next(stations) then
-		local list = type(data.stations) == "table" and data.stations or {}
+		local list = _Utils.asTable(data.stations)
 		local first, last = nil, nil
 		for i, station in ipairs(list) do
 			if station.name and stations[station.name] then
@@ -105,7 +105,7 @@ function TimetableEditor.checkTimetable(number, data, stations, network)
 		end})
 	end
 	local problems = TimetableFile.checkTimetable(number, data, known)
-	local list = type(data.stations) == "table" and data.stations or {}
+	local list = _Utils.asTable(data.stations)
 	for i = 2, network and #list or 0 do
 		local from, to = list[i - 1].name, list[i].name
 		local before = list[i - 2] and list[i - 2].name
@@ -148,7 +148,7 @@ end
 ---@return table?
 function TimetableEditor.getCirculation(file, number)
 	for i, circulation in ipairs(file.circulations) do
-		for j, other in ipairs(type(circulation.timetables) == "table" and circulation.timetables or {}) do
+		for j, other in ipairs(_Utils.asTable(circulation.timetables)) do
 			if other == number then
 				return circulation
 			end
@@ -167,7 +167,7 @@ function TimetableEditor.getTimetableLines(file, stations, network)
 	local lines = {}
 	for i, number in ipairs(_Utils.tableGetSortedKeys(file.timetables)) do
 		local data = file.timetables[number]
-		local list = type(data.stations) == "table" and data.stations or {}
+		local list = _Utils.asTable(data.stations)
 		local route = #list > 0 and string.format("%s - %s", tostring(list[1].name or "?"), tostring(list[#list].name or "?")) or ""
 		local circulation = TimetableEditor.getCirculation(file, number)
 		local cells = {number, tostring(data.category or ""), TimetableFile.formatStart(data.start), route, circulation and tostring(circulation.id) or ""}
@@ -205,7 +205,7 @@ function TimetableEditor.getStationTimes(data)
 	local start = TimetableFile.parseStart(data.start)
 	local times = start and TimetableFile.getStationTimes(data, start) or {}
 	local texts = {}
-	for i, station in ipairs(type(data.stations) == "table" and data.stations or {}) do
+	for i, station in ipairs(_Utils.asTable(data.stations)) do
 		local time = times[i] or {}
 		texts[i] = {arrival = time.arrival and TimetableEditor.formatStationTime(time.arrival) or "",
 			departure = time.departure and TimetableEditor.formatStationTime(time.departure) or ""}
@@ -287,7 +287,7 @@ end
 function TimetableEditor.removeTimetable(file, number)
 	file.timetables[number] = nil
 	for i, circulation in ipairs(file.circulations) do
-		local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+		local numbers = _Utils.asTable(circulation.timetables)
 		for j = #numbers, 1, -1 do
 			if numbers[j] == number then
 				table.remove(numbers, j)
@@ -313,7 +313,7 @@ function TimetableEditor.renameTimetable(file, number, newNumber)
 	file.timetables[newNumber] = file.timetables[number]
 	file.timetables[number] = nil
 	for i, circulation in ipairs(file.circulations) do
-		local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+		local numbers = _Utils.asTable(circulation.timetables)
 		for j, other in ipairs(numbers) do
 			if other == number then
 				numbers[j] = newNumber
@@ -327,7 +327,7 @@ end
 ---@param data table The timetable data.
 ---@param index integer The station after which the new one comes.
 function TimetableEditor.addStation(data, index)
-	data.stations = type(data.stations) == "table" and data.stations or {}
+	data.stations = _Utils.asTable(data.stations)
 	table.insert(data.stations, index + 1, {travelTime = index > 0 and 5 or 0})
 end
 
@@ -466,7 +466,7 @@ function TimetableEditor.getCarriers(file, places, except)
 	for carrier, _ in pairs(places and places.carriers or {}) do
 		carriers[carrier] = true
 	end
-	for i, circulation in ipairs(type(file.circulations) == "table" and file.circulations or {}) do
+	for i, circulation in ipairs(_Utils.asTable(file.circulations)) do
 		if circulation ~= except and type(circulation.carrier) == "string" and circulation.carrier ~= "" then
 			carriers[circulation.carrier] = true
 		end
@@ -491,7 +491,7 @@ end
 ---@param circulation table The circulation.
 ---@return "track"|"sceneryEnd", string
 function TimetableEditor.getStart(circulation)
-	local start = type(circulation.start) == "table" and circulation.start or {}
+	local start = _Utils.asTable(circulation.start)
 	if start.sceneryEnd then
 		return "sceneryEnd", tostring(start.sceneryEnd)
 	end
@@ -503,7 +503,7 @@ end
 ---@param kind "track"|"sceneryEnd" Where.
 ---@param text string The track or the end.
 function TimetableEditor.setStart(circulation, kind, text)
-	local start = type(circulation.start) == "table" and circulation.start or {}
+	local start = _Utils.asTable(circulation.start)
 	text = _Utils.strTrim(text)
 	start.track, start.sceneryEnd = nil, nil
 	if text ~= "" then
@@ -566,9 +566,9 @@ function TimetableEditor.getCirculationLines(file, places)
 	for i, circulation in ipairs(file.circulations) do
 		local id = tostring(circulation.id)
 		local kind, place = TimetableEditor.getStart(circulation)
-		local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
-		local start = type(circulation.start) == "table" and circulation.start or {}
-		local cells = {id, place, table.concat(numbers, " → "), TimetableFile.describeTrainset(start.trainset) or ""}
+		local numbers = _Utils.asTable(circulation.timetables)
+		local start = _Utils.asTable(circulation.start)
+		local cells = {id, place, table.concat(numbers, " → "), TimetableEditor.describeTrainset(start.trainset)}
 		local problem = #TimetableEditor.getCirculationProblems(file, circulation, places) > 0
 		local given = {}
 		for j, cell in ipairs(cells) do
@@ -679,13 +679,13 @@ end
 ---@param circulation table The circulation.
 ---@return ChainRow[]
 function TimetableEditor.getChainRows(file, circulation)
-	local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+	local numbers = _Utils.asTable(circulation.timetables)
 	local times = TimetableFile.findTimes(file.timetables, numbers, nil)
 	local parking = TimetableEditor.getParking(circulation)
 	local rows = {}
 	for i, number in ipairs(numbers) do
 		local data = file.timetables[number]
-		local stations = data and type(data.stations) == "table" and data.stations or {}
+		local stations = _Utils.asTable(data and data.stations)
 		local route = #stations > 0 and string.format("%s - %s", tostring(stations[1].name or "?"), tostring(stations[#stations].name or "?")) or ""
 		local row = {number = number, line = data and data.line and tostring(data.line) or "", name = data and data.name and tostring(data.name) or "",
 			route = route, start = "", arrival = "", layover = "", problem = data == nil}
@@ -700,7 +700,7 @@ function TimetableEditor.getChainRows(file, circulation)
 			end
 		end
 		local previous = i > 1 and file.timetables[numbers[i - 1]]
-		local previousStations = previous and type(previous.stations) == "table" and previous.stations or {}
+		local previousStations = _Utils.asTable(previous and previous.stations)
 		local last = previousStations[#previousStations]
 		if last and stations[1] and last.name ~= stations[1].name then
 			row.problem = true
@@ -739,7 +739,7 @@ function TimetableEditor.addToChain(file, circulation, number)
 	if other then
 		return string.format("Rozkład %s jest już w obiegu %s.", number, tostring(other.id))
 	end
-	circulation.timetables = type(circulation.timetables) == "table" and circulation.timetables or {}
+	circulation.timetables = _Utils.asTable(circulation.timetables)
 	table.insert(circulation.timetables, number)
 	return nil
 end
@@ -820,6 +820,14 @@ function TimetableEditor.setTrainsetReversed(trainset, reversed)
 	return TimetableEditor.setTrainsetHeader(trainset, header)
 end
 
+---Returns the short description of the given trainset in Polish (see `TimetableFile.describeTrainset()`), or an empty text if it has no vehicles.
+---@param trainset string? The trainset.
+---@return string
+function TimetableEditor.describeTrainset(trainset)
+	local description = TimetableFile.describeTrainset(trainset)
+	return description and Message.toText(description, "pl") or ""
+end
+
 ---Returns the given trainset with each vehicle in a line of its own, from `node` to `enddynamic`, e.g. for its tip.
 ---@param trainset string? The trainset.
 ---@return string?
@@ -835,8 +843,8 @@ end
 ---@return UITrainListLine[]
 function TimetableEditor.getTrainsetLines(file)
 	local lines = {}
-	for i, trainset in ipairs(type(file.trainsets) == "table" and file.trainsets or {}) do
-		local cells = {tostring(i), TimetableFile.describeTrainset(trainset) or "", TimetableEditor.isTrainsetReversed(trainset) and "tak" or "", tostring(trainset)}
+	for i, trainset in ipairs(_Utils.asTable(file.trainsets)) do
+		local cells = {tostring(i), TimetableEditor.describeTrainset(trainset), TimetableEditor.isTrainsetReversed(trainset) and "tak" or "", tostring(trainset)}
 		table.insert(lines, {text = tostring(trainset), tip = TimetableEditor.formatTrainset(trainset), cells = cells, timetableID = tostring(i)})
 	end
 	return lines
@@ -854,14 +862,14 @@ TimetableEditor.RETURN_TURNAROUND = 10
 ---@param minutes number? The layover before the return, in minutes, `RETURN_TURNAROUND` by default.
 ---@return string?, string?
 function TimetableEditor.addReturn(file, circulation, minutes)
-	local numbers = type(circulation.timetables) == "table" and circulation.timetables or {}
+	local numbers = _Utils.asTable(circulation.timetables)
 	local last = numbers[#numbers]
 	local data = last and file.timetables[last]
 	if not data then
 		return nil, "Obieg nie ma rozkładu, do którego można dodać powrotny."
 	end
 	local times = TimetableFile.findTimes(file.timetables, numbers, nil)
-	local stations = type(data.stations) == "table" and data.stations or {}
+	local stations = _Utils.asTable(data.stations)
 	if not times or #stations < 2 then
 		return nil, string.format("Rozkład %s nie ma poprawnego startu albo dwóch stacji.", last)
 	end
@@ -927,8 +935,8 @@ function TimetableEditor.import(file, imported, replace)
 			counts.circulations = counts.circulations + 1
 		end
 	end
-	for i, trainset in ipairs(type(imported.trainsets) == "table" and imported.trainsets or {}) do
-		file.trainsets = type(file.trainsets) == "table" and file.trainsets or {}
+	for i, trainset in ipairs(_Utils.asTable(imported.trainsets)) do
+		file.trainsets = _Utils.asTable(file.trainsets)
 		local known = false
 		for j, other in ipairs(file.trainsets) do
 			known = known or other == trainset

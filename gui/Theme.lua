@@ -125,10 +125,10 @@ function Theme:load()
 		return
 	end
 	local directory = self.path:match("^(.*/)") or ""
-	for name, definition in pairs(type(data.slices) == "table" and data.slices or {}) do
+	for name, definition in pairs(_Utils.asTable(data.slices)) do
 		self:loadSlice(name, definition, directory)
 	end
-	for name, definition in pairs(type(data.icons) == "table" and data.icons or {}) do
+	for name, definition in pairs(_Utils.asTable(data.icons)) do
 		local image = type(definition) == "table" and type(definition.file) == "string" and self.loadImage(directory .. definition.file)
 		if image then
 			self.icons[name] = image
@@ -136,7 +136,7 @@ function Theme:load()
 			self:problem(string.format("The icon %s of the theme cannot be loaded", name))
 		end
 	end
-	for name, value in pairs(type(data.colors) == "table" and data.colors or {}) do
+	for name, value in pairs(_Utils.asTable(data.colors)) do
 		local color = Theme.parseColor(value)
 		if color then
 			self.colors[name] = color
@@ -168,7 +168,7 @@ function Theme:loadSlice(name, definition, directory)
 		return
 	end
 	local width, height = image:getWidth(), image:getHeight()
-	local margins = type(definition.margins) == "table" and definition.margins or {}
+	local margins = _Utils.asTable(definition.margins)
 	local valid = #margins == 4
 	for i = 1, 4 do
 		valid = valid and type(margins[i]) == "number" and margins[i] >= 0

@@ -1,5 +1,5 @@
-local Class = require("lua.core.class")
 local Registry = require("lua.core.Registry")
+local ObjectsBase = require("lua.core.ObjectsBase")
 local Blockade = require("lua.Blockade")
 local Timetable = require("lua.core.Timetable")
 local Track = require("lua.Track")
@@ -8,23 +8,16 @@ local Semaphore = require("lua.Semaphore")
 local Vehicle = require("lua.Vehicle")
 
 ---Stores all objects existing on the server's simulation and their states over time.
----@class Objects : Class
+---@class Objects : ObjectsBase
 ---@overload fun(): Objects
-local Objects = Class:derive("Objects")
+local Objects = ObjectsBase:derive("Objects")
 
 function Objects:new()
-    -- The objects of each kind, see the typed functions below. The IDs of the tracks, the switches, the semaphores and the vehicles
+    -- The devices, see `ObjectsBase`, and the objects of the other kinds, see the typed functions below. The IDs of the vehicles
     -- are case-insensitive.
-    ---@type Registry<Blockade>
-    self.blockades = Registry("blockade")
+    ObjectsBase.new(self)
     ---@type Registry<Timetable>
     self.timetables = Registry("timetable")
-    ---@type Registry<Track>
-    self.tracks = Registry("track", true)
-    ---@type Registry<Switch>
-    self.switches = Registry("switch", true)
-    ---@type Registry<Semaphore>
-    self.semaphores = Registry("semaphore", true)
 	---@type Registry<Vehicle>
 	self.vehicles = Registry("vehicle", true)
 	---The consist of each train as the server has told it, keyed by its timetable ID: the IDs of its vehicles in their order, from one end
@@ -136,13 +129,6 @@ function Objects:addVehicle(id)
     return self.vehicles:set(id, Vehicle(id))
 end
 
----Returns a Blockade based on its simulation name, or `nil` if it's not found.
----@param name string? Blockade ID.
----@return Blockade?
-function Objects:getBlockade(name)
-	return self.blockades:get(name)
-end
-
 ---Returns a Timetable based on its name (number), or `nil` if it's not found or no name is given.
 ---@param name string? Timetable shortcut.
 ---@return Timetable?
@@ -192,48 +178,6 @@ function Objects:getStationStops(station)
         return a.index < b.index
     end)
     return stops
-end
-
----Returns a Track based on its simulation name, or `nil` if it is not found.
----@param name string? For example: `"Eb_It2"`. Case-insensitive. If `nil`, returns `nil`.
----@return Track?
-function Objects:getTrack(name)
-	return self.tracks:get(name)
-end
-
----Returns a Track based on its simulation name, or throws an error if it is not found.
----@param name string For example: `"Eb_It2"`. Case-insensitive.
----@return Track
-function Objects:assertGetTrack(name)
-	return self.tracks:assertGet(name)
-end
-
----Returns a Switch based on its simulation name, or `nil` if it is not found.
----@param name string? For example: `"Eb_39"`. Case-insensitive. If `nil`, returns `nil`.
----@return Switch?
-function Objects:getSwitch(name)
-	return self.switches:get(name)
-end
-
----Returns a Switch based on its simulation name, or throws an error if it is not found.
----@param name string For example: `"Eb_39"`. Case-insensitive.
----@return Switch
-function Objects:assertGetSwitch(name)
-	return self.switches:assertGet(name)
-end
-
----Returns a Semaphore based on its simulation name, or `nil` if it is not found.
----@param name string? For example: `"Eb_A"`. Case-insensitive. If `nil`, returns `nil`.
----@return Semaphore?
-function Objects:getSemaphore(name)
-	return self.semaphores:get(name)
-end
-
----Returns a Semaphore based on its simulation name, or throws an error if it is not found.
----@param name string For example: `"Eb_A"`. Case-insensitive.
----@return Semaphore
-function Objects:assertGetSemaphore(name)
-	return self.semaphores:assertGet(name)
 end
 
 ---Returns a Vehicle based on its simulation name, or `nil` if it is not found.

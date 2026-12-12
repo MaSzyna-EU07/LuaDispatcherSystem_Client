@@ -319,7 +319,7 @@ function UITimetableEditor:buildStations(data)
 	-- The rows touch one another, and their fields stand apart within them, as the other elements of the window do.
 	box.childMargin = 0
 	self.stationBox = box
-	local stations = type(data.stations) == "table" and data.stations or {}
+	local stations = _Utils.asTable(data.stations)
 	for i, station in ipairs(stations) do
 		local row = box:add(Element({left = 0, top = i - 1, right = 0, height = 1}), tostring(i))
 		row.transparent = true

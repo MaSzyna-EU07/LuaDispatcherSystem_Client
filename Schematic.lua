@@ -1461,7 +1461,7 @@ function Schematic:getTimetableTimeDisplay(planned, actual, defaultColor)
 	if not planned then
 		return "", defaultColor
 	end
-	local text = _Time.timeToStrRJ(planned)
+	local text = _Time.timeToStr(planned, true)
 	if not actual then
 		return text, defaultColor
 	end
