@@ -2,6 +2,8 @@ local Class = require("lua.core.class")
 local Severity = require("lua.core.Utils.LogSeverity")
 local Protocol = require("lua.core.Protocol")
 local NotificationColor = require("lua.core.Enums.NotificationColor")
+local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
+local SemaphoreType = require("lua.core.Enums.SemaphoreType")
 local LogFileReader = require("Communication.LogFileReader")
 local CommandFileWriter = require("Communication.CommandFileWriter")
 local NotificationHistory = require("NotificationHistory")
@@ -180,9 +182,9 @@ local COM_FUNCTIONS = {
 		},
 		handle = function(com, params)
 			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
-			if blockade then
-				-- The byte is the value of `BlockadeDirection`.
-				blockade:setDirection(params.direction)
+			local direction = Protocol.decodeEnum(BlockadeDirection, params.direction)
+			if blockade and direction then
+				blockade:setDirection(direction)
 			end
 		end,
 	},
@@ -224,7 +226,7 @@ local COM_FUNCTIONS = {
 		handle = function(com, params)
 			local blockade = _Obj:getBlockade(com.ids.blockades[params.blockadeID])
 			if blockade then
-				blockade:setClosed(params.closed == 1)
+				blockade:setClosed(Protocol.decodeFlag(params.closed))
 			end
 		end,
 	},
@@ -401,7 +403,7 @@ local COM_FUNCTIONS = {
 			end
 			local reason = Protocol.decodeOptionalEnum(params.reason)
 			_Obj:setTrainStatus(timetableID, params.schematic, reason and {
-				entered = params.entered == 1,
+				entered = Protocol.decodeFlag(params.entered),
 				reason = reason,
 				by = params.by ~= "" and params.by or nil,
 				time = params.time,
@@ -661,7 +663,7 @@ local COM_FUNCTIONS = {
 		},
 		handle = function(com, params)
 			com:initObject(com.ids.semaphores, params.semaphoreN)
-			_Obj:addSemaphore(params.semaphoreN, {type = params.type})
+			_Obj:addSemaphore(params.semaphoreN, {type = Protocol.decodeEnum(SemaphoreType, params.type) or SemaphoreType.SEM})
 		end,
 	},
 	[Protocol.Op.INIT_BLOCKADE] = {
