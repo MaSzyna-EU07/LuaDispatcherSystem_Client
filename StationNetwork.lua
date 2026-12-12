@@ -148,7 +148,7 @@ function StationNetwork:follow(name, start, startDir)
 			if tile:isExitPoint() and tile:getWarpExitDirection() ~= state.dir then
 				if tile:isSceneryEnd() then
 					-- Out of the scenery: the stations behind it, in their order.
-					for k, behind in ipairs(type(tile.sceneryEndStations) == "table" and tile.sceneryEndStations or {}) do
+					for k, behind in ipairs(tile.sceneryEndStations or {}) do
 						record(behind, distance + k)
 					end
 				else

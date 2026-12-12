@@ -28,7 +28,7 @@ local function track(fields)
 end
 
 ---Returns a project: the end of the scenery towards Z, the station A, a line with the halts H1 and H2, the station B, and the end of the scenery
----towards C and D.
+---towards C and D, given as a text, as a project edited by hand may have them (see `Tile.readStationList()`).
 local function project()
 	local p = Project()
 	p:deserialize({version = 6, stationIndex = {"A", "AB", "B"}, stations = {
@@ -37,7 +37,7 @@ local function project()
 		AB = row("AB", {id = "arrow7", warpID = "W", warp = "A", warpTargetID = "E"},
 			{track(), track({stationName = "H1"}), track(), track({stationName = "H2"}), track()}, {id = "arrow3", warpID = "E", warp = "B", warpTargetID = "W"}),
 		B = row("B", {id = "arrow7", warpID = "W", warp = "AB", warpTargetID = "E"},
-			{track(), track({stationName = "B", stationTrack = "1"}), track()}, {id = "arrow3", warpID = "E", sceneryEnd = true, sceneryEndOut = true, sceneryEndStations = {"C", "D"}}),
+			{track(), track({stationName = "B", stationTrack = "1"}), track()}, {id = "arrow3", warpID = "E", sceneryEnd = true, sceneryEndOut = true, sceneryEndStations = " C, D"}),
 	}})
 	return p
 end
@@ -99,6 +99,7 @@ T.test("the stops after the station before are suggested, all of them for no tex
 	_Project = project()
 	local network = StationNetwork(_Project)
 	local stations = TimetableEditor.getStations(_Project)
+	assert(stations.C and stations.D and stations[" C"] == nil, "the stations behind an end given as a text, by their names")
 	local list = {{name = "Z"}, {name = "A"}, {name = ""}}
 	assert(table.concat(TimetableEditor.suggestStations(stations, network, list, 3, ""), ",") == "H1,H2,B")
 	assert(table.concat(TimetableEditor.suggestStations(stations, network, list, 3, "h2"), ",") == "H2")

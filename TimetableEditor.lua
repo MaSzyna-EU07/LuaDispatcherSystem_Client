@@ -59,15 +59,9 @@ function TimetableEditor.getStations(project)
 						stations[tile.stationName][tostring(tile.stationTrack)] = true
 					end
 				end
-				local beyond = tile.sceneryEndStations
-				if type(beyond) == "string" then
-					beyond = _Utils.strSplit(beyond, ",")
-				end
-				for j, name in ipairs(type(beyond) == "table" and beyond or {}) do
-					name = _Utils.strTrim(tostring(name))
-					if name ~= "" then
-						stations[name] = stations[name] or {}
-					end
+				-- A list of names, also when the project has it as a text, see `Tile.readStationList()`.
+				for j, name in ipairs(tile.sceneryEndStations or {}) do
+					stations[name] = stations[name] or {}
 				end
 			end)
 		end
