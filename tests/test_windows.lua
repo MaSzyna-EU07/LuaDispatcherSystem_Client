@@ -135,7 +135,7 @@ T.test("the editor of the timetables fits in a window of 1600 by 900 pixels with
 	local UITimetableEditor = require("UITimetableEditor")
 	local previousUnit, previous = Root.BASE_UNIT, _Project
 	Root.BASE_UNIT = 22
-	_Project = {timetables = {version = 1, timetables = {R1 = {start = "10:00", stations = {{name = "A", travelTime = 0}, {name = "B", travelTime = 5}}}}, circulations = {}},
+	_Project = {index = function() end, timetables = {version = 1, timetables = {R1 = {start = "10:00", stations = {{name = "A", travelTime = 0}, {name = "B", travelTime = 5}}}}, circulations = {}},
 		getSchematics = function() return {} end, markTimetablesUnsaved = function() end}
 	local ui = UI()
 	---@diagnostic disable-next-line: duplicate-set-field

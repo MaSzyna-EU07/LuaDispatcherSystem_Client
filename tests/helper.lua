@@ -32,6 +32,7 @@ _Time = require("lua.core.Utils.TimeUtils")
 _Dir = require("lua.core.Utils.DirUtils")
 _TileDB = require("lua.core.TileDatabase")()
 _Log = {write = function() end}
+_MapIndex = require("lua.core.MapIndex")()
 require("main_enums")
 _WWIDTH, _WHEIGHT = 1600, 900
 _T = 0

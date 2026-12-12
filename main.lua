@@ -18,6 +18,7 @@ local Project = require("Project")
 local Picker = require("Picker")
 local TileDatabase = require("lua.core.TileDatabase")
 local Communication = require("Communication.Communication")
+local MapIndex = require("lua.core.MapIndex")
 
 _WWIDTH, _WHEIGHT = 1600, 900
 _MouseX, _MouseY = 0, 0
@@ -28,6 +29,7 @@ _Debug = false
 _Settings = Settings()
 _Com = Communication()
 _Obj = Objects()
+_MapIndex = MapIndex()
 _Commands = Commands()
 _UI = UI()
 _Tooltip = Tooltip()

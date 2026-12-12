@@ -72,14 +72,14 @@ end
 ---Returns what is wrong with the given timetable of the file, see `TimetableFile.checkTimetable()`. Only the stations between the first and the last
 ---station of the project in the timetable are checked, as a timetable may start and end beyond the scenery, at stations which the project
 ---does not know; a station of the project with no tracks, e.g. behind an end of the scenery, is not checked for its track. No station is checked
----if the project has none, e.g. while its schematics are being drawn. With the network of the project, a station which the train passes between
----two stops of the timetable, but which the timetable does not have, is told too (see `StationNetwork:findMissingStation()`).
+---if the project has none, e.g. while its schematics are being drawn. With the index of the map, a station which the train passes between
+---two stops of the timetable, but which the timetable does not have, is told too (see `MapIndex:findMissingStation()`).
 ---@param number string The number of the timetable.
 ---@param data table The timetable data.
 ---@param stations table<string, table<string, true>>? The stations of the project, see `TimetableEditor.getStations()`.
----@param network StationNetwork? The network of the stations of the project.
+---@param mapIndex MapIndex? The index of the map of the project, see `Project:index()`.
 ---@return Message[]
-function TimetableEditor.checkTimetable(number, data, stations, network)
+function TimetableEditor.checkTimetable(number, data, stations, mapIndex)
 	local known = nil
 	if stations and next(stations) then
 		local list = _Utils.asTable(data.stations)
@@ -106,10 +106,10 @@ function TimetableEditor.checkTimetable(number, data, stations, network)
 	end
 	local problems = TimetableFile.checkTimetable(number, data, known)
 	local list = _Utils.asTable(data.stations)
-	for i = 2, network and #list or 0 do
+	for i = 2, mapIndex and #list or 0 do
 		local from, to = list[i - 1].name, list[i].name
 		local before = list[i - 2] and list[i - 2].name
-		local missing = from and to and network and network:findMissingStation(from, to, before)
+		local missing = from and to and mapIndex and mapIndex:findMissingStation(from, to, before)
 		if missing then
 			table.insert(problems, Message("timetables.missingStation", {train = number, from = from, to = to, station = missing}))
 		end
@@ -118,20 +118,20 @@ function TimetableEditor.checkTimetable(number, data, stations, network)
 end
 
 ---Returns the stations suggested for the name of the given station of a timetable: the stops which may come after the station before it
----(see `StationNetwork:getNext()`), nearest first, starting with the given text, all of them for no text; or, if none of them starts with
----the text, or the station before it is not in the network, the stations of the project starting with it (see `TimetableEditor.findStations()`).
+---(see `MapIndex:getNextStops()`), nearest first, starting with the given text, all of them for no text; or, if none of them starts with
+---the text, or the station before it is not on the map, the stations of the project starting with it (see `TimetableEditor.findStations()`).
 ---@param stations table<string, table<string, true>> The stations of the project.
----@param network StationNetwork? The network of the stations of the project.
+---@param mapIndex MapIndex? The index of the map of the project, see `Project:index()`.
 ---@param list table[] The stations of the timetable.
 ---@param index integer The station whose name is suggested.
 ---@param text string The text of its field.
 ---@return string[]
-function TimetableEditor.suggestStations(stations, network, list, index, text)
+function TimetableEditor.suggestStations(stations, mapIndex, list, index, text)
 	local previous = list[index - 1] and list[index - 1].name
 	local before = list[index - 2] and list[index - 2].name
 	local found = {}
 	local lower = text:lower()
-	for i, stop in ipairs(network and network:getNext(previous, before) or {}) do
+	for i, stop in ipairs(mapIndex and mapIndex:getNextStops(previous, before) or {}) do
 		if stop.name:lower():sub(1, #lower) == lower then
 			table.insert(found, stop.name)
 		end
@@ -161,9 +161,9 @@ end
 ---and with the whole text made of the cells given, separated by `|`.
 ---@param file table The data of the file.
 ---@param stations table<string, table<string, true>>? The stations of the project.
----@param network StationNetwork? The network of the stations of the project.
+---@param mapIndex MapIndex? The index of the map of the project, see `Project:index()`.
 ---@return UITrainListLine[]
-function TimetableEditor.getTimetableLines(file, stations, network)
+function TimetableEditor.getTimetableLines(file, stations, mapIndex)
 	local lines = {}
 	for i, number in ipairs(_Utils.tableGetSortedKeys(file.timetables)) do
 		local data = file.timetables[number]
@@ -171,7 +171,7 @@ function TimetableEditor.getTimetableLines(file, stations, network)
 		local route = #list > 0 and string.format("%s - %s", tostring(list[1].name or "?"), tostring(list[#list].name or "?")) or ""
 		local circulation = TimetableEditor.getCirculation(file, number)
 		local cells = {number, tostring(data.category or ""), TimetableFile.formatStart(data.start), route, circulation and tostring(circulation.id) or ""}
-		local problem = #TimetableEditor.checkTimetable(number, data, stations, network) > 0
+		local problem = #TimetableEditor.checkTimetable(number, data, stations, mapIndex) > 0
 		-- The whole text, shown when a cell is cut: the cells given, apart.
 		local given = {}
 		for j, cell in ipairs(cells) do

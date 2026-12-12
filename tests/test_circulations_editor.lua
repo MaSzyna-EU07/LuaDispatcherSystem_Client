@@ -91,7 +91,7 @@ local function newEditor(data)
 	local UI = require("UI")
 	local UITimetableEditor = require("UITimetableEditor")
 	local unsaved = {count = 0}
-	_Project = {timetables = data, getSchematics = function() return {} end, markTimetablesUnsaved = function() unsaved.count = unsaved.count + 1 end}
+	_Project = {index = function() end, timetables = data, getSchematics = function() return {} end, markTimetablesUnsaved = function() unsaved.count = unsaved.count + 1 end}
 	local ui = UI()
 	---@diagnostic disable-next-line: duplicate-set-field
 	ui.root.getFont = function() return {getWidth = function(_, text) return #text * 10 end, getHeight = function() return 10 end} end

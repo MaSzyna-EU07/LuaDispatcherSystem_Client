@@ -1,5 +1,6 @@
 local class = require "lua.core.class"
 local Schematic = require("Schematic")
+local SchematicIndex = require("lua.core.SchematicIndex")
 local ProjectMigration = require("lua.core.ProjectMigration")
 local TimetableFile = require("lua.core.TimetableFile")
 
@@ -367,12 +368,25 @@ function Project:isSynced()
 	return self.synced
 end
 
----Exports this project if it is currently not synchronized with the server, and its timetables if they have changed (see `:exportTimetables()`).
+---Exports this project if it is currently not synchronized with the server, and indexes it again then (see `:index()`), and its timetables
+---if they have changed (see `:exportTimetables()`).
 function Project:sync()
 	if not self.synced then
+		self:index()
 		self:export()
 	end
 	self:exportTimetables()
+end
+
+---Indexes the map of this project as the server does, into `_MapIndex` (see `MapIndex`): each schematic is indexed again (see `SchematicIndex`).
+---Done when the project is loaded, created or synchronized with the server (see `:sync()`), and when the editor of the timetables is shown,
+---as indexing it after each edit would take too long.
+function Project:index()
+	for i, schematic in ipairs(self:getSchematics()) do
+		schematic.index = SchematicIndex(schematic)
+		schematic.index:generateIndex()
+	end
+	_MapIndex:generate(self:getSchematics())
 end
 
 ---Returns `true` if the project is unsaved and the user did not choose "don't save" yet.
@@ -450,6 +464,7 @@ function Project:load(name)
 	self.savedTimetables = nil
 	self.timetablesUnsaved = false
 	self:loadTimetables()
+	self:index()
 	self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
 	self:resetStateFlags()
 	_UI.topPane:update()
@@ -497,6 +512,7 @@ function Project:create(name)
 	self:updateSchematicLists()
 	self:addSchematic()
 	self:setCurrentSchematic(self.schematicIndex[1].shortcut)
+	self:index()
 	self:save()
 	self:resetStateFlags()
 	_UI.topPane:update()

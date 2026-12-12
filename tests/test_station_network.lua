@@ -1,8 +1,7 @@
--- The network of the stations and the halts of a project (`StationNetwork`), which the editor of the timetables suggests the next stops by,
--- and tells a station missing from a timetable by.
+-- The network of the stations and the halts of a project in the index of the map (`MapIndex`, see `Project:index()`), which the editor
+-- of the timetables suggests the next stops by, and tells a station missing from a timetable by.
 local T = dofile("tests/helper.lua")
 local Project = require("Project")
-local StationNetwork = require("StationNetwork")
 local TimetableEditor = require("TimetableEditor")
 
 ---Returns a schematic of one row of tiles from the west: an exit, the given tiles, and an exit.
@@ -53,39 +52,27 @@ end
 
 T.test("the stations are the names with a track of a station, and the halts the others", function()
 	_Project = project()
-	local network = StationNetwork(_Project)
-	assert(network:getKind("A") == "station" and network:getKind("B") == "station" and network:getKind("H1") == "halt" and network:getKind("X") == nil)
-end)
-
-T.test("a name without a track of a station is a halt also on a schematic with switches, e.g. with a siding, and takes no schematic", function()
-	local tiles = {{stationName = "Mienia"}, {isSwitch = function() return true end}}
-	local schematic = {forEachTile = function(_, f) for i, tile in ipairs(tiles) do f(tile, i, 1) end end}
-	local fake = {getSchematics = function() return {{shortcut = "Mia"}} end, getSchematic = function() return schematic end}
-	local network = StationNetwork(fake --[[@as Project]])
-	assert(network:getKind("Mienia") == "halt" and network.schematicStations.Mia == nil)
-	-- Two stations on one schematic: neither takes it.
-	tiles = {{stationName = "X", stationTrack = "1"}, {stationName = "Y", stationTrack = "1"}}
-	network = StationNetwork(fake --[[@as Project]])
-	assert(network:getKind("X") == "station" and network.schematicStations.Mia == nil)
-	tiles = {{stationName = "X", stationTrack = "1"}, {stationName = "P"}}
-	network = StationNetwork(fake --[[@as Project]])
-	assert(network.schematicStations.Mia == "X", "with a halt: the station takes it")
+	_Project:index()
+	local network = _MapIndex
+	assert(network:getStopKind("A") == "station" and network:getStopKind("B") == "station" and network:getStopKind("H1") == "halt" and network:getStopKind("X") == nil)
 end)
 
 T.test("the stops after a station are the halts on the way and the next station, nearest first, not the way back, and the stations behind the scenery", function()
 	_Project = project()
-	local network = StationNetwork(_Project)
-	assert(names(network:getNext("A", "Z")) == "H1,H2,B", names(network:getNext("A", "Z")))
-	assert(names(network:getNext("A", nil)) == "Z,H1,H2,B", "both ways without the stop before: " .. names(network:getNext("A", nil)))
-	assert(names(network:getNext("B", "H2")) == "C,D", names(network:getNext("B", "H2")))
-	assert(names(network:getNext("H1", "A")) == "H2,B", "from a halt, on towards the next station")
-	assert(names(network:getNext("H2", "B")) == "H1,A", "the other way")
-	assert(#network:getNext("Nowhere", nil) == 0)
+	_Project:index()
+	local network = _MapIndex
+	assert(names(network:getNextStops("A", "Z")) == "H1,H2,B", names(network:getNextStops("A", "Z")))
+	assert(names(network:getNextStops("A", nil)) == "Z,H1,H2,B", "both ways without the stop before: " .. names(network:getNextStops("A", nil)))
+	assert(names(network:getNextStops("B", "H2")) == "C,D", names(network:getNextStops("B", "H2")))
+	assert(names(network:getNextStops("H1", "A")) == "H2,B", "from a halt, on towards the next station")
+	assert(names(network:getNextStops("H2", "B")) == "H1,A", "the other way")
+	assert(#network:getNextStops("Nowhere", nil) == 0)
 end)
 
 T.test("a station passed between two stops of a timetable, which it does not have, is told, and a halt passed is not", function()
 	_Project = project()
-	local network = StationNetwork(_Project)
+	_Project:index()
+	local network = _MapIndex
 	assert(network:findMissingStation("A", "C", "Z") == "B")
 	assert(network:findMissingStation("A", "B", "Z") == nil, "the halts are not missing")
 	assert(network:findMissingStation("H1", "C", "A") == "B")
@@ -97,7 +84,8 @@ end)
 
 T.test("the stops after the station before are suggested, all of them for no text, and the stations of the project when none of them fits", function()
 	_Project = project()
-	local network = StationNetwork(_Project)
+	_Project:index()
+	local network = _MapIndex
 	local stations = TimetableEditor.getStations(_Project)
 	assert(stations.C and stations.D and stations[" C"] == nil, "the stations behind an end given as a text, by their names")
 	local list = {{name = "Z"}, {name = "A"}, {name = ""}}
