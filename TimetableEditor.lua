@@ -1,5 +1,6 @@
 local TimetableFile = require("lua.core.TimetableFile")
 local Timetable = require("lua.core.Timetable")
+local Time = require("lua.core.Time")
 local TrainWays = require("lua.core.TrainWays")
 local json = require("lua.core.json")
 local Message = require("lua.core.Message")
@@ -132,8 +133,11 @@ end
 local function toTimetable(number, data)
 	local timetable = Timetable(number)
 	timetable:setHeader(data.category, data.name, data.line)
+	-- The times tell where the train stops, which is where it may change its direction (see `MapWaypoint.stops`).
+	local times = TimetableFile.getStationTimes(data, Time.hm(0, 0))
 	for i, station in ipairs(_Utils.asTable(data.stations)) do
-		timetable:setStop(i, {name = station.name, track = station.track, speed = tonumber(station.speed)})
+		local entry = {name = station.name, track = station.track, speed = tonumber(station.speed), arrival = times[i].arrival, departure = times[i].departure}
+		timetable:setStop(i, entry)
 	end
 	return timetable
 end
@@ -157,10 +161,10 @@ local function getStartTile(schematic, entry)
 end
 
 ---Returns what is wrong with the way of the given timetable through the map, as the server finds it (see `TrainWays.getMapPath()`): from the track
----of the first station of the timetable on the map to its final station, or to the end of the scenery it leaves through. The server leads
----the train along that way, so the problems are: no way at all, the track of the final station which cannot be reached, and each station
----of the timetable on the map which is not on a schematic of the way, as the train does not go there. A train whose final station is
----on the schematic it starts on does not leave it (see `DispatcherTrain:getExitTile()`), so its way is that schematic alone.
+---of the first station of the timetable on the map, through its other stations on the map in their order, to its final station, or to the end
+---of the scenery it leaves through. The server leads the train along that way, so the problems are: no way at all, a station the way cannot
+---lead through, which the train leaves out, a direction change at a station where the train does not stop, which it makes only as it cannot
+---go on otherwise, and the track of the final station which cannot be reached.
 ---The client does not know the consists, so the train is taken for one which is not electric (see `ObjectsBase:isTrainElectric()`).
 ---@param number string The number of the timetable.
 ---@param data table The timetable data.
@@ -184,31 +188,27 @@ function TimetableEditor.getWayProblems(number, data)
 		return {}
 	end
 	local entry, final = stations[first], stations[#stations]
+	local tile = getStartTile(schematic, entry)
+	-- The train stops at its first station, so it may change its direction there.
+	local start = tile and {tile = tile, canReverse = true} or nil
+	local path, reached, preferred, skipped = TrainWays.getMapPath(timetable, schematic, nil, start)
+	if not path then
+		return {Message("timetables.noWay", {train = number, from = entry.name, to = final.name})}
+	end
 	local problems = {}
-	---@type table<Schematic, true>
-	local onWay = {[schematic] = true}
-	if target.schematic ~= schematic or target.exits then
-		local tile = getStartTile(schematic, entry)
-		-- The train stops at its first station, so it may change its direction there.
-		local start = tile and {tile = tile, canReverse = true} or nil
-		local path, reached, preferred = TrainWays.getMapPath(timetable, schematic, nil, start)
-		if not path then
-			return {Message("timetables.noWay", {train = number, from = entry.name, to = final.name})}
-		end
-		if preferred and reached and reached ~= preferred then
-			table.insert(problems, Message("timetables.finalTrackOther", {train = number, station = final.name, track = final.track, other = reached.stationTrack}))
-		elseif not reached and not target.exits and #TrainWays.getFinalTileCandidates(timetable, target.schematic) > 0 then
-			table.insert(problems, Message("timetables.finalTrackNone", {train = number, station = final.name}))
-		end
-		for i, node in ipairs(path) do
-			onWay[node.schematic] = true
+	for i, waypoint in ipairs(skipped) do
+		table.insert(problems, Message("timetables.stationSkipped", {train = number, station = table.concat(waypoint.names, ", ")}))
+	end
+	for i, node in ipairs(path) do
+		local waypoint = node.waypoint
+		if node.reverses and node.exitIn and waypoint and not waypoint.stops then
+			table.insert(problems, Message("timetables.reversalWithoutStop", {train = number, station = waypoint.names[#waypoint.names]}))
 		end
 	end
-	for i = first + 1, #stations - 1 do
-		local stationSchematic = _MapIndex:getSchematicForStation(stations[i].name)
-		if stationSchematic and not onWay[stationSchematic] then
-			table.insert(problems, Message("timetables.stationOffWay", {train = number, station = stations[i].name, to = final.name}))
-		end
+	if preferred and reached and reached ~= preferred then
+		table.insert(problems, Message("timetables.finalTrackOther", {train = number, station = final.name, track = final.track, other = reached.stationTrack}))
+	elseif not reached and not target.exits and #TrainWays.getFinalTileCandidates(timetable, target.schematic) > 0 then
+		table.insert(problems, Message("timetables.finalTrackNone", {train = number, station = final.name}))
 	end
 	return problems
 end

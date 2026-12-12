@@ -24,23 +24,35 @@ end
 
 ---Returns a project: the station A with its exit semaphore and the target of the routes out of it, the line AB and the station B with its entrance semaphore, in a row, with the track 2 of B
 ---on no way, and the station X, on a schematic of its own which no way leads to. The track 1 of B is a target of the train routes
----unless `noTarget` is set, so that no track of B can be reached then.
+---unless `noTarget` is set, so that no track of B can be reached then. If `reversible` is set, a train can go back from the track 1 of B
+---to the line: from a semaphore towards it, to the target of the routes in front of the entrance semaphore, and from the line to the track 1 of A.
 ---@param noTarget boolean?
+---@param reversible boolean?
 ---@return Project
-local function project(noTarget)
+local function project(noTarget, reversible)
+	local b = {
+		{id = "semaphore3", trackID = "B0", semaphoreID = "S_B", semaphoreAllowTrain = true},
+		{id = "track-", trackID = "B1", stationName = "B", stationTrack = "1", trainTarget = not noTarget},
+	}
+	if reversible then
+		table.insert(b, 1, {id = "track-", trackID = "B0", trainTarget = true})
+		table.insert(b, 3, {id = "semaphore7", trackID = "B1", semaphoreID = "S_B2", semaphoreAllowTrain = true})
+	end
+	local a = {
+		{id = "track-", trackID = "A1", stationName = "A", stationTrack = "1", trainTarget = reversible},
+		{id = "semaphore3", trackID = "A1", semaphoreID = "S_A", semaphoreAllowTrain = true},
+		{id = "track-", trackID = "A2", trainTarget = true},
+	}
+	if reversible then
+		table.insert(a, 3, {id = "semaphore7", trackID = "A2", semaphoreID = "S_A2", semaphoreAllowTrain = true})
+	end
 	local p = Project()
 	p:deserialize({version = 6, stationIndex = {"A", "AB", "B", "X"}, stations = {
-		A = row("A", {id = "track-", trackID = "A0"}, {
-			{id = "track-", trackID = "A1", stationName = "A", stationTrack = "1"},
-			{id = "semaphore3", trackID = "A1", semaphoreID = "S_A", semaphoreAllowTrain = true},
-			{id = "track-", trackID = "A2", trainTarget = true},
-		}, {id = "arrow3", trackID = "A2", warpID = "E", warp = "AB", warpTargetID = "W"}),
+		A = row("A", {id = "track-", trackID = "A0"}, a, {id = "arrow3", trackID = "A2", warpID = "E", warp = "AB", warpTargetID = "W"}),
 		AB = row("AB", {id = "arrow7", trackID = "L1", warpID = "W", warp = "A", warpTargetID = "E"}, {{id = "track-", trackID = "L1"}},
 			{id = "arrow3", trackID = "L1", warpID = "E", warp = "B", warpTargetID = "W"}),
-		B = row("B", {id = "arrow7", trackID = "B0", warpID = "W", warp = "AB", warpTargetID = "E"}, {
-			{id = "semaphore3", trackID = "B0", semaphoreID = "S_B", semaphoreAllowTrain = true},
-			{id = "track-", trackID = "B1", stationName = "B", stationTrack = "1", trainTarget = not noTarget},
-		}, {id = "track-", trackID = "B2"}, {[3] = {id = "track-", trackID = "B9", stationName = "B", stationTrack = "2"}}),
+		B = row("B", {id = "arrow7", trackID = "B0", warpID = "W", warp = "AB", warpTargetID = "E"}, b,
+			{id = "track-", trackID = "B2"}, {[3] = {id = "track-", trackID = "B9", stationName = "B", stationTrack = "2"}}),
 		X = row("X", {id = "track-", trackID = "X0"}, {{id = "track-", trackID = "X1", stationName = "X", stationTrack = "1"}}, {id = "track-", trackID = "X2"}),
 	}})
 	_Project = p
@@ -48,13 +60,13 @@ local function project(noTarget)
 	return p
 end
 
----Returns the texts of the problems of the way of a timetable of the given stations, each `{name, track}`, in Polish, joined.
----@param stations {[1]: string, [2]: string?}[]
+---Returns the texts of the problems of the way of a timetable of the given stations, each `{name, track, stopTime}`, in Polish, joined.
+---@param stations {[1]: string, [2]: string?, [3]: integer?}[]
 ---@return string
 local function check(stations)
 	local data = {start = "10:00", stations = {}}
 	for i, station in ipairs(stations) do
-		data.stations[i] = {name = station[1], track = station[2], travelTime = i > 1 and 5 or 0}
+		data.stations[i] = {name = station[1], track = station[2], stopTime = station[3], travelTime = i > 1 and 5 or 0}
 	end
 	local texts = {}
 	for i, problem in ipairs(TimetableEditor.getWayProblems("R1", data)) do
@@ -82,11 +94,17 @@ T.test("a track of the final station which cannot be reached is told, with the t
 	assert(check({{"A", "1"}, {"B", "1"}}) == "Rozkład R1: żaden tor stacji B nie jest osiągalny", check({{"A", "1"}, {"B", "1"}}))
 end)
 
-T.test("a station which is not on the way to the final station is told, also when the train stays on its schematic", function()
+T.test("a station the way cannot lead through is told, as the train leaves it out", function()
 	project()
-	assert(check({{"A", "1"}, {"X", "1"}, {"B", "1"}}) == "Rozkład R1: droga do B nie prowadzi przez stację X", check({{"A", "1"}, {"X", "1"}, {"B", "1"}}))
-	-- The final station is on the schematic the train starts on, so it does not leave it (see `DispatcherTrain:getExitTile()`).
-	assert(check({{"A", "1"}, {"B", "1"}, {"A", "1"}}) == "Rozkład R1: droga do A nie prowadzi przez stację B", check({{"A", "1"}, {"B", "1"}, {"A", "1"}}))
+	assert(check({{"A", "1"}, {"X", "1"}, {"B", "1"}}) == "Rozkład R1: nie ma drogi przez stację X, pociąg ją ominie", check({{"A", "1"}, {"X", "1"}, {"B", "1"}}))
+	-- No route leads from B back to the line, so the train cannot go back to A from there.
+	assert(check({{"A", "1"}, {"B", "1", 3}, {"A", "1"}}) == "Rozkład R1: nie ma drogi przez stację B, pociąg ją ominie", check({{"A", "1"}, {"B", "1", 3}, {"A", "1"}}))
+end)
+
+T.test("the train goes back from a station of its timetable, which is told if it does not stop there", function()
+	project(false, true)
+	assert(check({{"A", "1"}, {"B", "1", 3}, {"A", "1"}}) == "", check({{"A", "1"}, {"B", "1", 3}, {"A", "1"}}))
+	assert(check({{"A", "1"}, {"B", "1"}, {"A", "1"}}) == "Rozkład R1: pociąg zmieni kierunek jazdy na stacji B, choć nie ma na niej postoju", check({{"A", "1"}, {"B", "1"}, {"A", "1"}}))
 end)
 
 T.test("the problems of the way are told among the problems of a timetable, with the index of the map", function()
