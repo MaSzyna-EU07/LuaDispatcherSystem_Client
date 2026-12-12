@@ -1237,6 +1237,7 @@
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
 					"semaphoreID": "MMz_G1",
+					"semaphoreOwnShield": true,
 					"trackID": "MMz_ItG1"
 				},
 				"14,5": {
@@ -2012,6 +2013,7 @@
 					"trackID": "MMz_Iz36"
 				},
 				"37,2": {
+					"electrified": false,
 					"id": "curve6",
 					"trackID": "MMz_Iz40"
 				},
@@ -2048,6 +2050,7 @@
 					"shuntTarget": true
 				},
 				"38,2": {
+					"electrified": false,
 					"id": "derailer7",
 					"trackID": "MMz_Iz40"
 				},
@@ -2074,6 +2077,7 @@
 					"trackID": "MMz_It15"
 				},
 				"39,2": {
+					"electrified": false,
 					"id": "semaphore7",
 					"semaphoreAllowShunt": true,
 					"semaphoreID": "MMz_Tm13",
@@ -2115,6 +2119,7 @@
 					"trackID": "MMz_ItB"
 				},
 				"40,2": {
+					"electrified": false,
 					"id": "platformP",
 					"shuntTarget": true,
 					"trackID": "MMz_It14"
@@ -2140,6 +2145,7 @@
 					"trackID": "MMz_ItY"
 				},
 				"41,2": {
+					"electrified": false,
 					"id": "buffer7",
 					"trackID": "MMz_It14"
 				},

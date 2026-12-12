@@ -521,6 +521,11 @@
 				{
 					"name": "Grzebowilk",
 					"km": 0,
+					"travelTime": 40,
+					"stopTime": 20
+				},
+				{
+					"name": "Siedlce",
 					"travelTime": 40
 				}
 			]
