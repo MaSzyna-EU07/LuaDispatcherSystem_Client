@@ -402,10 +402,17 @@ local COM_FUNCTIONS = {
 				return
 			end
 			local reason = Protocol.decodeOptionalEnum(params.reason)
+			-- A station track is told as the station and the track (see `Protocol.encodeStationTrack()`).
+			local by = params.by ~= "" and params.by or nil
+			local station, track = nil, nil
+			if by then
+				station, track = Protocol.decodeStationTrack(by, com.version)
+			end
 			_Obj:setTrainStatus(timetableID, params.schematic, reason and {
 				entered = Protocol.decodeFlag(params.entered),
 				reason = reason,
-				by = params.by ~= "" and params.by or nil,
+				by = station or by,
+				track = track,
 				time = params.time,
 				since = params.since,
 			} or nil)

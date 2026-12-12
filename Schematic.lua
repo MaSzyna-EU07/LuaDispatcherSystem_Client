@@ -1586,7 +1586,7 @@ function Schematic:drawFrameTrains()
 	end
 	local pulse = 0.2 + 0.15 * math.cos(self.markPulseTime * math.pi)
 	self:forEachTile(function(tile)
-		local color = tile.trackID and marked[tile.trackID:lower()]
+		local color = tile.trackID and marked[_Utils.deviceKey(tile.trackID)]
 		if color then
 			local alpha = color == TrainStatusView.COLORS.PROBLEM and pulse or 0.2
 			self:setTileFrameColor(tile, {border = color, fill = {color[1], color[2], color[3], alpha}})

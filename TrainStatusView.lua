@@ -1,13 +1,12 @@
 local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
 local LineWaitReason = require("lua.core.Enums.LineWaitReason")
 local LineQueueView = require("LineQueueView")
-local Protocol = require("lua.core.Protocol")
 local TimetableFile = require("lua.core.TimetableFile")
 
 ---What the dispatcher of a schematic does with a train, or why the train waits there, as the server has told it (`SET_TRAIN_STATUS`):
 ---whether the train has been on the schematic, the reason, the train, station, track or semaphore it names, the time it gives,
 ---and since when it has been so.
----@alias ClientTrainStatus {entered: boolean, reason: TrainWaitReason, by: string?, time: Time?, since: Time?}
+---@alias ClientTrainStatus {entered: boolean, reason: TrainWaitReason, by: string?, track: string?, time: Time?, since: Time?}
 
 ---The text of the statuses of the trains (see `Objects.trainStatuses`), as the window of the trains (see `UITrainList`) and the tooltips
 ---of the tracks show them.
@@ -37,7 +36,7 @@ local REASONS = {
 	[TrainWaitReason.PARKED] = "odstawiony na %s, powrót o %t",
 }
 
----What the reasons which name a place say when that place is a station track (see `Protocol.decodeStationTrack()`), with `%t` for the track
+---What the reasons which name a place say when that place is a station track (`ClientTrainStatus.track`, see `Protocol.decodeStationTrack()`), with `%t` for the track
 ---and `%s` for the station: e.g. "czeka na tor 4 stacji Warszawa Rembertów, zajęty".
 ---@type table<TrainWaitReason, string>
 local STATION_TRACK_REASONS = {
@@ -179,11 +178,8 @@ end
 ---@param status ClientTrainStatus The status.
 ---@return string
 function TrainStatusView.getReasonText(timetableID, status)
-	local station, track = nil, nil
-	if status.by then
-		station, track = Protocol.decodeStationTrack(status.by)
-	end
 	local text
+	local station, track = status.by, status.track
 	if station and track and STATION_TRACK_REASONS[status.reason] then
 		text = STATION_TRACK_REASONS[status.reason]:gsub("%%s", function() return station end):gsub("%%t", function() return track end)
 		return text

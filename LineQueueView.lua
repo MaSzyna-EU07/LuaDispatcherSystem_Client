@@ -1,6 +1,5 @@
 local LineWaitReason = require("lua.core.Enums.LineWaitReason")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
-local Protocol = require("lua.core.Protocol")
 
 ---The text of the trains waiting to go onto the blockades (see `Blockade.queue`), as the tooltips of the blockades and the window
 ---of the lines (see `UITrainList`) show it: each train with where it stands and why it waits.
@@ -42,7 +41,7 @@ function LineQueueView.findTrain(timetableID)
 	local found, foundSchematic, foundRank = nil, nil, math.huge
 	for i, schematic in ipairs(_Project and _Project:getSchematics() or {}) do
 		schematic:forEachTile(function(tile)
-			local trackID = tile.trackID and tile.trackID:lower()
+			local trackID = tile.trackID and _Utils.deviceKey(tile.trackID)
 			if trackID and trackIDs[trackID] then
 				-- The station track with the driver first, then any station track, then the track with the driver, then any track.
 				local rank = (tile.stationName and 0 or 2) + (trackID == driverTrackID and 0 or 1)
@@ -80,7 +79,15 @@ function LineQueueView.getTrainTracks(timetableID)
 	return trackIDs, driverTrackID
 end
 
----Returns where the given train stands, as shown: the station and its track, e.g. `"Warszawa Rembertów, tor 3"`, the track ID, or `"?"`.
+---Returns how the given station track is shown, e.g. `"Warszawa Rembertów, tor 3"`, or only the name of the station without a track.
+---@param station string The name of the station.
+---@param track string? The station track.
+---@return string
+function LineQueueView.getStationTrackText(station, track)
+	return track and string.format("%s, tor %s", station, track) or station
+end
+
+---Returns where the given train stands, as shown: the station and its track (see `.getStationTrackText()`), the track ID, or `"?"`.
 ---@param timetableID string The timetable ID of the train.
 ---@return string
 function LineQueueView.getLocationText(timetableID)
@@ -90,7 +97,7 @@ function LineQueueView.getLocationText(timetableID)
 	end
 	local name = tile.stationName
 	if name then
-		return Protocol.encodeStationTrack(name, tile.stationTrack)
+		return LineQueueView.getStationTrackText(name, tile.stationTrack)
 	end
 	return tostring(tile.trackID)
 end

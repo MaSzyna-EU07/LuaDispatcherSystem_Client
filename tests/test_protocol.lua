@@ -41,6 +41,7 @@ local V516 = bytes(0x05, 0x10, 0x00, 0xFF)
 local V517 = bytes(0x05, 0x11, 0x00, 0xFF)
 local V518 = bytes(0x05, 0x12, 0x00, 0xFF)
 local V519 = bytes(0x05, 0x13, 0x00, 0xFF)
+local V521 = bytes(0x05, 0x15, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -345,12 +346,23 @@ T.test("5.19: the statuses of a train are read for each schematic, and forgotten
 		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, TrainWaitReason.TRACK_TAKEN), str("Rembertów, tor 4"), time(nil), time(Time.hm(10, 49)),
 		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("WAt"), bytes(0, TrainWaitReason.DEPARTURE), str(""), time(Time.hm(11, 0)), time(Time.hm(10, 50)))
 	local rem, wat = _Obj.trainStatuses.R1.Rem, _Obj.trainStatuses.R1.WAt
-	assert(rem.entered and rem.reason == TrainWaitReason.TRACK_TAKEN and rem.by == "Rembertów, tor 4" and rem.time == nil and rem.since == Time.hm(10, 49))
+	assert(rem.entered and rem.reason == TrainWaitReason.TRACK_TAKEN and rem.by == "Rembertów" and rem.track == "4" and rem.time == nil and rem.since == Time.hm(10, 49),
+		"the station and its track, written with the Polish word for a track before 5.21")
 	assert(not wat.entered and wat.by == nil and wat.time == Time.hm(11, 0))
 	feed(bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, 0xFF), str(""), time(nil), time(nil))
 	assert(_Obj.trainStatuses.R1.Rem == nil and _Obj.trainStatuses.R1.WAt ~= nil and com.readData.step == "function")
 	feed(bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("WAt"), bytes(0, 0xFF), str(""), time(nil), time(nil))
 	assert(_Obj.trainStatuses.R1 == nil, "no status left")
+end)
+
+T.test("5.21: the station track named by the status of a train is written after a tab", function()
+	local TrainWaitReason = require("lua.core.Enums.TrainWaitReason")
+	session(V521, bytes(Protocol.Op.INIT_TIMETABLE), str("R1"),
+		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("Rem"), bytes(1, TrainWaitReason.TRACK_TAKEN), str("Rembertów\t4"), time(nil), time(Time.hm(10, 49)),
+		bytes(Protocol.Op.SET_TRAIN_STATUS), u16(1), str("WAt"), bytes(1, TrainWaitReason.NO_ROUTE), str("Rembertów, tor 4"), time(nil), time(Time.hm(10, 49)))
+	local rem, wat = _Obj.trainStatuses.R1.Rem, _Obj.trainStatuses.R1.WAt
+	assert(rem.by == "Rembertów" and rem.track == "4")
+	assert(wat.by == "Rembertów, tor 4" and wat.track == nil, "no station track in a name with a comma")
 end)
 
 T.test("unknown object IDs do not break the parser", function()

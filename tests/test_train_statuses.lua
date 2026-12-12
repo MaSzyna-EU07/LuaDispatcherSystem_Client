@@ -11,8 +11,8 @@ local TrainStatusView = require("TrainStatusView")
 _Project = {getSchematics = function() return {} end}
 
 ---Returns a status with the given fields, since the given minute after 10:00.
-local function status(reason, entered, minute, by, time)
-	return {reason = reason, entered = entered, since = Time.hm(10, minute), by = by, time = time}
+local function status(reason, entered, minute, by, time, track)
+	return {reason = reason, entered = entered, since = Time.hm(10, minute), by = by, time = time, track = track}
 end
 
 T.test("the main status is one a train should not be in on its schematic, then on another one, then a status on its schematic", function()
@@ -22,7 +22,7 @@ T.test("the main status is one a train should not be in on its schematic, then o
 	_Obj:setTrainStatus("R1", "WAt", status(TrainWaitReason.TRAIN_IN_FRONT, false, 5))
 	local main, schematic = TrainStatusView.getMainStatus("R1")
 	assert(schematic == "WAt" and main and main.reason == TrainWaitReason.TRAIN_IN_FRONT)
-	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.TRACK_TAKEN, true, 8, "Rembertów, tor 4"))
+	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.TRACK_TAKEN, true, 8, "Rembertów", nil, "4"))
 	main, schematic = TrainStatusView.getMainStatus("R1")
 	assert(schematic == "Rem", "on its schematic first")
 	_Obj:setTrainStatus("R1", "Rem", status(TrainWaitReason.DEPARTURE, true, 8, nil, Time.hm(10, 20)))
@@ -140,8 +140,8 @@ end)
 
 T.test("a reason naming a station track tells the track of the station", function()
 	_Obj = Objects()
-	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Warszawa Rembertów, tor 4")) == "czeka na tor 4 stacji Warszawa Rembertów, zajęty")
-	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Warszawa Rembertów, tor 4")) == "brak wolnej drogi na tor 4 stacji Warszawa Rembertów")
+	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Warszawa Rembertów", nil, "4")) == "czeka na tor 4 stacji Warszawa Rembertów, zajęty")
+	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Warszawa Rembertów", nil, "4")) == "brak wolnej drogi na tor 4 stacji Warszawa Rembertów")
 	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.NO_ROUTE, true, 0, "Rem-Sul")) == "brak wolnej drogi do Rem-Sul", "an exit")
 	assert(TrainStatusView.getReasonText("R1", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Sulejówek")) == "czeka na Sulejówek, zajęty", "a station without a track")
 end)
@@ -174,7 +174,7 @@ T.test("the tracks of a train marked are its tracks with its driver and its cons
 	_Obj:assertGetTrack("T2"):incVehicle("WAG")
 	_Obj:assertGetTrack("T2"):incVehicle("LOK2")
 	_Obj:setTrainStatus("R1", "ST", status(TrainWaitReason.CAB_PROBLEM, true, 0))
-	_Obj:setTrainStatus("R2", "ST", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Stacja, tor 2"))
+	_Obj:setTrainStatus("R2", "ST", status(TrainWaitReason.TRACK_TAKEN, true, 0, "Stacja", nil, "2"))
 	local tracks = TrainStatusView.findMarkedTracks(Time.hm(10, 30))
 	assert(tracks.t1 == C.PROBLEM and tracks.t2 == C.PROBLEM and tracks.t3 == nil, "red on the track of both")
 	-- The schematic ST with a tile of each track: the tiles of T1 and T2 get the frames once the marks have been found.
