@@ -25,7 +25,7 @@ TimetableEditor.STATION_COLUMNS = {
 	{title = "Tor", width = 3, field = "track", tip = "Tor stacji, na który pociąg wjeżdża."},
 	{title = "Jazda", width = 3, field = "travelTime", number = true, tip = "Czas jazdy z poprzedniej stacji, w minutach."},
 	{title = "Post.", width = 3, field = "stopTime", number = true, tip = "Czas postoju, w minutach. Jeżeli pusty, pociąg nie zatrzymuje się na tej stacji."},
-	{title = "V", width = 3, field = "speed", number = true, tip = "Prędkość na odcinku od tej stacji, w km/h."},
+	{title = "V", width = 3, field = "speed", number = true, tip = "Prędkość na odcinku od poprzedniej stacji, w km/h."},
 	{title = "Tory", width = 2, field = "tracks", number = true, tip = "Liczba torów szlaku od tej stacji."},
 	{title = "km", width = 4, field = "km", number = true, tip = "Kilometr stacji."},
 	{title = "Przyj.", width = 3},
