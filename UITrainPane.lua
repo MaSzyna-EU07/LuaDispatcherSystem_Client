@@ -11,7 +11,7 @@ local UITrainPane = Class:derive("UITrainPane")
 ---@param ui UI UI which owns this pane.
 function UITrainPane:new(ui)
 	self.ui = ui
-	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 12}), "train")
+	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 14}), "train")
 	self.pane = pane
 	local function button(id, x, y, text, action)
 		pane:add(Widgets.Button({left = x, top = y, width = 5, height = 1}, text, action), id)
@@ -67,6 +67,23 @@ function UITrainPane:new(ui)
 
 	button("run_around", 0, 11, "Oblot", function() self:sendTrackCommand("ob") end)
 	button("run_around_stop", 5, 11, "Przerwij oblot", function() self:sendTrackCommand("obx") end)
+
+	button("shunting_freight", 0, 12, "Manewry tow.", function() self:sendShuntingCommand(false) end)
+	button("shunting_passenger", 5, 12, "Manewry os.", function() self:sendShuntingCommand(true) end)
+	button("shunting_stop", 0, 13, "Przerwij man.", function() self:sendTrackCommand("mnx") end)
+end
+
+---Sends the command of the shunting (`mn`) for the three tracks selected in this order: the track of the shunting locomotive, the track
+---of the cars and the track they are taken to. Tells the player to select them if they are not three.
+---@private
+---@param passenger boolean Whether the cars are passenger cars, which the locomotive couples to with the air pipe and the heating too.
+function UITrainPane:sendShuntingCommand(passenger)
+	local tiles = self:getSelectedTrackTiles()
+	if #tiles ~= 3 then
+		_Notifications:post("Zaznacz po kolei trzy tory: lokomotywy, wagonów i docelowy!", NotificationColor.RED)
+		return
+	end
+	_Com:sendCommand(string.format("mn %s %s %s %s", tiles[1].trackID, tiles[2].trackID, tiles[3].trackID, passenger and "o" or "t"))
 end
 
 ---Returns the first selected tile of each track of the selected tiles of the current schematic, in the order of the selection:
