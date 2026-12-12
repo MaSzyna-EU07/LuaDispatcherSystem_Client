@@ -13,11 +13,11 @@ local Vehicle = require("lua.Vehicle")
 local Objects = ObjectsBase:derive("Objects")
 
 function Objects:new()
-    -- The devices, see `ObjectsBase`, and the objects of the other kinds, see the typed functions below. The IDs of the vehicles
-    -- are case-insensitive.
-    ObjectsBase.new(self)
-    ---@type Registry<Timetable>
-    self.timetables = Registry("timetable")
+	-- The devices, see `ObjectsBase`, and the objects of the other kinds, see the typed functions below. The IDs of the vehicles
+	-- are case-insensitive.
+	ObjectsBase.new(self)
+	---@type Registry<Timetable>
+	self.timetables = Registry("timetable")
 	---@type Registry<Vehicle>
 	self.vehicles = Registry("vehicle", true)
 	---The consist of each train as the server has told it, keyed by its timetable ID: the IDs of its vehicles in their order, from one end
@@ -85,7 +85,7 @@ end
 ---@param data table The blockade data.
 ---@return Blockade
 function Objects:addBlockade(id, data)
-    return self.blockades:set(id, Blockade(id, data))
+	return self.blockades:set(id, Blockade(id, data))
 end
 
 ---Adds an empty timetable to the timetable list, unless it already exists. The index is the timetable name, e.g. "ROJ55101".
@@ -93,7 +93,7 @@ end
 ---@param id string The timetable ID (its full name).
 ---@return Timetable
 function Objects:addTimetable(id)
-    return self:getTimetable(id) or self.timetables:set(id, Timetable(id))
+	return self:getTimetable(id) or self.timetables:set(id, Timetable(id))
 end
 
 ---Adds a track to the track list. The index is the track ID, converted to lowercase, e.g. "Eb_It2" -> "eb_it2".
@@ -101,7 +101,7 @@ end
 ---@param id string The track ID.
 ---@return Track
 function Objects:addTrack(id)
-    return self.tracks:set(id, Track(id))
+	return self.tracks:set(id, Track(id))
 end
 
 ---Adds a switch to the switch list. The index is the switch ID, converted to lowercase, e.g. "Eb_25ab" -> "eb_25ab".
@@ -109,7 +109,7 @@ end
 ---@param id string The switch ID.
 ---@return Switch
 function Objects:addSwitch(id)
-    return self.switches:set(id, Switch(id))
+	return self.switches:set(id, Switch(id))
 end
 
 ---Adds a semaphore to the semaphore list. The index is the semaphore ID, converted to lowercase, e.g. "Eb_A" -> "eb_a".
@@ -118,7 +118,7 @@ end
 ---@param data table The semaphore data.
 ---@return Semaphore
 function Objects:addSemaphore(id, data)
-    return self.semaphores:set(id, Semaphore(id, data))
+	return self.semaphores:set(id, Semaphore(id, data))
 end
 
 ---Adds a vehicle to the vehicle list. The index is the vehicle name, e.g. "EN76-049a".
@@ -126,7 +126,7 @@ end
 ---@param id string The vehicle ID.
 ---@return Vehicle
 function Objects:addVehicle(id)
-    return self.vehicles:set(id, Vehicle(id))
+	return self.vehicles:set(id, Vehicle(id))
 end
 
 ---Returns a Timetable based on its name (number), or `nil` if it's not found or no name is given.
@@ -153,31 +153,31 @@ end
 ---@param station string The station name.
 ---@return StationStop[]
 function Objects:getStationStops(station)
-    ---@type StationStop[]
-    local stops = {}
-    ---@type table<StationStop, number>
-    local times = {}
-    for i, id in ipairs(self:getTimetableList()) do
-        local timetable = self:assertGetTimetable(id)
-        for j, entry in ipairs(timetable.stations) do
-            if entry.name == station then
-                local stop = {timetable = timetable, index = j}
-                local time = entry.arrival or entry.departure
-                table.insert(stops, stop)
-                times[stop] = time and time:getInt() or math.huge
-            end
-        end
-    end
-    table.sort(stops, function(a, b)
-        if times[a] ~= times[b] then
-            return times[a] < times[b]
-        end
-        if a.timetable ~= b.timetable then
-            return a.timetable.id < b.timetable.id
-        end
-        return a.index < b.index
-    end)
-    return stops
+	---@type StationStop[]
+	local stops = {}
+	---@type table<StationStop, number>
+	local times = {}
+	for i, id in ipairs(self:getTimetableList()) do
+		local timetable = self:assertGetTimetable(id)
+		for j, entry in ipairs(timetable.stations) do
+			if entry.name == station then
+				local stop = {timetable = timetable, index = j}
+				local time = entry.arrival or entry.departure
+				table.insert(stops, stop)
+				times[stop] = time and time:getInt() or math.huge
+			end
+		end
+	end
+	table.sort(stops, function(a, b)
+		if times[a] ~= times[b] then
+			return times[a] < times[b]
+		end
+		if a.timetable ~= b.timetable then
+			return a.timetable.id < b.timetable.id
+		end
+		return a.index < b.index
+	end)
+	return stops
 end
 
 ---Returns a Vehicle based on its simulation name, or `nil` if it is not found.

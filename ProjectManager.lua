@@ -14,14 +14,14 @@ ProjectManager.TIMETABLES_SUFFIX = "_timetables"
 ---Returns the list of project names: the files of JSON in the directory of the projects, without the files of their timetables.
 ---@return string[]
 function ProjectManager:getProjectList()
-    local names = {}
-    for i, file in ipairs(_Utils.getDirListing("projects", "file", ".json")) do
-        local name = file:sub(1, file:len() - 5)
-        if name:sub(-#ProjectManager.TIMETABLES_SUFFIX) ~= ProjectManager.TIMETABLES_SUFFIX then
-            table.insert(names, name)
-        end
-    end
-    return names
+	local names = {}
+	for i, file in ipairs(_Utils.getDirListing("projects", "file", ".json")) do
+		local name = file:sub(1, file:len() - 5)
+		if name:sub(-#ProjectManager.TIMETABLES_SUFFIX) ~= ProjectManager.TIMETABLES_SUFFIX then
+			table.insert(names, name)
+		end
+	end
+	return names
 end
 
 return ProjectManager

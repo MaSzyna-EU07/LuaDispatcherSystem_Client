@@ -6,7 +6,7 @@ local Commands = Class:derive("Commands")
 
 ---Creates an object to handle commands. This is a global command bus.
 function Commands:new()
-    ---TODO: Make a real command system. This is just a preliminary step.
+	---TODO: Make a real command system. This is just a preliminary step.
 end
 
 ---Saves the specified project.

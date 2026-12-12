@@ -130,7 +130,7 @@ end
 ---@param opacity number? Tile opacity, from 0 to 1.
 function DrawUtils.drawTileBackground(x, y, scale, opacity)
 	love.graphics.setColor(1, 1, 1, opacity)
-    DrawUtils.tracks:drawTile(18, 3, x, y, scale)
+	DrawUtils.tracks:drawTile(18, 3, x, y, scale)
 end
 
 return DrawUtils

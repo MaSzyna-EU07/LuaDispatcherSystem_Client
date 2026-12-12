@@ -7,7 +7,7 @@ local RailTool = Class:derive("RailTool")
 ---Creates a Rail Tool.
 ---@param schematic Schematic The schematic this tool will be editing.
 function RailTool:new(schematic)
-    self.schematic = schematic
+	self.schematic = schematic
 
 	self.hoverRailX, self.hoverRailY = nil, nil
 	self.dragX, self.dragY = nil, nil

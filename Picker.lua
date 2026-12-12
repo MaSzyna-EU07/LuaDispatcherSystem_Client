@@ -8,8 +8,8 @@ local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 local Picker = Class:derive("Picker")
 
 function Picker:new()
-    self.x, self.y = 10, 25
-    self.margin = 0
+	self.x, self.y = 10, 25
+	self.margin = 0
 	---@alias TileCategory {tiles: string[], startIndex: integer?, display: {image: string?}, properties: table<string, any>?}
 	---@type TileCategory[]
 	self.tileCategories = {
@@ -30,12 +30,12 @@ function Picker:new()
 		{tiles = {"square"}},
 		{tiles = {"letterA", "letterĄ", "letterB", "letterC", "letterĆ", "letterD", "letterE", "letterĘ", "letterF", "letterG", "letterH", "letterI", "letterJ", "letterK", "letterL", "letterŁ", "letterM", "letterN", "letterŃ", "letterO", "letterÓ", "letterP", "letterQ", "letterR", "letterS", "letterŚ", "letterT", "letterU", "letterV", "letterW", "letterX", "letterY", "letterZ", "letterŹ", "letterŻ"}}
 	}
-    self.tileScale = 2
-    self.tileMargin = 2
+	self.tileScale = 2
+	self.tileMargin = 2
 
-    self.tileSize = self.tileScale * 14 + self.tileMargin * 2
-    self.boxX, self.boxY = self.x - self.margin, self.y - self.margin
-    self.boxW, self.boxH = #self.tileCategories * self.tileSize + self.margin * 2, self.tileSize + self.margin * 2
+	self.tileSize = self.tileScale * 14 + self.tileMargin * 2
+	self.boxX, self.boxY = self.x - self.margin, self.y - self.margin
+	self.boxW, self.boxH = #self.tileCategories * self.tileSize + self.margin * 2, self.tileSize + self.margin * 2
 	self.tmpFlip = {
 		["switchDerL1"] = "switchDerR1", ["switchDerR1"] = "switchDerL1",
 		["switchDerL2"] = "switchDerR2", ["switchDerR2"] = "switchDerL2",
@@ -111,7 +111,7 @@ function Picker:new()
 	self.selectedTileOrientation = 1
 	self.hoveredTileCategory = nil
 
-    self.electrified = true
+	self.electrified = true
 end
 
 ---The space between the buttons of the modes and the highlights and the right pane, and between their rows, in pixels.
