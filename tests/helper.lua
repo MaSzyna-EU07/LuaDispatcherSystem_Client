@@ -34,6 +34,8 @@ _TileDB = require("lua.core.TileDatabase")()
 _Log = {write = function() end}
 _MapIndex = require("lua.core.MapIndex")()
 require("main_enums")
+-- The objects of the client, as `main.lua` makes them; a test may put its own in their place.
+_Obj = require("Objects")()
 _WWIDTH, _WHEIGHT = 1600, 900
 _T = 0
 _Font = helper.noop()
