@@ -24,13 +24,14 @@ TimetableEditor.TIMETABLE_COLUMNS = {
 ---and their widths in tiles.
 ---@type {title: string, width: integer, field: string?, number: boolean?, tip: string?}[]
 TimetableEditor.STATION_COLUMNS = {
-	{title = "Stacja", width = 14, field = "name"},
+	{title = "Stacja", width = 11, field = "name"},
 	{title = "Tor", width = 3, field = "track", tip = "Tor stacji, na który pociąg wjeżdża."},
 	{title = "Jazda", width = 3, field = "travelTime", number = true, tip = "Czas jazdy z poprzedniej stacji, w minutach."},
 	{title = "Post.", width = 3, field = "stopTime", number = true, tip = "Czas postoju, w minutach. Jeżeli pusty, pociąg nie zatrzymuje się na tej stacji."},
+	{title = "Man.", width = 4, field = "shunting", tip = "Manewry własną lokomotywą na postoju, po kolei, rozdzielone średnikami:\n„o3 Rem_It10” - odstaw 3 wagony najbliższe lokomotywy na tor Rem_It10,\n„o3 Rem_It10 +” - i sprzęgnij je z wagonami, które tam stoją,\n„z Rem_It12” - zabierz wszystkie wagony z toru Rem_It12,\n„z2 Rem_It12” - zabierz 2 wagony z toru Rem_It12,\n„p2” - zostaw 2 ostatnie wagony pociągu na jego torze,\n„p” - zostaw wszystkie wagony, lokomotywa jedzie dalej sama.\nLokomotywa zostaje na czele pociągu, a zabrane wagony są między nią a resztą pociągu."},
 	{title = "V", width = 3, field = "speed", number = true, tip = "Prędkość na odcinku od poprzedniej stacji, w km/h."},
 	{title = "Tory", width = 2, field = "tracks", number = true, tip = "Liczba torów szlaku od tej stacji."},
-	{title = "km", width = 4, field = "km", number = true, tip = "Kilometr stacji."},
+	{title = "km", width = 3, field = "km", number = true, tip = "Kilometr stacji."},
 	{title = "Przyj.", width = 3},
 	{title = "Odj.", width = 3},
 }
@@ -319,8 +320,76 @@ function TimetableEditor.getFieldText(value, field)
 		return ""
 	elseif field == "start" then
 		return TimetableFile.formatStart(value)
+	elseif field == "shunting" and type(value) == "table" then
+		return TimetableEditor.formatShunting(value)
 	end
 	return tostring(value)
+end
+
+---Returns the text of the given shunting of a train with its own locomotive at a station, as its input box shows it (see `STATION_COLUMNS`):
+---its actions separated by semicolons, e.g. `"o3 Rem_It10 +; z2 Rem_It12; p1"`, or its JSON if any action cannot be written so, so that it is
+---not lost (see `TimetableEditor.parseShunting()`).
+---@param actions table The actions.
+---@return string
+function TimetableEditor.formatShunting(actions)
+	local texts = {}
+	for i, action in ipairs(actions) do
+		if TimetableFile.checkShuntingAction(action) then
+			return json.encode(actions)
+		elseif action.leave then
+			table.insert(texts, action.leave == true and "p" or string.format("p%d", action.leave))
+		elseif action.drop then
+			table.insert(texts, string.format("o%d %s%s", action.drop, action.to, action.couple and " +" or ""))
+		else
+			table.insert(texts, string.format("z%s %s", action.count and tostring(action.count) or "", action.pickup))
+		end
+	end
+	if #texts == 0 then
+		return json.encode(actions)
+	end
+	return table.concat(texts, "; ")
+end
+
+---Returns the actions of the shunting of a train with its own locomotive at a station from the given text of its input box, see
+---`TimetableEditor.formatShunting()`: `o<count> <track>` drops the cars, and `+` after it couples them to the ones standing there,
+---`z[count] <track>` picks them up, `p[count]` leaves the last cars of the train, all of them without a count, on its track. A text in JSON is read as it is. Returns `nil` if the text is not valid.
+---@param text string The text.
+---@return table?
+function TimetableEditor.parseShunting(text)
+	if text:sub(1, 1) == "[" then
+		local ok, actions = pcall(json.decode, text)
+		return (ok and type(actions) == "table") and actions or nil
+	end
+	local actions = {}
+	for part in (text .. ";"):gmatch("([^;]*);") do
+		part = _Utils.strTrim(part)
+		local leave = part:match("^[pP]%s*(%d*)$")
+		if leave then
+			if leave == "" then
+				table.insert(actions, {leave = true})
+			else
+				table.insert(actions, {leave = tonumber(leave)})
+			end
+		elseif part ~= "" then
+			local kind, count, track, couple = part:match("^([oOzZ])%s*(%d*)%s+(%S+)%s*(%+?)$")
+			if not kind then
+				return nil
+			end
+			kind = kind:lower()
+			if kind == "o" then
+				if count == "" then
+					return nil
+				end
+				table.insert(actions, {drop = tonumber(count), to = track, couple = couple == "+" or nil})
+			else
+				if couple ~= "" then
+					return nil
+				end
+				table.insert(actions, {pickup = track, count = tonumber(count)})
+			end
+		end
+	end
+	return #actions > 0 and actions or nil
 end
 
 ---Sets the given field of the given station or timetable from the text of its input box: no field for an empty text, a number for a field
@@ -338,6 +407,9 @@ function TimetableEditor.setField(data, field, text, number)
 		data[field] = tonumber((text:gsub(",", "."))) or text
 	elseif field == "start" then
 		data[field] = TimetableFile.formatStart(text)
+	elseif field == "shunting" then
+		-- A text which is not valid stays, and the check tells it.
+		data[field] = TimetableEditor.parseShunting(text) or text
 	else
 		data[field] = text
 	end

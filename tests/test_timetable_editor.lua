@@ -261,4 +261,30 @@ T.test("the timetables are saved with the project only when they have been chang
 	os.remove(path .. "_project.json")
 end)
 
+T.test("the shunting of a station is edited as a text: actions separated by semicolons, and JSON for what cannot be written so", function()
+	local station = {name = "Rembertów", stopTime = 5}
+	TimetableEditor.setField(station, "shunting", " o3 Rem_It10 +; z Rem_It12;Z2  Rem_It14 ")
+	local actions = station.shunting
+	assert(#actions == 3 and actions[1].drop == 3 and actions[1].to == "Rem_It10" and actions[1].couple == true, json.encode(actions))
+	assert(actions[2].pickup == "Rem_It12" and actions[2].count == nil and actions[3].pickup == "Rem_It14" and actions[3].count == 2, json.encode(actions))
+	local text = TimetableEditor.getFieldText(actions, "shunting")
+	assert(text == "o3 Rem_It10 +; z Rem_It12; z2 Rem_It14", text)
+	-- A text which is not valid stays, and the check tells it.
+	TimetableEditor.setField(station, "shunting", "o Rem_It10")
+	assert(station.shunting == "o Rem_It10")
+	TimetableEditor.setField(station, "shunting", "z2 Rem_It14 +")
+	assert(station.shunting == "z2 Rem_It14 +")
+	TimetableEditor.setField(station, "shunting", "")
+	assert(station.shunting == nil)
+	-- Leaving the last cars of the train on its track, or all of them.
+	TimetableEditor.setField(station, "shunting", "p2; P")
+	assert(station.shunting[1].leave == 2 and station.shunting[2].leave == true, json.encode(station.shunting))
+	assert(TimetableEditor.getFieldText(station.shunting, "shunting") == "p2; p")
+	-- An action written by hand in the file which the text cannot tell is shown, and kept, as JSON.
+	local odd = {{drop = 2, to = "Rem_It10", count = 1}}
+	text = TimetableEditor.getFieldText(odd, "shunting")
+	TimetableEditor.setField(station, "shunting", text)
+	assert(station.shunting[1].count == 1 and station.shunting[1].drop == 2, text)
+end)
+
 T.finish()

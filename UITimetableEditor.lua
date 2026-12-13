@@ -330,7 +330,7 @@ function UITimetableEditor:buildStations(data)
 		for j, column in ipairs(TimetableEditor.STATION_COLUMNS) do
 			local layout = {left = columnX[j], top = 0, width = column.width, bottom = 0}
 			if column.field then
-				local input = row:add(TextInput(layout, TimetableEditor.getFieldText(station[column.field]), function(text)
+				local input = row:add(TextInput(layout, TimetableEditor.getFieldText(station[column.field], column.field), function(text)
 					TimetableEditor.setField(station, column.field, text, column.number)
 					self:onChanged()
 					self:showHint(station, column.field, text)
