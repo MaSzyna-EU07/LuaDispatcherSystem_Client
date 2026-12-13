@@ -28,7 +28,21 @@ function Objects:new()
 	---(see `SET_TRAIN_STATUS`), keyed by the timetable ID of the train and the shortcut of the schematic.
 	---@type table<string, table<string, ClientTrainStatus>>
 	self.trainStatuses = {}
+	---The shunting programs of the server, by their IDs (see `SET_SHUNTING_PROGRAM`, `SET_SHUNTING_TASKS`), and their IDs in the order
+	---the server has told them.
+	---@type table<string, ClientShuntingProgram>
+	self.shuntingPrograms = {}
+	---@type string[]
+	self.shuntingProgramOrder = {}
 end
+
+---A shunting program of the server: its data as it does it (see `TimetableFile`), and its state, once told (see `ShuntingProgramView`).
+---@alias ClientShuntingProgram {id: string, data: table?, status: ClientShuntingStatus?}
+
+---The state of a shunting program as the server has told it: its locomotive, the state (see `ShuntingProgramState`), the number of the current
+---task and of all of them, what it waits for, or does (see `ShuntingWaitReason`), the track, train or problem named, the time given, since when
+---it has been so, and whether a new version of it waits for its task going on to finish, or it has been removed and stops then.
+---@alias ClientShuntingStatus {locomotive: string, state: integer, index: integer, count: integer, reason: integer?, by: string?, time: Time?, since: Time?, pending: boolean?, removing: boolean?}
 
 ---Removes all data from the simulation.
 function Objects:clear()
@@ -40,6 +54,56 @@ function Objects:clear()
 	self.vehicles:clear()
 	self.trainConsists = {}
 	self.trainStatuses = {}
+	self.shuntingPrograms = {}
+	self.shuntingProgramOrder = {}
+end
+
+---Returns the shunting program of the given ID, made if there is none yet, see `shuntingPrograms`.
+---@private
+---@param id string The ID of the program.
+---@return ClientShuntingProgram
+function Objects:getShuntingProgramEntry(id)
+	local program = self.shuntingPrograms[id]
+	if not program then
+		program = {id = id}
+		self.shuntingPrograms[id] = program
+		table.insert(self.shuntingProgramOrder, id)
+	end
+	return program
+end
+
+---Sets the state of the given shunting program, see `shuntingPrograms`.
+---@param id string The ID of the program.
+---@param status ClientShuntingStatus The state.
+function Objects:setShuntingProgramStatus(id, status)
+	self:getShuntingProgramEntry(id).status = status
+end
+
+---Sets the data of the given shunting program as the server does it, see `shuntingPrograms`, or forgets the program once it has been removed.
+---@param id string The ID of the program.
+---@param data table? Its data, or `nil` once it has been removed.
+function Objects:setShuntingProgramData(id, data)
+	if data then
+		self:getShuntingProgramEntry(id).data = data
+		return
+	end
+	self.shuntingPrograms[id] = nil
+	for i, other in ipairs(self.shuntingProgramOrder) do
+		if other == id then
+			table.remove(self.shuntingProgramOrder, i)
+			break
+		end
+	end
+end
+
+---Returns the shunting programs of the server, in the order it has told them.
+---@return ClientShuntingProgram[]
+function Objects:getShuntingPrograms()
+	local programs = {}
+	for i, id in ipairs(self.shuntingProgramOrder) do
+		table.insert(programs, self.shuntingPrograms[id])
+	end
+	return programs
 end
 
 ---Sets what the dispatcher of the given schematic does with the given train, see `trainStatuses`, or forgets it.

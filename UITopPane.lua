@@ -15,6 +15,7 @@ UITopPane.BUTTONS = {
 	{id = "sync", text = "Synchronizuj schemat", width = 8, action = function(pane) pane:syncSchematic() end},
 	{id = "lines", text = "Szlaki", width = 4, tip = "Pokaż listę pociągów czekających na wyjazd na szlak.", action = function(pane) pane.ui:showLineQueues() end},
 	{id = "trains", text = "Pociągi", width = 4, tip = "Pokaż listę wszystkich pociągów.", action = function(pane) pane.ui:showTrains() end},
+	{id = "shunting", text = "Manewry", width = 4, tip = "Pokaż programy manewrów serwera.", action = function(pane) pane.ui:showShunting() end},
 	{id = "timetables", text = "Rozkłady", width = 4, tip = "Edytuj rozkłady jazdy i obiegi pociągów projektu.", action = function(pane) pane.ui:showTimetables() end},
 	{id = "notifications", text = "Powiadomienia", width = 6, tip = "Pokaż historię powiadomień serwera z tej sesji.", action = function(pane) pane.ui:showNotifications() end},
 }

@@ -7,6 +7,7 @@ local SemaphoreType = require("lua.core.Enums.SemaphoreType")
 local LogFileReader = require("Communication.LogFileReader")
 local CommandFileWriter = require("Communication.CommandFileWriter")
 local NotificationHistory = require("NotificationHistory")
+local json = require("lua.core.json")
 
 ---The communication with the server: reading its log file of the session (see `Protocol`) and handling its messages, and sending it
 ---the commands, written to its command file.
@@ -381,6 +382,53 @@ local COM_FUNCTIONS = {
 				end
 			end
 			_Obj:setTrainConsist(timetableID, vehicles, Protocol.decodeOptionalNumber(params.length))
+		end,
+	},
+	-- The state of a shunting program, and what it waits for (since protocol 5.23), see `ShuntingProgramState`, `ShuntingWaitReason`.
+	[Protocol.Op.SET_SHUNTING_PROGRAM] = {
+		name = "setShuntingProgram",
+		params = {
+			{name = "id", type = "string"},
+			{name = "locomotive", type = "string"},
+			{name = "state", type = "int", bytes = 1},
+			{name = "index", type = "int", bytes = 1},
+			{name = "count", type = "int", bytes = 1},
+			{name = "reason", type = "int", bytes = 1},
+			{name = "flags", type = "int", bytes = 1},
+			{name = "by", type = "string"},
+			{name = "time", type = "time"},
+			{name = "since", type = "time"}
+		},
+		handle = function(com, params)
+			local pending, removing = Protocol.decodeShuntingFlags(params.flags)
+			_Obj:setShuntingProgramStatus(params.id, {
+				pending = pending,
+				removing = removing,
+				locomotive = params.locomotive,
+				state = params.state,
+				index = params.index,
+				count = params.count,
+				reason = Protocol.decodeOptionalEnum(params.reason),
+				by = params.by ~= "" and params.by or nil,
+				time = params.time,
+				since = params.since,
+			})
+		end,
+	},
+	-- The tasks of a shunting program as the server does them, the JSON of the program, or nothing once it has been removed (since protocol 5.23).
+	[Protocol.Op.SET_SHUNTING_TASKS] = {
+		name = "setShuntingTasks",
+		params = {
+			{name = "id", type = "string"},
+			{name = "json", type = "string"}
+		},
+		handle = function(com, params)
+			local data = nil
+			if params.json ~= "" then
+				local success, decoded = pcall(json.decode, params.json)
+				data = success and type(decoded) == "table" and decoded or {}
+			end
+			_Obj:setShuntingProgramData(params.id, data)
 		end,
 	},
 	-- What the dispatcher of a schematic does with a train, or why the train waits there (since protocol 5.19), see `TrainWaitReason`.

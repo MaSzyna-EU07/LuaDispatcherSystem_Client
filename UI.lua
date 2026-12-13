@@ -2,6 +2,7 @@ local class = require "lua.core.class"
 local UIProjectList = require("UIProjectList")
 local UISchematicList = require("UISchematicList")
 local UITrainList = require("UITrainList")
+local UIShuntingWindow = require("UIShuntingWindow")
 local UINotificationHistory = require("UINotificationHistory")
 local LineQueueView = require("LineQueueView")
 local TrainStatusView = require("TrainStatusView")
@@ -59,6 +60,7 @@ function UI:setup()
 	self.schematicList = UISchematicList(self)
 	self.lineQueues = UITrainList(self, "lq", "Lista szlaków i pociągów czekających na wjazd", LineQueueView.COLUMNS, LineQueueView.getWindowLines)
 	self.trains = UITrainList(self, "tr", "Lista pociągów - Najdłużej czekające na górze", TrainStatusView.COLUMNS, TrainStatusView.getWindowLines)
+	self.shunting = UIShuntingWindow(self)
 	self.notifications = UINotificationHistory(self)
 	self.timetableEditor = UITimetableEditor(self)
 	self.dialog = UIDialog(self)
@@ -78,6 +80,7 @@ function UI:hideWindows()
 	self.schematicList:hide()
 	self.lineQueues:hide()
 	self.trains:hide()
+	self.shunting:hide()
 	self.notifications:hide()
 	self.timetableEditor:hide()
 	self.dialog:hide()
@@ -103,6 +106,12 @@ end
 function UI:showTrains()
 	self:hideWindows()
 	self.trains:show()
+end
+
+---Shows the window of the shunting programs of the server, see `ShuntingProgramView`.
+function UI:showShunting()
+	self:hideWindows()
+	self.shunting:show()
 end
 
 ---Shows the window of the history of the notifications of the server, see `UINotificationHistory`.
@@ -172,6 +181,7 @@ function UI:update(dt)
 	self.root:update(dt, _MouseX or 0, _MouseY or 0)
 	self.lineQueues:update(dt)
 	self.trains:update(dt)
+	self.shunting:update(dt)
 	self.notifications:update(dt)
 	TrainStatusView.updateMarks(dt)
 end
