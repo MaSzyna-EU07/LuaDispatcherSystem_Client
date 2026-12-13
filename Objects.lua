@@ -34,6 +34,9 @@ function Objects:new()
 	self.shuntingPrograms = {}
 	---@type string[]
 	self.shuntingProgramOrder = {}
+	---The tracks the dispatcher of the server holds without a route, by their IDs (see `TrackHold`, `SET_TRACK_HOLD`).
+	---@type table<string, TrackHold>
+	self.trackHolds = {}
 end
 
 ---A shunting program of the server: its data as it does it (see `TimetableFile`), and its state, once told (see `ShuntingProgramView`).
@@ -56,6 +59,21 @@ function Objects:clear()
 	self.trainStatuses = {}
 	self.shuntingPrograms = {}
 	self.shuntingProgramOrder = {}
+	self.trackHolds = {}
+end
+
+---Returns the hold of the given track by the dispatcher of the server, if the server has told it (see `TrackHold`).
+---@param trackID string The track.
+---@return TrackHold?
+function Objects:getTrackHold(trackID)
+	return self.trackHolds[trackID]
+end
+
+---Sets the hold of the given track as the server has told it, or forgets it once it has been released.
+---@param trackID string The track.
+---@param hold TrackHold? The hold, or `nil` once released.
+function Objects:setTrackHold(trackID, hold)
+	self.trackHolds[trackID] = hold
 end
 
 ---Returns the shunting program of the given ID, made if there is none yet, see `shuntingPrograms`.

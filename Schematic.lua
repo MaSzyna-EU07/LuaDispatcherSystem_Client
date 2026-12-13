@@ -10,6 +10,7 @@ local TimetableStopState = require("lua.core.Enums.TimetableStopState")
 local Protocol = require("lua.core.Protocol")
 local LineQueueView = require("LineQueueView")
 local TrainStatusView = require("TrainStatusView")
+local TrackHoldView = require("TrackHoldView")
 
 ---Colors of the station timetable rows, depending on the state of the train's stop at that station.
 ---@type table<TimetableStopState, [number, number, number]>
@@ -667,6 +668,10 @@ function Schematic:getTileTooltip(tile)
 			else
 				table.insert(lines, "    Zarezerwowany")
 			end
+		end
+		local hold = tile:getTrackHold()
+		if hold then
+			table.insert(lines, "    " .. TrackHoldView.getText(hold))
 		end
 		local track = tile:getTrack()
 		if track and not _Utils.tableIsEmpty(track.vehicles) then
@@ -1620,10 +1625,11 @@ function Schematic:drawTile(tile)
 	local visible = not tile:isDimmedBySwitch()
 	local occupied = visible and tile:isTrackOccupied()
 	local reserved = visible and tile:isTrackReserved()
+	local held = visible and tile:getTrackHold() ~= nil
 	local forced = tile:isSwitchForced()
 	local semaphore = tile:getSemaphore()
 	local blockade = tile:getBlockade()
-	_Draw.drawTile(x + tile.offset, y + tile.offset, tile.id, tile.electrified, occupied, reserved, forced, switchDimBits, semaphore, blockade)
+	_Draw.drawTile(x + tile.offset, y + tile.offset, tile.id, tile.electrified, occupied, reserved, forced, switchDimBits, semaphore, blockade, nil, nil, held)
 end
 
 ---Draws the specified Tile's background.

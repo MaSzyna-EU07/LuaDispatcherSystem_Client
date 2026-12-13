@@ -246,6 +246,25 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- The hold of a track by the dispatcher of the server, without a route (since protocol 5.24), see `TrackHold`. No holder means
+	-- that it has been released.
+	[Protocol.Op.SET_TRACK_HOLD] = {
+		name = "setTrackHold",
+		params = {
+			{name = "trackID", type = "int", bytes = 2},
+			{name = "holder", type = "int", bytes = 1},
+			{name = "id", type = "string"},
+			{name = "reason", type = "int", bytes = 1}
+		},
+		handle = function(com, params)
+			local trackID = com.ids.tracks[params.trackID]
+			local holder = Protocol.decodeOptionalEnum(params.holder)
+			if not trackID then
+				return
+			end
+			_Obj:setTrackHold(trackID, holder and {holder = holder, id = params.id, reason = Protocol.decodeOptionalEnum(params.reason)} or nil)
+		end,
+	},
 	[Protocol.Op.INC_TRACK_VEHICLE] = {
 		name = "incTrackVehicle",
 		params = {

@@ -11,12 +11,15 @@ DrawUtils.tracks = Tileset("data/tracks.png", 18, 10, 14, 14)
 ---@param occupied boolean? Whether the track is occupied.
 ---@param reserved boolean? Whether the track is reserved.
 ---@param alarm boolean? Whether the track should flash red (for example when a switch is forced).
+---@param held boolean? Whether the dispatcher of the server holds the track without a route (see `TrackHold`).
 ---@return TrackColor
-function DrawUtils.getTrackColor(electrified, occupied, reserved, alarm)
+function DrawUtils.getTrackColor(electrified, occupied, reserved, alarm, held)
 	if alarm or occupied then
 		return TrackColor.OCCUPIED
 	elseif reserved then
 		return TrackColor.RESERVED
+	elseif held then
+		return TrackColor.HELD
 	elseif electrified then
 		return TrackColor.ELECTRIFIED
 	end
@@ -55,7 +58,8 @@ end
 ---@param blockade Blockade|BlockadeDirection? Blockade, or its state directly.
 ---@param scale number? Tile scale.
 ---@param opacity number? Tile opacity, from 0 to 1.
-function DrawUtils.drawTile(x, y, id, electrified, occupied, reserved, alarm, switchDimBits, semaphore, blockade, scale, opacity)
+---@param held boolean? Whether the dispatcher of the server holds the track without a route (see `TrackHold`).
+function DrawUtils.drawTile(x, y, id, electrified, occupied, reserved, alarm, switchDimBits, semaphore, blockade, scale, opacity, held)
 	local data = _TileDB:getTile(id)
 	-- Background
 	love.graphics.setColor(1, 1, 1, opacity)
@@ -85,7 +89,7 @@ function DrawUtils.drawTile(x, y, id, electrified, occupied, reserved, alarm, sw
 		DrawUtils.tracks:drawTile(data.blockade, 10, x, y, scale)
 	end
 	-- Track
-	local color = DrawUtils.getTrackColor(electrified, occupied, reserved, alarm)
+	local color = DrawUtils.getTrackColor(electrified, occupied, reserved, alarm, held)
 	love.graphics.setColor(color[1], color[2], color[3], opacity)
 	if data.tracks and not data.exit and not data.blockade then
 		for i = 1, 8 do

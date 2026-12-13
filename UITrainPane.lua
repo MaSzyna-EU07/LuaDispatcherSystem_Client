@@ -11,10 +11,10 @@ local UITrainPane = Class:derive("UITrainPane")
 ---@param ui UI UI which owns this pane.
 function UITrainPane:new(ui)
 	self.ui = ui
-	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 16}), "train")
+	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 17}), "train")
 	self.pane = pane
 	local function button(id, x, y, text, action)
-		pane:add(Widgets.Button({left = x, top = y, width = 5, height = 1}, text, action), id)
+		return pane:add(Widgets.Button({left = x, top = y, width = 5, height = 1}, text, action), id)
 	end
 	local function input(id, x, y, w)
 		return pane:add(TextInput({left = x, top = y, width = w, height = 1}), id)
@@ -83,6 +83,10 @@ function UITrainPane:new(ui)
 	button("shunting_program_resume", 5, 14, "Wznów prog.", function() self:sendTrackCommand("mnp", "w") end)
 	button("shunting_program_skip", 0, 15, "Pomiń zadanie", function() self:sendTrackCommand("mnp", "p") end)
 	button("shunting_program_stop", 5, 15, "Zatrzymaj prog.", function() self:sendTrackCommand("mnp", "x") end)
+
+	-- The tracks selected held by the dispatcher without a route (`tz`), or released (`tzx`), see `TrackHoldView`.
+	button("track_hold", 0, 16, "Trzymaj tor", function() self:sendTrackCommand("tz") end).tip = "Trzymaj zaznaczone tory bez przebiegu. Serwer nie będzie prowadził przez nie ruchu."
+	button("track_release", 5, 16, "Zwolnij tor", function() self:sendTrackCommand("tzx") end).tip = "Zwolnij trzymanie zaznaczonych torów, także przez manewry albo postój, które wtedy przerwą swoją pracę."
 end
 
 ---Sends the command of the shunting (`mn`) for the three tracks selected in this order: the track of the shunting locomotive, the track

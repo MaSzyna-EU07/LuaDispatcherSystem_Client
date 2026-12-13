@@ -3,7 +3,9 @@ TrackColor = {
 	BASE = {0, 1, 0},
 	ELECTRIFIED = {1, 1, 0},
 	OCCUPIED = {1, 0, 0},
-	RESERVED = {0, 0, 1}
+	RESERVED = {0, 0, 1},
+	-- Held by the dispatcher of the server without a route (see `TrackHold`).
+	HELD = {0.7, 0.3, 1}
 }
 
 ---@enum BlockadeColor
