@@ -85,7 +85,7 @@ T.test("the panes are at the edges of the window, grow with the scale, and the p
 	local right, bottom, train, top = ui.rightPane.pane, ui.bottomPane.pane, ui.trainPane.pane, ui.topPane.pane
 	assert(right.x == 1600 - 280 and right.w == 280 and right.h == 900)
 	assert(bottom.y == 880 and bottom.w == 1320 and top.w == 1320)
-	assert(train.x == 1320 - 200 and train.y == 880 - 300, train.x .. "," .. train.y)
+	assert(train.x == 1320 - 200 and train.y == 880 - 320, train.x .. "," .. train.y)
 	assert(_Picker.y == 25 and _Picker.boxY == 25 - _Picker.margin)
 	-- The buttons of the modes and of the highlights end 10 pixels before the right pane, in two rows.
 	local last, lastHighlight = _Picker.buttons[#_Picker.buttons], _Picker.highlightButtons[#_Picker.highlightButtons]
@@ -126,6 +126,15 @@ T.test("the bottom pane sends a command and shows the status and the time, and t
 	train.timetableID:setText("ROJ1")
 	button:onClick()
 	assert(commands[1] == "Timetable:luascript/ROJ1" and #commands == 1, "once for the track")
+	-- The shunting of the three tracks selected, with the number of the cars taken, if entered.
+	local tiles = {{trackID = "A"}, {trackID = "B"}, {trackID = "C"}}
+	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return tiles end}} end}
+	local shunting = assert(train.pane:find("shunting_freight")) --[[@as GuiButton]]
+	shunting:onClick()
+	assert(sent[#sent] == "mn A B C t", sent[#sent])
+	train.shuntingCount:setText("3")
+	shunting:onClick()
+	assert(sent[#sent] == "mn A B C t 3", sent[#sent])
 	_Com, _Project = previousCom, previousProject
 end)
 

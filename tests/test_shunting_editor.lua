@@ -32,6 +32,15 @@ T.test("the programs and their tasks are added, renamed, moved and removed, and 
 	ShuntingEditor.setCars(program.tasks[2], false)
 	assert(program.tasks[2].cars == nil)
 	assert(ShuntingEditor.moveTask(program, 2, -1) and program.tasks[1].from == "Rem_It102" and not ShuntingEditor.moveTask(program, 1, -1))
+	-- The number of the cars, all of them without one, and the coupling, which is the default.
+	ShuntingEditor.setCount(program.tasks[1], " 3 ")
+	assert(program.tasks[1].count == 3)
+	ShuntingEditor.setCount(program.tasks[1], "0")
+	assert(program.tasks[1].count == nil)
+	ShuntingEditor.setCouple(program.tasks[1], false)
+	assert(program.tasks[1].couple == false)
+	ShuntingEditor.setCouple(program.tasks[1], true)
+	assert(program.tasks[1].couple == nil)
 	ShuntingEditor.removeProgram(data, "MANEWRY-2")
 	ShuntingEditor.removeProgram(data, "Rem")
 	assert(data.shunting == nil and not TimetableFile.encode(data):find("shunting"))
@@ -84,6 +93,14 @@ T.test("the tab edits the program selected: its locomotive, its home track and i
 	local cars = assert(tab.form:find("tasks/1/cars")) --[[@as GuiButton]]
 	cars:onClick()
 	assert(data.shunting[1].tasks[1].cars == "o" and cars.text == "osobowe")
+	local count = assert(tab.form:find("tasks/1/count")) --[[@as GuiTextInput]]
+	ui.root:setFocus(count)
+	ui.root:textinput("2")
+	assert(data.shunting[1].tasks[1].count == 2)
+	local couple = assert(tab.form:find("tasks/1/couple")) --[[@as GuiCheckbox]]
+	assert(couple.value == true)
+	couple:onClick()
+	assert(data.shunting[1].tasks[1].couple == false)
 	local remove = assert(tab.form:find("tasks/2/b3")) --[[@as GuiButton]]
 	remove:onClick()
 	assert(#data.shunting[1].tasks == 1 and not tab.form:find("tasks/2/from"))

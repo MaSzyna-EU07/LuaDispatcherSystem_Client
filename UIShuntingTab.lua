@@ -6,10 +6,12 @@ local Widgets = require("gui.Widgets")
 local Table = require("gui.Table")
 local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
+local Checkbox = require("gui.Checkbox")
 
 ---The tab "Manewry" of the editor of the timetables (see `UITimetableEditor`): the table of the shunting programs on the left, and the form of
 ---the one selected on the right: its ID, its locomotive (by its name in the scenery, the vehicles of the trainsets of no circulation suggested),
----its home track and its tasks, one after another, with the tracks with shunting targets suggested, and what is wrong with it.
+---its home track and its tasks, one after another, with the tracks with shunting targets suggested, the number of the cars taken and whether
+---they are coupled on the target track, and what is wrong with it.
 ---See `ShuntingEditor` for what it does with the file.
 ---@class UIShuntingTab : Class
 ---@overload fun(editor: UITimetableEditor, container: GuiElement): UIShuntingTab
@@ -222,6 +224,18 @@ function UIShuntingTab:buildTasks()
 			self.editor:onChanged()
 		end), "cars")
 		cars.tip = "Zmień rodzaj wagonów."
+		local count = self:addField(row, {left = self.columnX[5], top = 0, width = columns[5].width, height = 1}, task.count and tostring(task.count) or "", "count", function(text)
+			ShuntingEditor.setCount(task, text)
+		end)
+		count.filter = function(char) return char:find("%d") ~= nil end
+		count.maxLength = 3
+		count.placeholder = "wszystkie"
+		count.tip = columns[5].tip
+		local couple = row:add(Checkbox({left = self.columnX[6] + 1, top = 0, width = 1, height = 1}, "", task.couple ~= false, function(value)
+			ShuntingEditor.setCouple(task, value)
+			self.editor:onChanged()
+		end), "couple")
+		couple.tip = columns[6].tip
 		local buttons = {
 			{"move_up", "^", "Przesuń zadanie w górę.", function() return ShuntingEditor.moveTask(program, i, -1) end},
 			{"move_down", "v", "Przesuń zadanie w dół.", function() return ShuntingEditor.moveTask(program, i, 1) end},

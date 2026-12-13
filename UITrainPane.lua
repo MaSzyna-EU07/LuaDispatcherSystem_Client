@@ -11,7 +11,7 @@ local UITrainPane = Class:derive("UITrainPane")
 ---@param ui UI UI which owns this pane.
 function UITrainPane:new(ui)
 	self.ui = ui
-	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 15}), "train")
+	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 16}), "train")
 	self.pane = pane
 	local function button(id, x, y, text, action)
 		pane:add(Widgets.Button({left = x, top = y, width = 5, height = 1}, text, action), id)
@@ -75,10 +75,17 @@ function UITrainPane:new(ui)
 	button("shunting_program_resume", 5, 13, "Wznów program", function() self:sendTrackCommand("mnp", "w") end)
 	button("shunting_program_skip", 0, 14, "Pomiń zadanie", function() self:sendTrackCommand("mnp", "p") end)
 	button("shunting_program_stop", 5, 14, "Zatrzymaj prog.", function() self:sendTrackCommand("mnp", "x") end)
+	-- How many cars the shunting takes, the ones nearest to the locomotive; all of them without a number.
+	pane:add(Widgets.Label({left = 0, top = 15, width = 5, height = 1}, "Ile wagonów"))
+	self.shuntingCount = input("shunting_count", 5, 15, 5)
+	self.shuntingCount.filter = function(char) return char:find("%d") ~= nil end
+	self.shuntingCount.placeholder = "wszystkie"
+	self.shuntingCount.tip = "Ile wagonów biorą komendy „Manewry tow./os.”, licząc od lokomotywy."
 end
 
 ---Sends the command of the shunting (`mn`) for the three tracks selected in this order: the track of the shunting locomotive, the track
----of the cars and the track they are taken to. Tells the player to select them if they are not three.
+---of the cars and the track they are taken to, with the number of the cars taken, if entered (see `shuntingCount`). Tells the player to select
+---them if they are not three.
 ---@private
 ---@param passenger boolean Whether the cars are passenger cars, which the locomotive couples to with the air pipe and the heating too.
 function UITrainPane:sendShuntingCommand(passenger)
@@ -87,7 +94,9 @@ function UITrainPane:sendShuntingCommand(passenger)
 		_Notifications:post("Zaznacz po kolei trzy tory: lokomotywy, wagonów i docelowy!", NotificationColor.RED)
 		return
 	end
-	_Com:sendCommand(string.format("mn %s %s %s %s", tiles[1].trackID, tiles[2].trackID, tiles[3].trackID, passenger and "o" or "t"))
+	local count = tonumber(self.shuntingCount.text)
+	local command = string.format("mn %s %s %s %s", tiles[1].trackID, tiles[2].trackID, tiles[3].trackID, passenger and "o" or "t")
+	_Com:sendCommand(command .. ((count and count >= 1) and " " .. math.floor(count) or ""))
 end
 
 ---Returns the first selected tile of each track of the selected tiles of the current schematic, in the order of the selection:

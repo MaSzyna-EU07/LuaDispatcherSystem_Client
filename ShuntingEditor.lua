@@ -11,15 +11,17 @@ ShuntingEditor.PROGRAM_COLUMNS = {
 	{title = "ID", width = 7},
 	{title = "Lokomotywa", width = 8},
 	{title = "Tor domowy", width = 7},
-	{title = "Zad."},
+	{title = "Zadań"},
 }
 
 ---The columns of the tasks of a program: their titles, widths in units and tips, the buttons after them.
 ShuntingEditor.TASK_COLUMNS = {
 	{title = "Start", width = 5, tip = "Najwcześniejsza godzina rozpoczęcia, np. 09:45, z +N: N dni po pierwszym zadaniu.\nZadanie zaczyna się po poprzednim, gdy lokomotywa stoi na torze domowym;\nspóźnione zaczyna się od razu."},
-	{title = "Z toru", width = 10, tip = "Tor, na którym stoją wagony."},
-	{title = "Na tor", width = 10, tip = "Tor, na który lokomotywa przestawia wagony."},
+	{title = "Z toru", width = 9, tip = "Tor, na którym stoją wagony."},
+	{title = "Na tor", width = 9, tip = "Tor, na który lokomotywa przestawia wagony."},
 	{title = "Wagony", width = 5, tip = "Towarowe (sprzęg 3) albo osobowe (z przewodem hamulcowym i ogrzewaniem)."},
+	{title = "Ile", width = 3, tip = "Ile wagonów wziąć, licząc od lokomotywy, z tej strony toru, z której do nich dojedzie. Domyślnie wszystkie."},
+	{title = "Sprz.", width = 3, tip = "Czy sprzęgać przywiezione wagony z wagonami stojącymi na torze docelowym.\nBez zaznaczenia lokomotywa tylko podjeżdża i odstawia je obok."},
 }
 
 ---Returns the shunting programs of the given file, the list made if there is none.
@@ -124,6 +126,25 @@ end
 ---@param text string The text.
 function ShuntingEditor.setTaskField(task, field, text)
 	task[field] = _Utils.strTrim(text)
+end
+
+---Sets how many cars the given task takes, from the number entered, or all of them for an empty text or one which is not a positive number.
+---@param task table The task.
+---@param text string The text entered.
+function ShuntingEditor.setCount(task, text)
+	local count = tonumber(_Utils.strTrim(text))
+	task.count = (count and count >= 1 and count % 1 == 0) and count or nil
+end
+
+---Sets whether the given task couples the cars to the ones on the target track: coupling, the default, has no `"couple"`.
+---@param task table The task.
+---@param couple boolean Whether it couples them.
+function ShuntingEditor.setCouple(task, couple)
+	if couple then
+		task.couple = nil
+	else
+		task.couple = false
+	end
 end
 
 ---Sets the kind of the cars of the given task: freight ones, the default, have no `"cars"`.
