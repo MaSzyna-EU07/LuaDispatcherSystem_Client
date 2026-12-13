@@ -189,16 +189,21 @@ function ShuntingProgramView.getStartText(task)
 	return string.format("%s %s%s", at, tostring(task.train), minutes and string.format(" %s%d", task.at == "departure" and "-" or "+", minutes) or "")
 end
 
----Returns the text of the cars of the given task: how many, which kind and whether they are coupled, e.g. `"3, wagony pasażerskie, bez sprzęgania"`.
+---Returns the text of the cars of the given task: how many, which kind, whether they are coupled, and taken in pieces, e.g.
+---`"3, wagony pasażerskie, bez sprzęgania"`.
 ---@param task table The task.
 ---@return string
 function ShuntingProgramView.getCarsText(task)
-	local parts = {task.count and tostring(task.count) or "wszystkie"}
+	local count = task.count == TimetableFile.SHUNTING_FILL and "do zapełnienia toru" or (task.count and tostring(task.count))
+	local parts = {count or "wszystkie"}
 	if ShuntingEditor.isPassenger(task) then
 		table.insert(parts, "wagony pasażerskie")
 	end
 	if task.couple == false then
 		table.insert(parts, "bez sprzęgania")
+	end
+	if task.pieces == true then
+		table.insert(parts, "kawałkami")
 	end
 	if task.trainLocomotive == "leaves" then
 		table.insert(parts, "po odjeździe lokomotywy pociągu")

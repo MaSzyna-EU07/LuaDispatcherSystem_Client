@@ -30,6 +30,7 @@ T.test("the window shows the programs, the tasks of the one selected, and its bu
 	assert(window.tasksTitle.text:find("trwa stara wersja, nowa zostanie wczytana po zakończeniu zadania 2", 1, true) and window.tasksTitle.color, window.tasksTitle.text)
 	local tasks = window.tasks.list.items
 	assert(#tasks == 2 and tasks[2].cells[5] == "wszystkie, wagony pasażerskie, bez sprzęgania", tasks[2].text)
+	assert(require("ShuntingProgramView").getCarsText({count = "fill", pieces = true}) == "do zapełnienia toru, kawałkami")
 	window:sendProgramCommand("resume")
 	window:startFromTask()
 	assert(#sent == 1 and sent[1] == "mnpp w Rem 1" and T.notifications[#T.notifications]:find("zadanie", 1, true), "no task selected")

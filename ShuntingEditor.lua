@@ -18,11 +18,12 @@ ShuntingEditor.PROGRAM_COLUMNS = {
 ShuntingEditor.TASK_COLUMNS = {
 	{title = "Przy", width = 4, tip = "Czy zadanie ma godzinę, czy jest związane z pociągiem: zabiera wagony z jego toru po przyjeździe albo formuje jego skład przed odjazdem."},
 	{title = "Start", width = 6, tip = "Najwcześniejsza godzina rozpoczęcia, np. 09:45, z +N: N dni po pierwszym zadaniu,\nalbo numer pociągu. Zadanie zaczyna się po poprzednim, gdy lokomotywa stoi na torze domowym;\nspóźnione zaczyna się od razu."},
-	{title = "Z toru", width = 9, tip = "Tor, na którym stoją wagony."},
-	{title = "Na tor", width = 9, tip = "Tor, na który lokomotywa przestawia wagony."},
+	{title = "Z toru", width = 8, tip = "Tor, na którym stoją wagony."},
+	{title = "Na tor", width = 8, tip = "Tor, na który lokomotywa przestawia wagony."},
 	{title = "Wagony", width = 5, tip = "Towarowe (sprzęg 3) albo osobowe (z przewodem hamulcowym i ogrzewaniem)."},
-	{title = "Ile", width = 3, tip = "Ile wagonów wziąć, licząc od lokomotywy, z tej strony toru, z której do nich dojedzie. Domyślnie wszystkie."},
+	{title = "Ile", width = 3, tip = "Ile wagonów wziąć, licząc od lokomotywy, z tej strony toru, z której do nich dojedzie. Domyślnie wszystkie.\n„z” - do zapełnienia: tyle, ile zmieści się na torze docelowym razem z lokomotywą."},
 	{title = "Sprz.", width = 3, tip = "Czy sprzęgać przywiezione wagony z wagonami stojącymi na torze docelowym.\nBez zaznaczenia lokomotywa tylko podjeżdża i odstawia je obok."},
+	{title = "Kaw.", width = 3, tip = "Czy wolno przestawiać wagony kawałkami, gdy z lokomotywą nie mieszczą się na żadnym torze wyciągowym.\nKawałki są sprzęgane ze sobą na torze docelowym."},
 }
 
 ---What the second line of a task tied to a train says: after the arrival of the train or before its departure, and what its locomotive does.
@@ -201,12 +202,38 @@ function ShuntingEditor.setTaskField(task, field, text)
 	task[field] = _Utils.strTrim(text)
 end
 
----Sets how many cars the given task takes, from the number entered, or all of them for an empty text or one which is not a positive number.
+---What is entered for a task which takes as many cars as fit on the target track (`TimetableFile.SHUNTING_FILL`).
+ShuntingEditor.FILL_TEXT = "z"
+
+---Sets how many cars the given task takes, from the number entered, as many as fit for `FILL_TEXT`, or all of them for an empty text or one
+---which is not a positive number.
 ---@param task table The task.
 ---@param text string The text entered.
 function ShuntingEditor.setCount(task, text)
-	local count = tonumber(_Utils.strTrim(text))
+	text = _Utils.strTrim(text)
+	if text:lower() == ShuntingEditor.FILL_TEXT then
+		task.count = TimetableFile.SHUNTING_FILL
+		return
+	end
+	local count = tonumber(text)
 	task.count = (count and count >= 1 and count % 1 == 0) and count or nil
+end
+
+---Returns the text of the number of the cars of the given task, as entered (see `setCount()`): empty for all of them.
+---@param task table The task.
+---@return string
+function ShuntingEditor.getCountText(task)
+	if task.count == TimetableFile.SHUNTING_FILL then
+		return ShuntingEditor.FILL_TEXT
+	end
+	return task.count and tostring(task.count) or ""
+end
+
+---Sets whether the given task may take the cars in pieces: not, the default, has no `"pieces"`.
+---@param task table The task.
+---@param pieces boolean Whether it may.
+function ShuntingEditor.setPieces(task, pieces)
+	task.pieces = pieces or nil
 end
 
 ---Sets whether the given task couples the cars to the ones on the target track: coupling, the default, has no `"couple"`.
@@ -281,6 +308,32 @@ function ShuntingEditor.getProblems(file, program, mapIndex)
 		end
 	end
 	return own
+end
+
+---Returns the hint about the tracks of the tasks of the given program which have no length given in the editor, so that the server takes
+---the length of their isolated circuits, which may be longer, if the simulator tells it, or takes the cars to fit; or `nil` if there are none.
+---@param program table The program.
+---@param mapIndex MapIndex? The index of the map.
+---@return string?
+function ShuntingEditor.getLengthHint(program, mapIndex)
+	if not mapIndex then
+		return nil
+	end
+	local missing, seen = {}, {}
+	for i, task in ipairs(_Utils.asTable(program.tasks)) do
+		task = _Utils.asTable(task)
+		for k, field in ipairs({"from", "to"}) do
+			local trackID = task[field]
+			if type(trackID) == "string" and trackID ~= "" and not seen[trackID] and not mapIndex.trackLengths[trackID] then
+				seen[trackID] = true
+				table.insert(missing, trackID)
+			end
+		end
+	end
+	if #missing == 0 then
+		return nil
+	end
+	return "Tory bez długości w edytorze: " .. table.concat(missing, ", ") .. "\nSerwer weźmie długość ich obwodów z symulatora. Może być ona dłuższa niż faktyczna długość użyteczna."
 end
 
 ---Returns the lines of the table of the programs: the ID, the locomotive, the home track and the number of the tasks, red with a problem.

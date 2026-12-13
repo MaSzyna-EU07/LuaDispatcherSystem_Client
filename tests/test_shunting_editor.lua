@@ -160,4 +160,25 @@ T.test("the tab edits the program selected: its locomotive, its home track and i
 	_Project = previous
 end)
 
+T.test("a task takes as many cars as fit, and in pieces; the tracks without a length in the editor are hinted", function()
+	local task = {start = "09:00", from = "A", to = "B"}
+	ShuntingEditor.setCount(task, " Z ")
+	assert(task.count == TimetableFile.SHUNTING_FILL and ShuntingEditor.getCountText(task) == "z")
+	ShuntingEditor.setCount(task, "")
+	assert(task.count == nil and ShuntingEditor.getCountText(task) == "")
+	ShuntingEditor.setPieces(task, true)
+	assert(task.pieces == true)
+	ShuntingEditor.setPieces(task, false)
+	assert(task.pieces == nil)
+	local program = {tasks = {task, {start = "09:30", from = "B", to = "A"}, {start = "09:40", from = "C", to = "A"}}}
+	local hint = assert(ShuntingEditor.getLengthHint(program, {trackLengths = {C = 100}}))
+	assert(hint:find("A, B", 1, true) and not hint:find("C", 1, true), hint)
+	assert(ShuntingEditor.getLengthHint(program, {trackLengths = {A = 1, B = 1, C = 1}}) == nil)
+	local UITrainPane = require("UITrainPane")
+	local params = {[""] = "", ["5"] = " 5", ["z"] = " z", ["zk"] = " z k", ["12k"] = " 12 k", ["k"] = " w k", ["0"] = ""}
+	for text, expected in pairs(params) do
+		assert(UITrainPane.getShuntingCountParams(text) == expected, text .. ": " .. UITrainPane.getShuntingCountParams(text))
+	end
+end)
+
 T.finish()

@@ -70,17 +70,19 @@ function UITrainPane:new(ui)
 
 	button("shunting_freight", 0, 12, "Manewry tow.", function() self:sendShuntingCommand(false) end)
 	button("shunting_passenger", 5, 12, "Manewry os.", function() self:sendShuntingCommand(true) end)
-	button("shunting_stop", 0, 13, "Przerwij man.", function() self:sendTrackCommand("mnx") end)
-	-- The shunting program of the track selected (`mnp`): resumed from its task after it has paused, the task skipped, or stopped.
-	button("shunting_program_resume", 5, 13, "Wznów program", function() self:sendTrackCommand("mnp", "w") end)
-	button("shunting_program_skip", 0, 14, "Pomiń zadanie", function() self:sendTrackCommand("mnp", "p") end)
-	button("shunting_program_stop", 5, 14, "Zatrzymaj prog.", function() self:sendTrackCommand("mnp", "x") end)
+
 	-- How many cars the shunting takes, the ones nearest to the locomotive; all of them without a number.
-	pane:add(Widgets.Label({left = 0, top = 15, width = 5, height = 1}, "Ile wagonów"))
-	self.shuntingCount = input("shunting_count", 5, 15, 5)
-	self.shuntingCount.filter = function(char) return char:find("%d") ~= nil end
+	pane:add(Widgets.Label({left = 0, top = 13, width = 5, height = 1}, "Ile wagonów"))
+	self.shuntingCount = input("shunting_count", 5, 13, 5)
+	self.shuntingCount.filter = function(char) return char:find("[%dzZkK]") ~= nil end
 	self.shuntingCount.placeholder = "wszystkie"
-	self.shuntingCount.tip = "Ile wagonów biorą komendy „Manewry tow./os.”, licząc od lokomotywy."
+	self.shuntingCount.tip = "Ile wagonów biorą komendy „Manewry tow./os.”, licząc od lokomotywy.\n„z” - do zapełnienia toru docelowego, a z „k” na końcu (np. „zk”, „12k”) kawałkami,\ngdy wagony z lokomotywą nie mieszczą się na żadnym torze wyciągowym."
+
+	button("shunting_stop", 0, 14, "Przerwij man.", function() self:sendTrackCommand("mnx") end)
+	-- The shunting program of the track selected (`mnp`): resumed from its task after it has paused, the task skipped, or stopped.
+	button("shunting_program_resume", 5, 14, "Wznów prog.", function() self:sendTrackCommand("mnp", "w") end)
+	button("shunting_program_skip", 0, 15, "Pomiń zadanie", function() self:sendTrackCommand("mnp", "p") end)
+	button("shunting_program_stop", 5, 15, "Zatrzymaj prog.", function() self:sendTrackCommand("mnp", "x") end)
 end
 
 ---Sends the command of the shunting (`mn`) for the three tracks selected in this order: the track of the shunting locomotive, the track
@@ -94,9 +96,26 @@ function UITrainPane:sendShuntingCommand(passenger)
 		_Notifications:post("Zaznacz po kolei trzy tory: lokomotywy, wagonów i docelowy!", NotificationColor.RED)
 		return
 	end
-	local count = tonumber(self.shuntingCount.text)
 	local command = string.format("mn %s %s %s %s", tiles[1].trackID, tiles[2].trackID, tiles[3].trackID, passenger and "o" or "t")
-	_Com:sendCommand(command .. ((count and count >= 1) and " " .. math.floor(count) or ""))
+	_Com:sendCommand(command .. UITrainPane.getShuntingCountParams(self.shuntingCount.text))
+end
+
+---Returns the parameters of the command of the shunting (`mn`) after the kind of the cars, from the text of the number of the cars
+---(see `shuntingCount`): the number, or `z` for as many as fit on the target track, nothing for all of them, or `w` before `k` for pieces,
+---if the text has `k`; e.g. `" 12 k"` for `"12k"`, `" w k"` for `"k"`.
+---@param text string The text.
+---@return string
+function UITrainPane.getShuntingCountParams(text)
+	text = text:lower()
+	local pieces = text:find("k") ~= nil
+	local count = text:find("z") and "z" or tonumber(text:match("%d+") or "")
+	if not count or count == 0 then
+		count = pieces and "w" or nil
+	end
+	if not count then
+		return ""
+	end
+	return " " .. tostring(count) .. (pieces and " k" or "")
 end
 
 ---Returns the first selected tile of each track of the selected tiles of the current schematic, in the order of the selection:

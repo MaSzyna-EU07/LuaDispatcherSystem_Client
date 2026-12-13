@@ -12,7 +12,8 @@ local TimetableFile = require("lua.core.TimetableFile")
 ---The tab "Manewry" of the editor of the timetables (see `UITimetableEditor`): the table of the shunting programs on the left, and the form of
 ---the one selected on the right: its ID, its locomotive (by its name in the scenery, the vehicles of the trainsets of no circulation suggested),
 ---its home track and its tasks, one after another, at a time or tied to a train, with the tracks with shunting targets suggested, the number
----of the cars taken and whether they are coupled on the target track, and what is wrong with it.
+---of the cars taken, whether they are coupled on the target track and may be taken in pieces, what is wrong with it, and which of its tracks
+---have no length in the editor.
 ---See `ShuntingEditor` for what it does with the file.
 ---@class UIShuntingTab : Class
 ---@overload fun(editor: UITimetableEditor, container: GuiElement): UIShuntingTab
@@ -22,8 +23,9 @@ local UIShuntingTab = Class:derive("UIShuntingTab")
 local LIST_WIDTH = 28
 ---The rows of the form: the ID and the locomotive, the home track, the titles of the tasks, their first row, the button adding one, and the problems.
 local ID_Y, HOME_Y, TITLES_Y, TASKS_Y, ADD_Y, PROBLEMS_Y = 0, 1, 3, 4, 29, 30
----The color of the problems.
+---The color of the problems, and of the hint about the lengths of the tracks.
 local PROBLEM_COLOR = {1, 0.4, 0.4}
+local HINT_COLOR = {0.6, 0.6, 0.6}
 
 ---Creates the tab in the given container.
 ---@param editor UITimetableEditor The editor.
@@ -53,6 +55,9 @@ function UIShuntingTab:new(editor, container)
 	self.taskBox = nil
 	---@type GuiLabel?
 	self.problemsLabel = nil
+	---The label of the hint about the tracks without a length in the editor, see `ShuntingEditor.getLengthHint()`.
+	---@type GuiLabel?
+	self.hintLabel = nil
 	---The left edge of each column of the tasks, and of their buttons after them.
 	---@type number[]
 	self.columnX = {}
@@ -112,6 +117,9 @@ function UIShuntingTab:refreshProblems()
 	if program and self.problemsLabel then
 		self.problemsLabel:setText(ShuntingEditor.formatProblems(ShuntingEditor.getProblems(self:getFile(), program, _MapIndex)))
 	end
+	if program and self.hintLabel then
+		self.hintLabel:setText(ShuntingEditor.getLengthHint(program, _MapIndex) or "")
+	end
 end
 
 ---Selects the given program, and shows its form.
@@ -145,7 +153,7 @@ end
 ---Builds the form of the program selected again.
 function UIShuntingTab:buildForm()
 	self.form:clear()
-	self.taskBox, self.problemsLabel = nil, nil
+	self.taskBox, self.problemsLabel, self.hintLabel = nil, nil, nil
 	local program = self:getProgram()
 	if not program then
 		self.form:add(Widgets.Label({left = 1, top = ID_Y, right = 1, height = 1}, "Brak programów manewrów. Dodaj nowy przyciskiem „Nowy”."), "empty")
@@ -188,8 +196,10 @@ function UIShuntingTab:buildForm()
 		self.editor:onChanged()
 	end), "addTask")
 	add.tip = "Dodaj nowe zadanie na koniec listy."
-	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 0}), "problems")
+	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 2}), "problems")
 	self.problemsLabel.color = PROBLEM_COLOR
+	self.hintLabel = form:add(Widgets.Label({left = 0, bottom = 0, right = 0, height = 2}), "lengthHint")
+	self.hintLabel.color = HINT_COLOR
 	self:buildTasks()
 	self:refreshProblems()
 end
@@ -249,10 +259,10 @@ function UIShuntingTab:buildTasks()
 			self.editor:onChanged()
 		end), "cars")
 		cars.tip = "Zmień rodzaj wagonów."
-		local count = self:addField(row, {left = x[6], top = 0, width = columns[6].width, height = 1}, task.count and tostring(task.count) or "", "count", function(text)
+		local count = self:addField(row, {left = x[6], top = 0, width = columns[6].width, height = 1}, ShuntingEditor.getCountText(task), "count", function(text)
 			ShuntingEditor.setCount(task, text)
 		end)
-		count.filter = function(char) return char:find("%d") ~= nil end
+		count.filter = function(char) return char:find("[%dzZ]") ~= nil end
 		count.maxLength = 3
 		count.placeholder = "wszystkie"
 		count.tip = columns[6].tip
@@ -261,6 +271,11 @@ function UIShuntingTab:buildTasks()
 			self.editor:onChanged()
 		end), "couple")
 		couple.tip = columns[7].tip
+		local pieces = row:add(Checkbox({left = x[8] + 1, top = 0, width = 1, height = 1}, "", task.pieces == true, function(value)
+			ShuntingEditor.setPieces(task, value)
+			self.editor:onChanged()
+		end), "pieces")
+		pieces.tip = columns[8].tip
 		local buttons = {
 			{"move_up", "^", "Przesuń zadanie w górę.", function() return ShuntingEditor.moveTask(program, i, -1) end},
 			{"move_down", "v", "Przesuń zadanie w dół.", function() return ShuntingEditor.moveTask(program, i, 1) end},
