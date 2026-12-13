@@ -16,13 +16,20 @@ ShuntingEditor.PROGRAM_COLUMNS = {
 
 ---The columns of the tasks of a program: their titles, widths in units and tips, the buttons after them.
 ShuntingEditor.TASK_COLUMNS = {
-	{title = "Start", width = 5, tip = "Najwcześniejsza godzina rozpoczęcia, np. 09:45, z +N: N dni po pierwszym zadaniu.\nZadanie zaczyna się po poprzednim, gdy lokomotywa stoi na torze domowym;\nspóźnione zaczyna się od razu."},
+	{title = "Przy", width = 4, tip = "Czy zadanie ma godzinę, czy jest związane z pociągiem: zabiera wagony z jego toru po przyjeździe albo formuje jego skład przed odjazdem."},
+	{title = "Start", width = 6, tip = "Najwcześniejsza godzina rozpoczęcia, np. 09:45, z +N: N dni po pierwszym zadaniu,\nalbo numer pociągu. Zadanie zaczyna się po poprzednim, gdy lokomotywa stoi na torze domowym;\nspóźnione zaczyna się od razu."},
 	{title = "Z toru", width = 9, tip = "Tor, na którym stoją wagony."},
 	{title = "Na tor", width = 9, tip = "Tor, na który lokomotywa przestawia wagony."},
 	{title = "Wagony", width = 5, tip = "Towarowe (sprzęg 3) albo osobowe (z przewodem hamulcowym i ogrzewaniem)."},
 	{title = "Ile", width = 3, tip = "Ile wagonów wziąć, licząc od lokomotywy, z tej strony toru, z której do nich dojedzie. Domyślnie wszystkie."},
 	{title = "Sprz.", width = 3, tip = "Czy sprzęgać przywiezione wagony z wagonami stojącymi na torze docelowym.\nBez zaznaczenia lokomotywa tylko podjeżdża i odstawia je obok."},
 }
+
+---What the second line of a task tied to a train says: after the arrival of the train or before its departure, and what its locomotive does.
+ShuntingEditor.AT_TEXTS = {arrival = "po przyjeździe", departure = "przed odjazdem"}
+ShuntingEditor.TRAIN_LOCOMOTIVE_TEXTS = {stays = "lok. pociągu zostaje", leaves = "lok. pociągu odjeżdża"}
+---What stands in the field of the track of the train of a task tied to it, which is not given.
+ShuntingEditor.TRAIN_TRACK_TEXT = "tor pociągu"
 
 ---Returns the shunting programs of the given file, the list made if there is none.
 ---@param file table The data of the file.
@@ -105,6 +112,72 @@ function ShuntingEditor.addTask(program)
 	table.insert(program.tasks, {start = last and last.start or "08:00", from = last and last.to or "", to = ""})
 end
 
+---Ties the given task to a train, or gives it a start again (see `TimetableFile.isTrainTask()`): a task tied to a train is done after its arrival
+---at first, taking the cars from its track, so it has no `"from"`; one with a start has both tracks again.
+---@param task table The task.
+---@param tied boolean Whether it is tied to a train.
+function ShuntingEditor.setTrainTask(task, tied)
+	if tied == TimetableFile.isTrainTask(task) then
+		return
+	end
+	if tied then
+		task.start, task.train, task.at, task.from = nil, "", "arrival", nil
+		task.to = task.to or ""
+	else
+		task.train, task.at, task.minutes, task.trainLocomotive = nil, nil, nil, nil
+		task.start, task.from, task.to = "08:00", task.from or "", task.to or ""
+	end
+end
+
+---Sets whether the given task tied to a train is done after its arrival, taking the cars from its track, or before its departure, bringing them
+---to it: the track of the train is not given (see `TimetableFile`), and what its locomotive does is only for an arrival.
+---@param task table The task.
+---@param at "arrival"|"departure" Which.
+function ShuntingEditor.setAt(task, at)
+	task.at = at
+	if at == "arrival" then
+		task.from, task.to = nil, task.to or task.from or ""
+	else
+		task.to, task.from, task.trainLocomotive = nil, task.from or task.to or "", nil
+	end
+end
+
+---Sets the minutes of the given task tied to a train, after its arrival or before its departure, from the number entered: none for an empty text.
+---@param task table The task.
+---@param text string The text entered.
+function ShuntingEditor.setMinutes(task, text)
+	local minutes = tonumber(_Utils.strTrim(text))
+	task.minutes = (minutes and minutes > 0) and minutes or nil
+end
+
+---Sets whether the locomotive of the train of the given task leaves its cars after its arrival, the task waiting for it, or stays, the default,
+---which has no `"trainLocomotive"`.
+---@param task table The task.
+---@param leaves boolean Whether it leaves.
+function ShuntingEditor.setTrainLocomotiveLeaves(task, leaves)
+	task.trainLocomotive = leaves and "leaves" or nil
+end
+
+---Returns whether the given task takes the cars from the track of its train, or brings them there (`"from"`, `"to"`), so that the field
+---of that track is not shown.
+---@param task table The task.
+---@param field "from"|"to" The field.
+---@return boolean
+function ShuntingEditor.isTrainTrack(task, field)
+	return TimetableFile.isTrainTask(task) and (field == "from") == (task.at == "arrival")
+end
+
+---Returns the numbers of the timetables of the given file, as a set for suggestions.
+---@param file table The data of the file.
+---@return table<string, true>
+function ShuntingEditor.getTrains(file)
+	local numbers = {}
+	for number, _ in pairs(type(file.timetables) == "table" and file.timetables or {}) do
+		numbers[tostring(number)] = true
+	end
+	return numbers
+end
+
 ---Moves the task of the given program at the given index by the given number of places. Returns whether it has been moved.
 ---@param program table The program.
 ---@param index integer The index of the task.
@@ -120,9 +193,9 @@ function ShuntingEditor.moveTask(program, index, delta)
 	return true
 end
 
----Sets a field of the given task to the text entered, trimmed: the start, or a track. The kind of the cars is set by `setCars()`.
+---Sets a field of the given task to the text entered, trimmed: the start, the train, or a track. The kind of the cars is set by `setCars()`.
 ---@param task table The task.
----@param field "start"|"from"|"to" The field.
+---@param field "start"|"train"|"from"|"to" The field.
 ---@param text string The text.
 function ShuntingEditor.setTaskField(task, field, text)
 	task[field] = _Utils.strTrim(text)
@@ -188,7 +261,8 @@ function ShuntingEditor.getShuntingTracks(mapIndex)
 	return tracks
 end
 
----Returns what is wrong with the given program (see `TimetableFile.checkShunting()`), with the tracks checked on the map, if its index is given.
+---Returns what is wrong with the given program (see `TimetableFile.checkShunting()`), with the trains of its tasks among the timetables of the file,
+---and with the tracks checked on the map, and the trains stopping at the station of the home track, if its index is given.
 ---@param file table The data of the file.
 ---@param program table The program.
 ---@param mapIndex MapIndex? The index of the map.
@@ -196,7 +270,9 @@ end
 function ShuntingEditor.getProblems(file, program, mapIndex)
 	local problems = {}
 	local getSchematic = mapIndex and function(trackID) return mapIndex:getShuntingSchematicForTrack(trackID) end or nil
-	TimetableFile.checkShunting(_Utils.asTable(file.shunting), getSchematic, problems)
+	local getStation = mapIndex and function(trackID) return mapIndex:getStationForTrack(trackID) end or nil
+	local timetables = type(file.timetables) == "table" and file.timetables or {}
+	TimetableFile.checkShunting(_Utils.asTable(file.shunting), getSchematic, problems, timetables, getStation)
 	local id = tostring(program.id)
 	local own = {}
 	for i, problem in ipairs(problems) do

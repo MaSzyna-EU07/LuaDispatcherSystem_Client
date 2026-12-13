@@ -34,6 +34,7 @@ local REASONS = {
 	[TrainWaitReason.CANNOT_GO_ON] = "nie może jechać dalej: %s",
 	[TrainWaitReason.CAB_PROBLEM] = "nie można zmienić kabiny",
 	[TrainWaitReason.PARKED] = "odstawiony na %s, powrót o %t",
+	[TrainWaitReason.SHUNTING] = "czeka na wagony od lokomotywy manewrowej %s",
 }
 
 ---What the reasons which name a place say when that place is a station track (`ClientTrainStatus.track`, see `Protocol.decodeStationTrack()`), with `%t` for the track
@@ -73,6 +74,7 @@ local WAITS_FOR_TRAIN = {
 	[TrainWaitReason.WAITS_IN_FRONT] = true,
 	[TrainWaitReason.LINE] = true,
 	[TrainWaitReason.NO_ROUTE] = true,
+	[TrainWaitReason.SHUNTING] = true,
 }
 
 ---The reasons which may keep the train from finishing its timetable, or leave it stuck.

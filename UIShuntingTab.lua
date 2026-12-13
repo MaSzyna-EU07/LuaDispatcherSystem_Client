@@ -7,11 +7,12 @@ local Table = require("gui.Table")
 local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
 local Checkbox = require("gui.Checkbox")
+local TimetableFile = require("lua.core.TimetableFile")
 
 ---The tab "Manewry" of the editor of the timetables (see `UITimetableEditor`): the table of the shunting programs on the left, and the form of
 ---the one selected on the right: its ID, its locomotive (by its name in the scenery, the vehicles of the trainsets of no circulation suggested),
----its home track and its tasks, one after another, with the tracks with shunting targets suggested, the number of the cars taken and whether
----they are coupled on the target track, and what is wrong with it.
+---its home track and its tasks, one after another, at a time or tied to a train, with the tracks with shunting targets suggested, the number
+---of the cars taken and whether they are coupled on the target track, and what is wrong with it.
 ---See `ShuntingEditor` for what it does with the file.
 ---@class UIShuntingTab : Class
 ---@overload fun(editor: UITimetableEditor, container: GuiElement): UIShuntingTab
@@ -193,7 +194,8 @@ function UIShuntingTab:buildForm()
 	self:refreshProblems()
 end
 
----Builds the rows of the tasks of the program selected again, keeping them scrolled.
+---Builds the rows of the tasks of the program selected again, keeping them scrolled. A task tied to a train has a second line: after
+---the arrival of the train or before its departure, the minutes, and after the arrival, whether its locomotive stays or leaves.
 function UIShuntingTab:buildTasks()
 	local program = self:getProgram()
 	local box = self.taskBox
@@ -203,46 +205,69 @@ function UIShuntingTab:buildTasks()
 	local scroll = box.scroll
 	box:clear()
 	local tracks = function() return ShuntingEditor.getShuntingTracks(_MapIndex) end
+	local columns = ShuntingEditor.TASK_COLUMNS
+	local x = self.columnX
+	local top = 0
 	for i, task in ipairs(_Utils.asTable(program.tasks)) do
-		local row = box:add(Element({left = 0, top = i - 1, right = 0, height = 1}), tostring(i))
+		local tied = TimetableFile.isTrainTask(task)
+		local row = box:add(Element({left = 0, top = top, right = 0, height = tied and 2 or 1}), tostring(i))
 		row.childMargin, row.transparent = 0, true
-		local columns = ShuntingEditor.TASK_COLUMNS
-		local start = self:addField(row, {left = self.columnX[1], top = 0, width = columns[1].width, height = 1}, tostring(task.start or ""), "start", function(text)
-			ShuntingEditor.setTaskField(task, "start", text)
-		end)
-		start.maxLength = 8
-		self:addField(row, {left = self.columnX[2], top = 0, width = columns[2].width, height = 1}, tostring(task.from or ""), "from", function(text)
-			ShuntingEditor.setTaskField(task, "from", text)
-		end, tracks)
-		self:addField(row, {left = self.columnX[3], top = 0, width = columns[3].width, height = 1}, tostring(task.to or ""), "to", function(text)
-			ShuntingEditor.setTaskField(task, "to", text)
-		end, tracks)
+		top = top + (tied and 2 or 1)
+		local kind = row:add(Widgets.Button({left = x[1], top = 0, width = columns[1].width, height = 1}, tied and "pociągu" or "godziny", function()
+			ShuntingEditor.setTrainTask(task, not TimetableFile.isTrainTask(task))
+			self:buildTasks()
+			self.editor:onChanged()
+		end), "kind")
+		kind.tip = columns[1].tip
+		if tied then
+			local train = self:addField(row, {left = x[2], top = 0, width = columns[2].width, height = 1}, tostring(task.train or ""), "train", function(text)
+				ShuntingEditor.setTaskField(task, "train", text)
+			end, function() return ShuntingEditor.getTrains(self:getFile()) end)
+			train.filter = function(char) return not char:find("%s") end
+			train.tip = "Numer pociągu z zakładki „Rozkłady”, który zatrzymuje się na stacji toru domowego."
+		else
+			local start = self:addField(row, {left = x[2], top = 0, width = columns[2].width, height = 1}, tostring(task.start or ""), "start", function(text)
+				ShuntingEditor.setTaskField(task, "start", text)
+			end)
+			start.maxLength = 8
+		end
+		for k, field in ipairs({"from", "to"}) do
+			local layout = {left = x[2 + k], top = 0, width = columns[2 + k].width, height = 1}
+			if ShuntingEditor.isTrainTrack(task, field) then
+				local label = row:add(Widgets.Label(layout, ShuntingEditor.TRAIN_TRACK_TEXT), field)
+				label.tip = "Tor, na którym stoi pociąg, brany z jego jazdy."
+			else
+				self:addField(row, layout, tostring(task[field] or ""), field, function(text)
+					ShuntingEditor.setTaskField(task, field, text)
+				end, tracks)
+			end
+		end
 		local cars
-		cars = row:add(Widgets.Button({left = self.columnX[4], top = 0, width = columns[4].width, height = 1}, ShuntingEditor.isPassenger(task) and "osobowe" or "towarowe", function()
+		cars = row:add(Widgets.Button({left = x[5], top = 0, width = columns[5].width, height = 1}, ShuntingEditor.isPassenger(task) and "osobowe" or "towarowe", function()
 			ShuntingEditor.setCars(task, not ShuntingEditor.isPassenger(task))
 			cars.text = ShuntingEditor.isPassenger(task) and "osobowe" or "towarowe"
 			self.editor:onChanged()
 		end), "cars")
 		cars.tip = "Zmień rodzaj wagonów."
-		local count = self:addField(row, {left = self.columnX[5], top = 0, width = columns[5].width, height = 1}, task.count and tostring(task.count) or "", "count", function(text)
+		local count = self:addField(row, {left = x[6], top = 0, width = columns[6].width, height = 1}, task.count and tostring(task.count) or "", "count", function(text)
 			ShuntingEditor.setCount(task, text)
 		end)
 		count.filter = function(char) return char:find("%d") ~= nil end
 		count.maxLength = 3
 		count.placeholder = "wszystkie"
-		count.tip = columns[5].tip
-		local couple = row:add(Checkbox({left = self.columnX[6] + 1, top = 0, width = 1, height = 1}, "", task.couple ~= false, function(value)
+		count.tip = columns[6].tip
+		local couple = row:add(Checkbox({left = x[7] + 1, top = 0, width = 1, height = 1}, "", task.couple ~= false, function(value)
 			ShuntingEditor.setCouple(task, value)
 			self.editor:onChanged()
 		end), "couple")
-		couple.tip = columns[6].tip
+		couple.tip = columns[7].tip
 		local buttons = {
 			{"move_up", "^", "Przesuń zadanie w górę.", function() return ShuntingEditor.moveTask(program, i, -1) end},
 			{"move_down", "v", "Przesuń zadanie w dół.", function() return ShuntingEditor.moveTask(program, i, 1) end},
 			{"remove", "x", "Usuń zadanie.", function() table.remove(program.tasks, i) return true end},
 		}
 		for j, definition in ipairs(buttons) do
-			local button = row:add(Widgets.Button({left = self.columnX[#columns + 1] + j - 1, top = 0, width = 1, height = 1}, "", function()
+			local button = row:add(Widgets.Button({left = x[#columns + 1] + j - 1, top = 0, width = 1, height = 1}, "", function()
 				if definition[4]() then
 					self:buildTasks()
 					self.editor:onChanged()
@@ -250,8 +275,43 @@ function UIShuntingTab:buildTasks()
 			end, definition[1]), "b" .. j)
 			button.fallbackText, button.tip = definition[2], definition[3]
 		end
+		if tied then
+			self:buildTrainLine(row, task)
+		end
 	end
 	box.scroll = scroll
+end
+
+---Adds the second line of the given task tied to a train to its row, see `:buildTasks()`.
+---@param row GuiElement The row.
+---@param task table The task.
+function UIShuntingTab:buildTrainLine(row, task)
+	local x = self.columnX[2]
+	local at
+	at = row:add(Widgets.Button({left = x, top = 1, width = 7, height = 1}, ShuntingEditor.AT_TEXTS[task.at] or "?", function()
+		ShuntingEditor.setAt(task, task.at == "arrival" and "departure" or "arrival")
+		self:buildTasks()
+		self.editor:onChanged()
+	end), "at")
+	at.tip = "Po przyjeździe: wagony z toru pociągu, N minut po wjeździe na tor.\nPrzed odjazdem: wagony do składu pociągu, od N minut przed planowym odjazdem, gdy pociąg już stoi;\npociąg czeka z odjazdem na koniec manewrów.\nKilka zadań po przyjeździe tego samego pociągu zabiera kolejne wagony z jego toru, np. po tyle, ile w „Ile”,\ntakże te, które zostały na torze po odjeździe jego lokomotywy."
+	local minutes = self:addField(row, {left = x + 7, top = 1, width = 3, height = 1}, task.minutes and tostring(task.minutes) or "", "minutes", function(text)
+		ShuntingEditor.setMinutes(task, text)
+	end)
+	minutes.filter = function(char) return char:find("%d") ~= nil end
+	minutes.maxLength = 3
+	minutes.placeholder = "0"
+	minutes.tip = "Ile minut po przyjeździe albo przed odjazdem."
+	row:add(Widgets.Label({left = x + 10, top = 1, width = 2, height = 1}, "min"))
+	if task.at == "arrival" then
+		local leaves = task.trainLocomotive == "leaves"
+		local locomotive
+		locomotive = row:add(Widgets.Button({left = x + 12, top = 1, width = 9, height = 1}, ShuntingEditor.TRAIN_LOCOMOTIVE_TEXTS[leaves and "leaves" or "stays"], function()
+			ShuntingEditor.setTrainLocomotiveLeaves(task, task.trainLocomotive ~= "leaves")
+			locomotive.text = ShuntingEditor.TRAIN_LOCOMOTIVE_TEXTS[task.trainLocomotive == "leaves" and "leaves" or "stays"]
+			self.editor:onChanged()
+		end), "trainLocomotive")
+		locomotive.tip = "Zostaje: lokomotywa manewrowa podjeżdża od drugiego końca składu i zabiera wszystko poza lokomotywą pociągu.\nOdjeżdża: zadanie czeka, aż lokomotywa odłączy się od składu i odjedzie, a na torze zostaną same wagony."
+	end
 end
 
 ---Gives the program selected the given ID, when Enter is pressed in its field, or tells why it cannot be done.

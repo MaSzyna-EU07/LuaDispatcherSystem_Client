@@ -46,6 +46,43 @@ T.test("the programs and their tasks are added, renamed, moved and removed, and 
 	assert(data.shunting == nil and not TimetableFile.encode(data):find("shunting"))
 end)
 
+T.test("a task is tied to a train and back: the track of the train is not given, and the locomotive of the train only after its arrival", function()
+	local task = {start = "09:00", from = "A", to = "B"}
+	ShuntingEditor.setTrainTask(task, true)
+	assert(TimetableFile.isTrainTask(task) and task.start == nil and task.at == "arrival" and task.from == nil and task.to == "B")
+	assert(ShuntingEditor.isTrainTrack(task, "from") and not ShuntingEditor.isTrainTrack(task, "to"))
+	ShuntingEditor.setTaskField(task, "train", " R1 ")
+	ShuntingEditor.setMinutes(task, "10")
+	ShuntingEditor.setTrainLocomotiveLeaves(task, true)
+	assert(task.train == "R1" and task.minutes == 10 and task.trainLocomotive == "leaves")
+	ShuntingEditor.setAt(task, "departure")
+	assert(task.from == "B" and task.to == nil and task.trainLocomotive == nil and ShuntingEditor.isTrainTrack(task, "to"))
+	ShuntingEditor.setMinutes(task, "")
+	assert(task.minutes == nil)
+	ShuntingEditor.setTrainTask(task, false)
+	assert(not TimetableFile.isTrainTask(task) and task.start == "08:00" and task.from == "B" and task.to == "" and task.at == nil)
+	local data = file()
+	data.timetables = {R1 = {}, ["12345"] = {}}
+	local trains = ShuntingEditor.getTrains(data)
+	assert(trains.R1 and trains["12345"])
+end)
+
+T.test("the problems of a task tied to a train: the train among the timetables, stopping at the station of the home track", function()
+	local data = file()
+	data.timetables = {R1 = {stations = {{name = "A"}, {name = "S", stopTime = 2}, {name = "B"}}}}
+	local mapIndex = {shuntingSchematics = {H = "S", X = "S"}, getShuntingSchematicForTrack = function(self, trackID) return self.shuntingSchematics[trackID] end,
+		getStationForTrack = function(_, trackID) return trackID == "H" and "S" or nil end}
+	ShuntingEditor.addProgram(data, "SM42-550")
+	local program = data.shunting[1]
+	program.home, program.tasks = "H", {{train = "R1", at = "arrival", to = "X"}}
+	assert(#ShuntingEditor.getProblems(data, program, mapIndex) == 0, ShuntingEditor.formatProblems(ShuntingEditor.getProblems(data, program, mapIndex)))
+	program.tasks[1].train = "R2"
+	assert(ShuntingEditor.formatProblems(ShuntingEditor.getProblems(data, program, mapIndex)):find("R2", 1, true))
+	program.tasks[1].train = "R1"
+	mapIndex.getStationForTrack = function() return "A" end
+	assert(ShuntingEditor.formatProblems(ShuntingEditor.getProblems(data, program, mapIndex)):find("nie zatrzymuje się", 1, true))
+end)
+
 T.test("the locomotives of the trainsets and the tracks with shunting targets are suggested, and the problems of a program are its own", function()
 	local data = file()
 	assert(ShuntingEditor.getLocomotives(data)["SM42-550"])
@@ -101,6 +138,20 @@ T.test("the tab edits the program selected: its locomotive, its home track and i
 	assert(couple.value == true)
 	couple:onClick()
 	assert(data.shunting[1].tasks[1].couple == false)
+	-- The second task tied to a train: its number, and its second line; the track of the train is not given.
+	local kind = assert(tab.form:find("tasks/2/kind")) --[[@as GuiButton]]
+	kind:onClick()
+	local tied = data.shunting[1].tasks[2]
+	assert(tied.at == "arrival" and tab.form:find("tasks/2/train") and tab.form:find("tasks/2/at") and tab.form:find("tasks/2/trainLocomotive"))
+	local fromLabel = assert(tab.form:find("tasks/2/from")) --[[@as GuiLabel]]
+	assert(fromLabel.text == ShuntingEditor.TRAIN_TRACK_TEXT)
+	local at = assert(tab.form:find("tasks/2/at")) --[[@as GuiButton]]
+	at:onClick()
+	assert(tied.at == "departure" and not tab.form:find("tasks/2/trainLocomotive") and tab.form:find("tasks/2/minutes"))
+	local minutes = assert(tab.form:find("tasks/2/minutes")) --[[@as GuiTextInput]]
+	ui.root:setFocus(minutes)
+	ui.root:textinput("5")
+	assert(tied.minutes == 5)
 	local remove = assert(tab.form:find("tasks/2/b3")) --[[@as GuiButton]]
 	remove:onClick()
 	assert(#data.shunting[1].tasks == 1 and not tab.form:find("tasks/2/from"))
