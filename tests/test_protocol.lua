@@ -44,6 +44,7 @@ local V519 = bytes(0x05, 0x13, 0x00, 0xFF)
 local V521 = bytes(0x05, 0x15, 0x00, 0xFF)
 local V523 = bytes(0x05, 0x17, 0x00, 0xFF)
 local V524 = bytes(0x05, 0x18, 0x00, 0xFF)
+local V525 = bytes(0x05, 0x19, 0x00, 0xFF)
 
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
@@ -504,6 +505,21 @@ T.test("5.24: the tracks held by the dispatcher are read with whom for and why, 
 	assert(_Obj:getTrackHold("Rem_It102") == nil and com.readData.step == "function")
 	local DrawUtils = require("utils.DrawUtils")
 	assert(DrawUtils.getTrackColor(false, false, false, false, true) == TrackColor.HELD and DrawUtils.getTrackColor(false, false, true, false, true) == TrackColor.RESERVED)
+end)
+
+T.test("5.25: a shunting program waits for a track held for another move, and the tracks of the cars and the head track are held", function()
+	local ShuntingProgramState = require("lua.core.Enums.ShuntingProgramState")
+	local ShuntingWaitReason = require("lua.core.Enums.ShuntingWaitReason")
+	local TrackHoldHolder = require("lua.core.Enums.TrackHoldHolder")
+	local TrackHoldReason = require("lua.core.Enums.TrackHoldReason")
+	local ShuntingProgramView = require("ShuntingProgramView")
+	local TrackHoldView = require("TrackHoldView")
+	session(V525, bytes(Protocol.Op.SET_SHUNTING_PROGRAM), str("Rem 2"), str("ST44-1201"), bytes(ShuntingProgramState.READY, 1, 3, ShuntingWaitReason.TRACK_HELD, 0), str("Rem_It101 (manewry SM42-550)"), time(nil), time(Time.hm(9, 5)),
+		bytes(Protocol.Op.INIT_TRACK), str("Rem_It8a"), bytes(Protocol.Op.SET_TRACK_HOLD), u16(1), bytes(TrackHoldHolder.SHUNTING), str("SM42-550"), bytes(TrackHoldReason.SHUNTING_HEAD))
+	local line = ShuntingProgramView.getProgramLines()[1]
+	assert(line.cells[6] == "na tor Rem_It101 (manewry SM42-550)" and line.color == ShuntingProgramView.COLORS.WAITS_FOR_TRAIN, line.cells[6])
+	assert(TrackHoldView.getText(assert(_Obj:getTrackHold("Rem_It8a"))) == "Trzymany: manewry SM42-550, tor czołowy")
+	assert(TrackHoldView.getText({holder = TrackHoldHolder.SHUNTING, id = "SM42-550", reason = TrackHoldReason.SHUNTING_CARS}) == "Trzymany: manewry SM42-550, tor wagonów")
 end)
 
 T.finish()

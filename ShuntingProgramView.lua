@@ -30,6 +30,7 @@ local REASON_TEXTS = {
 	[ShuntingWaitReason.COUPLING] = "sprzęga wagony",
 	[ShuntingWaitReason.UNCOUPLING] = "odczepia się od wagonów",
 	[ShuntingWaitReason.PROBLEM] = "%s",
+	[ShuntingWaitReason.TRACK_HELD] = "na tor %s",
 }
 
 ---The colors of the programs: green while a task goes on, yellow while one waits for a train, red when paused, grey when stopped or done.
@@ -43,11 +44,12 @@ ShuntingProgramView.COLORS = {
 	PENDING = {1, 0.65, 0.3},
 }
 
----What a program waits for, which is another train.
+---What a program waits for, which is another train, or a track held for another move.
 local WAITS_FOR_TRAIN = {
 	[ShuntingWaitReason.TRAIN] = true,
 	[ShuntingWaitReason.TRAIN_LOCOMOTIVE] = true,
 	[ShuntingWaitReason.ROUTE] = true,
+	[ShuntingWaitReason.TRACK_HELD] = true,
 }
 
 ---The columns of the table of the programs.

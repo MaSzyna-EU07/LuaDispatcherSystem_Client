@@ -18,6 +18,8 @@ local REASON_TEXTS = {
 	[TrackHoldReason.SHUNTING_TARGET] = "tor docelowy",
 	[TrackHoldReason.PARKING] = "tor postojowy",
 	[TrackHoldReason.DISPATCHER] = "ręcznie",
+	[TrackHoldReason.SHUNTING_CARS] = "tor wagonów",
+	[TrackHoldReason.SHUNTING_HEAD] = "tor czołowy",
 }
 
 ---Returns the text of the given hold, e.g. `"Trzymany: manewry SM42-550, tor docelowy"`.
