@@ -922,7 +922,8 @@ function Schematic:clickSemaphore(tile)
 	if not (allowTrain or allowShunt) then
 		return
 	end
-	if tile:isTrackReserved() then
+	-- A route, or a way past a substitute signal (see `Tile:isTrackOnRoute()`), is canceled with its tracks.
+	if tile:isTrackOnRoute() then
 		tile:sendSemaphoreUnreserve()
 	elseif tile:isSemaphoreStop() == false then
 		tile:sendSemaphoreStop()
