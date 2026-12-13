@@ -83,6 +83,8 @@ TileFrameColor = {
 	SELECTION = {border = {0, 1, 0}, fill = {0, 1, 0, 0.2}},
 	ACTIVE = {border = {1, 0, 1}, fill = {1, 0, 1, 0.2}},
 	ACTIVE_SHUNT = {border = {1, 1, 1}, fill = {1, 1, 1, 0.2}},
+	-- The semaphore chosen to light the substitute signal by hand (Ctrl), see `Schematic:clickSemaphore()`.
+	ACTIVE_SUBSTITUTE = {border = {1, 0.5, 0}, fill = {1, 0.5, 0, 0.2}},
 	CLICKABLE = {border = {1, 1, 0}, fill = {1, 1, 0, 0.2}},
 	RECT_SELECTION = {border = {0, 1, 1}, fill = {0, 1, 1, 0.2}},
 	RAILDRAG_AFFECTED = {border = {0, 1, 0}, fill = {0, 1, 0, 0.2}},

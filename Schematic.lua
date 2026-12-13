@@ -63,6 +63,8 @@ function Schematic:new(name, shortcut)
 	self.activeX, self.activeY = nil, nil
 	self.activeMode = PathMode.TRAIN
 	self.activeW24 = true
+	---Whether the substitute signal (Sz) is to be lit by hand on the semaphore chosen (Ctrl), instead of setting a route, see `:clickSemaphore()`.
+	self.activeSubstitute = false
 	---@alias TileHighlight {x: integer, y: integer, type: integer, t: number, duration: number, delQueue: boolean?}
 	---@type TileHighlight[]
 	self.tileHighlights = {}
@@ -913,7 +915,8 @@ function Schematic:toggleSwitch(tile)
 end
 
 ---Cancels the route from the given semaphore if it is reserved, or stops it if it displays a signal other than stop,
----or else chooses it as the start of a route, which the next click on a target ends (see `:requestRoute()`).
+---or else chooses it as the start of a route, which the next click on a target ends (see `:requestRoute()`): with Shift, a shunting route,
+---and with Ctrl, the way for the substitute signal (Sz) lit by hand, to the targets of a train route.
 ---@private
 ---@param tile Tile The tile of the semaphore.
 function Schematic:clickSemaphore(tile)
@@ -931,7 +934,8 @@ function Schematic:clickSemaphore(tile)
 		self.activeX, self.activeY = self.hoverX, self.hoverY
 		-- If only one mode is available, select it. Otherwise, Shift will force shunting mode.
 		self.activeMode = PathMode.TRAIN
-		if not allowTrain or (allowShunt and _Utils.isShiftPressed()) then
+		self.activeSubstitute = tile.semaphoreAllowSz and _Utils.isCtrlPressed() or false
+		if not allowTrain or (allowShunt and _Utils.isShiftPressed() and not self.activeSubstitute) then
 			self.activeMode = PathMode.SHUNT
 		end
 		self.activeW24 = not tile.semaphoreNoW24
@@ -974,7 +978,10 @@ function Schematic:requestRoute(tile)
 		local track2 = tile.trackID
 		self:sync()
 		local sent
-		if track1 and track2 then
+		if self.activeSubstitute then
+			-- The substitute signal lit by hand, by the coordinates of the semaphore and the target.
+			sent = _Com:sendCommand("sz " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y)
+		elseif track1 and track2 then
 			-- Pathfind by two tracks. Fancy!
 			sent = _Com:sendCommand("p " .. self.shortcut .. " " .. track1 .. " " .. track2 .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 		else
@@ -982,10 +989,11 @@ function Schematic:requestRoute(tile)
 			sent = _Com:sendCommand("pm " .. self.shortcut .. " " .. self.activeX .. " " .. self.activeY .. " " .. tile.x .. " " .. tile.y .. " " .. Protocol.Command.encodePathMode(self.activeMode))
 		end
 		if sent then
-			_Notifications:post("Wysłano żądanie przebiegu.", NotificationColor.GRAY)
+			_Notifications:post(self.activeSubstitute and "Wysłano żądanie sygnału zastępczego." or "Wysłano żądanie przebiegu.", NotificationColor.GRAY)
 		end
 	end
 	self.activeX, self.activeY = nil, nil
+	self.activeSubstitute = false
 end
 
 ---Shows the schematic the given exit leads to, with the exit at the other end selected.
@@ -1565,6 +1573,9 @@ function Schematic:drawFrameActive()
 		return
 	end
 	local color = self.activeMode == PathMode.SHUNT and TileFrameColor.ACTIVE_SHUNT or TileFrameColor.ACTIVE
+	if self.activeSubstitute then
+		color = TileFrameColor.ACTIVE_SUBSTITUTE
+	end
 	self:setTileFrameColor(self:assertGetActiveTile(), color)
 end
 
