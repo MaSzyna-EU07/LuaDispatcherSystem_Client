@@ -11,7 +11,7 @@ local UITrainPane = Class:derive("UITrainPane")
 ---@param ui UI UI which owns this pane.
 function UITrainPane:new(ui)
 	self.ui = ui
-	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 14}), "train")
+	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 15}), "train")
 	self.pane = pane
 	local function button(id, x, y, text, action)
 		pane:add(Widgets.Button({left = x, top = y, width = 5, height = 1}, text, action), id)
@@ -71,6 +71,10 @@ function UITrainPane:new(ui)
 	button("shunting_freight", 0, 12, "Manewry tow.", function() self:sendShuntingCommand(false) end)
 	button("shunting_passenger", 5, 12, "Manewry os.", function() self:sendShuntingCommand(true) end)
 	button("shunting_stop", 0, 13, "Przerwij man.", function() self:sendTrackCommand("mnx") end)
+	-- The shunting program of the track selected (`mnp`): resumed from its task after it has paused, the task skipped, or stopped.
+	button("shunting_program_resume", 5, 13, "Wznów program", function() self:sendTrackCommand("mnp", "w") end)
+	button("shunting_program_skip", 0, 14, "Pomiń zadanie", function() self:sendTrackCommand("mnp", "p") end)
+	button("shunting_program_stop", 5, 14, "Zatrzymaj prog.", function() self:sendTrackCommand("mnp", "x") end)
 end
 
 ---Sends the command of the shunting (`mn`) for the three tracks selected in this order: the track of the shunting locomotive, the track
@@ -121,9 +125,10 @@ end
 ---Used for the commands which the server carries out for the train on a track, like the run-around of its locomotive.
 ---@private
 ---@param command string The command name.
-function UITrainPane:sendTrackCommand(command)
+---@param argument string? The parameter after the track, if any.
+function UITrainPane:sendTrackCommand(command, argument)
 	for i, tile in ipairs(self:getSelectedTrackTiles()) do
-		_Com:sendCommand(command .. " " .. tile.trackID)
+		_Com:sendCommand(command .. " " .. tile.trackID .. (argument and " " .. argument or ""))
 	end
 end
 

@@ -636,6 +636,9 @@ end
 function TimetableEditor.getCirculationProblems(file, circulation, places)
 	local id = tostring(circulation.id)
 	local problems = {}
+	if TimetableFile.isDisabled(circulation) then
+		return problems
+	end
 	for i, problem in ipairs(TimetableFile.check(file)) do
 		if problem.key == "circulations.problem" and problem.values.circulation == id then
 			table.insert(problems, problem)
@@ -652,8 +655,19 @@ function TimetableEditor.getCirculationProblems(file, circulation, places)
 	return problems
 end
 
+---The color of a disabled circulation in the list of the circulations (see `TimetableFile.isDisabled()`).
+TimetableEditor.DISABLED_COLOR = {0.55, 0.55, 0.55}
+
+---Sets whether the given circulation is disabled: it stays in the file, but the server acts as if it was not there (see `TimetableFile.isDisabled()`).
+---The field is left out of the file for an enabled one.
+---@param circulation table The circulation.
+---@param disabled boolean Whether it is disabled.
+function TimetableEditor.setDisabled(circulation, disabled)
+	circulation.disabled = disabled and true or nil
+end
+
 ---Returns the lines of the list of the circulations, in the order of the file: their IDs, starts, chains and trainsets, in red the ones
----with a problem (see `getCirculationProblems()`).
+---with a problem (see `getCirculationProblems()`), and in gray the disabled ones, which have none.
 ---@param file table The data of the file.
 ---@param places {tracks: table<string, true>, sceneryEnds: table<string, true>}? The places of the project.
 ---@return UITrainListLine[]
@@ -672,7 +686,8 @@ function TimetableEditor.getCirculationLines(file, places)
 				table.insert(given, cell)
 			end
 		end
-		table.insert(lines, {text = table.concat(given, " | "), cells = cells, timetableID = id, color = problem and {1, 0.4, 0.4} or nil})
+		local color = TimetableFile.isDisabled(circulation) and TimetableEditor.DISABLED_COLOR or problem and {1, 0.4, 0.4} or nil
+		table.insert(lines, {text = table.concat(given, " | "), cells = cells, timetableID = id, color = color})
 	end
 	return lines
 end

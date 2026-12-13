@@ -252,6 +252,27 @@ T.test("the tab of the circulations edits the circulation selected: its ID, its 
 	_Project = previous
 end)
 
+T.test("a circulation is disabled by its checkbox: it stays, in gray, without problems, and the file has the field only while it is disabled", function()
+	local previous = _Project
+	local data = file()
+	data.circulations[1].start.track = "X_9"
+	local editor, ui = newEditor(data)
+	editor:showTab("circulations")
+	ui.root:updateLayout()
+	local tab = editor.circulationsTab
+	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[1], PLACES) > 0, "an unknown track")
+	local checkbox = assert(tab.form:find("disabled")) --[[@as GuiCheckbox]]
+	assert(checkbox.value == false)
+	checkbox:onClick()
+	assert(data.circulations[1].disabled == true and TimetableFile.encode(data):find('"disabled": true', 1, true))
+	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[1], PLACES) == 0 and tab.problemsLabel.text == "")
+	local line = TimetableEditor.getCirculationLines(data, PLACES)[1]
+	assert(line.color == TimetableEditor.DISABLED_COLOR)
+	checkbox:onClick()
+	assert(data.circulations[1].disabled == nil and not TimetableFile.encode(data):find("disabled", 1, true))
+	_Project = previous
+end)
+
 T.test("a circulation is created of the timetable selected, and a double click on a timetable shows its circulation", function()
 	local previous = _Project
 	local data = file()

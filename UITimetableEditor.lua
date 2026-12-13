@@ -9,9 +9,10 @@ local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
 local UICirculationsTab = require("UICirculationsTab")
 local UITrainsetsTab = require("UITrainsetsTab")
+local UIShuntingTab = require("UIShuntingTab")
 
----The window of the editor of the timetables of the project (see `Project.timetables`), with three tabs: "Rozkłady", "Obiegi"
----(see `UICirculationsTab`) and "Składy" (see `UITrainsetsTab`). The tab "Rozkłady": the table of the timetables on the left, and the form
+---The window of the editor of the timetables of the project (see `Project.timetables`), with four tabs: "Rozkłady", "Obiegi"
+---(see `UICirculationsTab`), "Składy" (see `UITrainsetsTab`) and "Manewry" (see `UIShuntingTab`). The tab "Rozkłady": the table of the timetables on the left, and the form
 ---of the timetable selected on the right: its header, the table of its stations with the arrivals and departures found as the server finds them,
 ---a hint for the field being edited, e.g. the stations of the project, and what is wrong with the timetable. Each change is written
 ---to the data of the project at once, and saved with the project (see `Project:save()`). Tab goes through the fields in their order,
@@ -24,7 +25,7 @@ local UITimetableEditor = Class:derive("UITimetableEditor")
 ---The size of the window, in units, with its title bar and its row of the tabs.
 local WIDTH, HEIGHT = 72, 37
 ---The tabs: their names, the texts of their buttons, and their widths in units.
-local TABS = {{name = "timetables", text = "Rozkłady"}, {name = "circulations", text = "Obiegi"}, {name = "trainsets", text = "Składy"}}
+local TABS = {{name = "timetables", text = "Rozkłady"}, {name = "circulations", text = "Obiegi"}, {name = "trainsets", text = "Składy"}, {name = "shunting", text = "Manewry"}}
 ---The width of the table of the timetables, in units.
 local LIST_WIDTH = 28
 ---The width of the form, in units.
@@ -90,6 +91,7 @@ function UITimetableEditor:new(ui)
 	self.places = nil
 	self.circulationsTab = UICirculationsTab(self, self.tabs.circulations)
 	self.trainsetsTab = UITrainsetsTab(self, self.tabs.trainsets)
+	self.shuntingTab = UIShuntingTab(self, self.tabs.shunting)
 	---The number of the timetable selected, or `nil` if there is none.
 	---@type string?
 	self.number = nil
@@ -139,7 +141,7 @@ function UITimetableEditor:show()
 end
 
 ---Shows the given tab, and hides the other ones.
----@param name "timetables"|"circulations"|"trainsets" The name of the tab.
+---@param name "timetables"|"circulations"|"trainsets"|"shunting" The name of the tab.
 function UITimetableEditor:showTab(name)
 	self.ui:unfocus()
 	self.tabName = name
@@ -155,6 +157,8 @@ function UITimetableEditor:showTab(name)
 		self.circulationsTab:show()
 	elseif name == "trainsets" then
 		self.trainsetsTab:refresh()
+	elseif name == "shunting" then
+		self.shuntingTab:show()
 	end
 end
 
@@ -211,6 +215,8 @@ function UITimetableEditor:onChanged()
 		self.circulationsTab:refresh()
 	elseif self.tabName == "trainsets" then
 		self.trainsetsTab:refresh()
+	elseif self.tabName == "shunting" then
+		self.shuntingTab:refresh()
 	end
 end
 

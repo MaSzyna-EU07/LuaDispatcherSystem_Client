@@ -8,10 +8,11 @@ local Table = require("gui.Table")
 local TextInput = require("gui.TextInput")
 local ScrollBox = require("gui.ScrollBox")
 local UITrainsetHeader = require("UITrainsetHeader")
+local Checkbox = require("gui.Checkbox")
 
 ---The tab "Obiegi" of the editor of the timetables (see `UITimetableEditor`): the table of the circulations on the left, and the form of the one
----selected on the right: its ID, where it starts (a track or an end of the scenery, with the places of the project suggested), its trainset
----pasted from the clipboard, the chain of its timetables with their times and layovers, and what is wrong with it.
+---selected on the right: its ID, whether it is disabled, where it starts (a track or an end of the scenery, with the places of the project
+---suggested), its trainset pasted from the clipboard, the chain of its timetables with their times and layovers, and what is wrong with it.
 ---@class UICirculationsTab : Class
 ---@overload fun(editor: UITimetableEditor, container: GuiElement): UICirculationsTab
 local UICirculationsTab = Class:derive("UICirculationsTab")
@@ -160,6 +161,12 @@ function UICirculationsTab:buildForm()
 		.. "Potrzebny jest wolny tor postojowy na stacji i co najmniej 10 minut na nim.\n"
 		.. "Pociąg wraca 5–10 minut przed odjazdem, a 20–30 minut, gdy lokomotywa musi go objechać.", TimetableFile.PARKING_DEFAULT)
 	form:add(Widgets.Label({left = 28, top = ID_Y, width = 2, height = 1}, "min"))
+	-- Disabled: kept in the file, but the server acts as if it was not there.
+	local disabled = form:add(Checkbox({left = 31, top = ID_Y, width = 6, height = 1}, "Wyłączony", TimetableFile.isDisabled(circulation), function(value)
+		TimetableEditor.setDisabled(circulation, value)
+		self.editor:onChanged()
+	end), "disabled")
+	disabled.tip = "Wyłącza obieg. Skład nie pojawi się w symulatorze."
 	-- Where it starts: the choice of a track or an end of the scenery, and the place, with the places of the project suggested.
 	local kind, place = TimetableEditor.getStart(circulation)
 	form:add(Widgets.Label({left = 0, top = START_Y, width = 4, height = 1}, "Początek"))
