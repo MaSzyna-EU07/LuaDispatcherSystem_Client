@@ -76,9 +76,9 @@ end
 ---Returns what is wrong with the given timetable of the file, see `TimetableFile.checkTimetable()`. Only the stations between the first and the last
 ---station of the project in the timetable are checked, as a timetable may start and end beyond the scenery, at stations which the project
 ---does not know; a station of the project with no tracks, e.g. behind an end of the scenery, is not checked for its track. No station is checked
----if the project has none, e.g. while its schematics are being drawn. With the index of the map, a station which the train passes between
----two stops of the timetable, but which the timetable does not have, is told too (see `MapIndex:findMissingStation()`), and so is what is wrong
----with the way of the train through the map (see `TimetableEditor.getWayProblems()`).
+---if the project has none, e.g. while its schematics are being drawn. With the index of the map, a station of the map which the train passes
+---between two stops of the timetable, but which the timetable does not have, is told too (see `TimetableFile.findMissingStations()`), and so is
+---what is wrong with the way of the train through the map (see `TimetableEditor.getWayProblems()`).
 ---@param number string The number of the timetable.
 ---@param data table The timetable data.
 ---@param stations table<string, table<string, true>>? The stations of the project, see `TimetableEditor.getStations()`.
@@ -111,16 +111,8 @@ function TimetableEditor.checkTimetable(number, data, stations, mapIndex)
 		end})
 	end
 	local problems = TimetableFile.checkTimetable(number, data, known)
-	local list = _Utils.asTable(data.stations)
-	for i = 2, mapIndex and #list or 0 do
-		local from, to = list[i - 1].name, list[i].name
-		local before = list[i - 2] and list[i - 2].name
-		local missing = from and to and mapIndex and mapIndex:findMissingStation(from, to, before)
-		if missing then
-			table.insert(problems, Message("timetables.missingStation", {train = number, from = from, to = to, station = missing}))
-		end
-	end
 	if mapIndex then
+		_Utils.tableAddInplace(problems, TimetableFile.findMissingStations(number, data, mapIndex))
 		_Utils.tableAddInplace(problems, TimetableEditor.getWayProblems(number, data))
 	end
 	return problems
