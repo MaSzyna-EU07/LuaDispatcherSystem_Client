@@ -701,6 +701,16 @@ local COM_FUNCTIONS = {
 		},
 		silent = true,
 	},
+	-- A texture the server has put on a model of the scenery, as a texture event does (since protocol 5.31): only read.
+	[Protocol.Op.SET_SIM_MODEL_TEXTURE] = {
+		name = "setSimModelTexture",
+		params = {
+			{name = "model", type = "string"},
+			{name = "index", type = "int", bytes = 1},
+			{name = "texture", type = "string"}
+		},
+		silent = true,
+	},
 	[Protocol.Op.INIT_SIM_EVENT] = {
 		name = "initSimEvent",
 		params = {
