@@ -72,7 +72,8 @@ TileBackgroundColor = {
 	WARNING = {border = {0, 0, 0, 0.3}, fill = {1, 1, 0.2}},
 	ERROR = {border = {0, 0, 0, 0.3}, fill = {1, 0.2, 0.2}},
 	MISSING = {border = {0, 0, 0, 0.3}, fill = {1, 0.2, 1}},
-	-- A track which has no isolated circuit in the scenery (see `Track.simCircuit`).
+	-- A track which has no isolated circuit in the scenery (see `Track.simCircuit`), or a semaphore which has no event there
+	-- for any signal to go on (see `Semaphore:canShowProceed()`).
 	NO_CIRCUIT = {border = {0, 0, 0, 0.3}, fill = {1, 0.6, 0.1}}
 }
 

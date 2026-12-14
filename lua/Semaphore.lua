@@ -1,6 +1,7 @@
 local Class = require("lua.core.class")
 local SemaphoreType = require("lua.core.Enums.SemaphoreType")
 local Speed = require("lua.core.Enums.Speed")
+local SpeedUtils = require("lua.core.Utils.SpeedUtils")
 
 ---@class Semaphore
 local Semaphore = Class:derive("Semaphore")
@@ -20,10 +21,37 @@ function Semaphore:new(id, data)
 	self.w24 = false
 	---@type boolean?
 	self.w26 = nil
+	---Whether the scenery has an event for any image of this semaphore which lets a train go past it, once known, see `:canShowProceed()`.
+	---@type boolean?
+	self.proceedEvents = nil
 end
 
 function Semaphore:__tostring()
 	return string.format("S[%s : image=%s]", self.id, self.image)
+end
+
+---Returns whether the scenery has an event for any image of this semaphore which lets a train go past it (see `SpeedUtils.getProceedImages()`),
+---as the server has asked the simulator (see `Objects.simEvents`): `false` once it has been told that there is none, e.g. as the semaphore
+---is drawn with a wrong ID, so that it cannot show a signal to go on in the simulator, or `nil` if that is not known. Once known, it is kept,
+---as the events of the scenery do not change during a session.
+---@param shape boolean? Whether it is a shape semaphore (`Tile.semaphoreShape`).
+---@return boolean?
+function Semaphore:canShowProceed(shape)
+	if self.proceedEvents ~= nil then
+		return self.proceedEvents
+	end
+	local key = _Utils.deviceKey(self.id)
+	for i, image in ipairs(SpeedUtils.getProceedImages(self.type == SemaphoreType.TM, shape)) do
+		local exists = _Obj.simEvents[key .. "_" .. image]
+		if exists then
+			self.proceedEvents = true
+			return true
+		elseif exists == nil then
+			return nil
+		end
+	end
+	self.proceedEvents = false
+	return false
 end
 
 ---Sets the speed on this semaphore.

@@ -309,6 +309,50 @@ T.test("5.16: a track without an isolated circuit in the scenery, which the simu
 	_Picker.highlightMode = mode
 end)
 
+T.test("a semaphore without any event in the scenery for a signal to go on, as the server has asked the simulator, is orange in the semaphore picker mode", function()
+	-- The shunting signal WWO_Tm29 has only Ms1 (it is named WWO_29 in the scenery), WWO_Tm21 has Ms2 too, nothing is known of WWO_Tm23.
+	-- The semaphore WWO_A has none of its images to go on but Sz, the semaphore WWO_B none at all.
+	local SpeedUtils = require("lua.core.Utils.SpeedUtils")
+	local messages = {}
+	local function answer(name, exists)
+		table.insert(messages, bytes(Protocol.Op.SIM_EVENT_EXISTS) .. str(name) .. bytes(exists and 1 or 0))
+	end
+	answer("wwo_tm29_ms1", true)
+	answer("wwo_tm29_ms2", false)
+	answer("wwo_tm21_ms2", true)
+	for i, image in ipairs(SpeedUtils.getProceedImages(false, false)) do
+		answer("wwo_a_" .. image, image == "sz")
+		answer("wwo_b_" .. image, false)
+	end
+	local inits = {}
+	for i, id in ipairs({"WWO_Tm29", "WWO_Tm21", "WWO_Tm23"}) do
+		table.insert(inits, bytes(Protocol.Op.INIT_SEMAPHORE) .. str(id) .. bytes(1))
+	end
+	for i, id in ipairs({"WWO_A", "WWO_B"}) do
+		table.insert(inits, bytes(Protocol.Op.INIT_SEMAPHORE) .. str(id) .. bytes(0))
+	end
+	session(V525, table.concat(inits), table.concat(messages))
+	local without, with, unknown = assert(_Obj:getSemaphore("WWO_Tm29")), assert(_Obj:getSemaphore("WWO_Tm21")), assert(_Obj:getSemaphore("WWO_Tm23"))
+	assert(without:canShowProceed() == false and with:canShowProceed() == true and unknown:canShowProceed() == nil)
+	assert(assert(_Obj:getSemaphore("WWO_A")):canShowProceed() == true and assert(_Obj:getSemaphore("WWO_B")):canShowProceed() == false)
+	local Schematic = require("Schematic")
+	local schematic = setmetatable({}, {__index = Schematic})
+	local function color(semaphore)
+		local tile = {x = 1, y = 1, semaphoreID = semaphore.id}
+		for _, name in ipairs({"isTrack", "isBlockadeGenerator", "isExitPoint", "isSwitch", "isSemaphore"}) do
+			tile[name] = function() return name == "isSemaphore" end
+		end
+		return schematic:getTileBackgroundColor(tile)
+	end
+	local mode = _Picker.highlightMode
+	_Picker.highlightMode = TileHighlightMode.SEMAPHORE
+	assert(color(without) == TileBackgroundColor.NO_CIRCUIT)
+	assert(color(with) == TileBackgroundColor.OK and color(unknown) == TileBackgroundColor.OK, "with them, or not known")
+	_Picker.highlightMode = TileHighlightMode.TRACK
+	assert(color(without) ~= TileBackgroundColor.NO_CIRCUIT, "only in the semaphore mode")
+	_Picker.highlightMode = mode
+end)
+
 T.test("5.17: the trains admitted onto the closed track of a blockade are read and shown in the tooltip of its generator", function()
 	session(V517, bytes(Protocol.Op.INIT_BLOCKADE), str("B"), bytes(Protocol.Op.SET_BLOCKADE_ADMITTED), u16(1), str("WRK1,WRK2"))
 	local blockade = assert(_Obj:getBlockade("B"))

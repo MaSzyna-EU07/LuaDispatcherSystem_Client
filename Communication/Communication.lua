@@ -645,6 +645,9 @@ local COM_FUNCTIONS = {
 			{name = "exists", type = "int", bytes = 1}
 		},
 		silent = true,
+		handle = function(com, params)
+			_Obj.simEvents[params.name] = params.exists == 1
+		end,
 	},
 	[Protocol.Op.DISPATCH_SIM_EVENT] = {
 		name = "dispatchSimEvent",

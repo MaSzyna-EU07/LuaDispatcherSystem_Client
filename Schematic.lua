@@ -1531,6 +1531,11 @@ function Schematic:getTileBackgroundColor(tile)
 		end
 	elseif _Picker.highlightMode == TileHighlightMode.SEMAPHORE then
 		if tile.semaphoreID then
+			-- A semaphore without any event in the scenery for a signal to go on, e.g. drawn with a wrong ID, cannot let the trains go there.
+			local semaphore = _Obj:getSemaphore(tile.semaphoreID)
+			if semaphore and semaphore:canShowProceed(tile.semaphoreShape) == false then
+				return TileBackgroundColor.NO_CIRCUIT
+			end
 			return TileBackgroundColor.OK
 		elseif tile:isSemaphore() then
 			return TileBackgroundColor.MISSING

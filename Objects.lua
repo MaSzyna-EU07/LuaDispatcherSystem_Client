@@ -37,6 +37,10 @@ function Objects:new()
 	---The tracks the dispatcher of the server holds without a route, by their IDs (see `TrackHold`, `SET_TRACK_HOLD`).
 	---@type table<string, TrackHold>
 	self.trackHolds = {}
+	---Whether the scenery has each event the server has asked the simulator about (see `SIM_EVENT_EXISTS`), keyed by its name: once
+	---the server has checked the semaphores (see `Semaphore:canShowProceed()`), the images of each of them which let a train go past it.
+	---@type table<string, boolean>
+	self.simEvents = {}
 end
 
 ---A shunting program of the server: its data as it does it (see `TimetableFile`), and its state, once told (see `ShuntingProgramView`).
@@ -60,6 +64,7 @@ function Objects:clear()
 	self.shuntingPrograms = {}
 	self.shuntingProgramOrder = {}
 	self.trackHolds = {}
+	self.simEvents = {}
 end
 
 ---Returns the hold of the given track by the dispatcher of the server, if the server has told it (see `TrackHold`).
