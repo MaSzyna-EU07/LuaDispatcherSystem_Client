@@ -592,6 +592,15 @@ local COM_FUNCTIONS = {
 			end
 		end,
 	},
+	-- Whether a vehicle stands, as the simulator tells it (since protocol 5.30), `1` if it does: only read.
+	[Protocol.Op.SIM_VEHICLE_STANDING] = {
+		name = "simVehicleStanding",
+		params = {
+			{name = "vehicleID", type = "int", bytes = 2},
+			{name = "standing", type = "int", bytes = 1}
+		},
+		silent = true,
+	},
 	-- The isolated circuit past an end of a vehicle (since protocol 5.13): only read.
 	[Protocol.Op.SIM_VEHICLE_NEXT_ISOLATED] = {
 		name = "simVehicleNextIsolated",
