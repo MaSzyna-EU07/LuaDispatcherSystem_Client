@@ -283,7 +283,24 @@ T.test("a circulation is created of the timetable selected, and a double click o
 	T.notifications = {}
 	editor:showTimetable("R1")
 	editor:createCirculation()
-	assert(T.notifications[1] == "Rozkład R1 jest już w obiegu C1." and editor.tabName == "timetables")
+	assert(T.notifications[1] == "Rozkład R1 jest już w obiegu C1 całego pociągu. Zmień go na obieg lokomotywy (Lokom.) albo wagonów (Wagony),\nby dodać drugi obieg."
+		and editor.tabName == "timetables", T.notifications[1])
+	-- Of the locomotive: the second one is of the cars, and there is no third one.
+	data.circulations[1].part = "locomotive"
+	editor:showTimetable("R1")
+	editor:createCirculation()
+	local cars = assert(TimetableEditor.findCirculation(data, "R1_W"))
+	assert(cars.part == "cars" and cars.timetables[1] == "R1" and editor.circulationsTab.id == "R1_W")
+	-- R2 of the locomotive may be added; R3 is in the circulation R3 of the whole train.
+	assert(table.concat(TimetableEditor.getFreeTimetables(data, cars), ",") == "R2", table.concat(TimetableEditor.getFreeTimetables(data, cars), ","))
+	assert(TimetableEditor.addToChain(data, cars, "R2") == nil)
+	T.notifications = {}
+	editor:showTimetable("R1")
+	editor:createCirculation()
+	assert(T.notifications[1] == "Rozkład R1 ma już obieg lokomotywy C1 i obieg wagonów R1_W.", T.notifications[1])
+	assert(TimetableEditor.getTimetableLines(data, nil, nil)[1].cells[5] == "C1, R1_W")
+	data.circulations[1].part = nil
+	data.circulations[#data.circulations] = nil
 	editor.table.list:select("R1")
 	editor.table.list:activate()
 	assert(editor.tabName == "circulations" and editor.circulationsTab.id == "C1")
@@ -405,6 +422,37 @@ T.test("the tab of the circulations imports the commands of the clipboard, askin
 	local chain = TimetableEditor.findCirculation(data, "C1").timetables
 	assert(#chain == 3 and data.timetables[chain[3]].stations[1].name == "A", table.concat(chain, ","))
 	_Project = previous
+end)
+
+T.test("a circulation of a locomotive or of cars is marked in the list after its ID, and a timetable may be in one of each", function()
+	local data = file()
+	data.circulations[1].part = "cars"
+	table.insert(data.circulations, {id = "L1", start = {track = "B_2"}, timetables = {"R1", "R2"}})
+	TimetableEditor.setPart(data.circulations[2], "locomotive")
+	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[2], PLACES) == 0)
+	local lines = TimetableEditor.getCirculationLines(data, PLACES)
+	assert(lines[1].cells[1] == "C1 (W)" and lines[2].cells[1] == "L1 (L)" and lines[1].color == nil, lines[1].cells[1])
+	-- Back to the whole train: the timetables are in two circulations of the whole train.
+	TimetableEditor.setPart(data.circulations[2], nil)
+	assert(data.circulations[2].part == nil and TimetableEditor.getCirculationLines(data, PLACES)[2].cells[1] == "L1")
+	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[2], PLACES) > 0)
+end)
+
+T.test("a circulation starting together with another one shows where the trainset of the whole train is, and a vehicle name given twice is told", function()
+	local data = file()
+	data.circulations[1].part = "cars"
+	table.insert(data.circulations, {id = "L1", part = "locomotive", start = {track = "A_1", trainset = TRAINSET}, timetables = {"R1", "R2"}})
+	local lines = TimetableEditor.getCirculationLines(data, PLACES)
+	assert(lines[1].cells[4] == "w obiegu L1" and lines[2].cells[4] == TimetableEditor.describeTrainset(TRAINSET), lines[1].cells[4])
+	assert(TimetableEditor.getStartPartner(data, data.circulations[2]) == data.circulations[1])
+	-- Another start: not together.
+	data.circulations[1].start.track = "B_2"
+	assert(TimetableEditor.getCirculationLines(data, PLACES)[1].cells[4] == "")
+	-- The same vehicles in a trainset of the list.
+	data.trainsets = {TRAINSET}
+	local line = TimetableEditor.getTrainsetLines(data)[1]
+	assert(line.color and line.tip:find("nazwa pojazdu b10_1 powtarza się (w składzie obiegu L1)", 1, true), line.tip)
+	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[2], PLACES) == 0, "told at the second one")
 end)
 
 T.finish()

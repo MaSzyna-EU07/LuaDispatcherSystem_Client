@@ -186,11 +186,31 @@ function UICirculationsTab:buildForm()
 		local current = TimetableEditor.getStart(circulation)
 		return TimetableEditor.findStations(current == "track" and places.tracks or places.sceneryEnds, text)
 	end
+	-- The part of the trains it is of: the whole train, its locomotive or its cars.
+	form:add(Widgets.Label({left = 29, top = START_Y, width = 2, height = 1}, "Typ:"))
+	local part = TimetableFile.getPart(circulation)
+	local parts = {
+		{nil, "Pociąg", "Obieg całego pociągu - lokomotywa i wagony jeżdżą razem."},
+		{"locomotive", "Lokom.", "Obieg samej lokomotywy. Wagony rozkładów mają swój obieg.\nGdy następny rozkład lokomotywy jest inny niż wagonów, następuje zmiana lokomotywy.\nStara lokomotywa zjeżdża na tor lokomotywowy (lub postojowy),\na nowa podjeżdża 15–25 min przed odjazdem."},
+		{"cars", "Wagony", "Obieg samych wagonów (bez maszynisty). Każdy jego rozkład musi mieć też obieg lokomotywy.\nObieg lokomotywy i wagonów z tym samym torem startu i pierwszym rozkładem startują razem.\nW takim przypadku trainset wagonów powinien pozostać pusty."},
+	}
+	for i, definition in ipairs(parts) do
+		local button = form:add(Widgets.Button({left = 31 + (i - 1) * 3, top = START_Y, width = 3, height = 1}, definition[2], function() self:setPart(definition[1]) end), "part" .. i)
+		button.selected = part == definition[1]
+		button.tip = definition[3]
+	end
 	-- The trainset, pasted from the clipboard.
 	local trainset = type(circulation.start) == "table" and circulation.start.trainset or nil
 	form:add(Widgets.Label({left = 0, top = TRAINSET_Y, width = 3, height = 1}, "Skład"))
-	local description = form:add(Widgets.Label({left = 3, top = TRAINSET_Y, width = 25, height = 1}, UICirculationsTab.describeTrainset(trainset)), "trainset")
+	-- Without one, the circulation starting together with it may have the trainset of the whole train.
+	local partner = not trainset and TimetableEditor.getStartPartner(self:getFile(), circulation) or nil
+	local partnerText = not trainset and TimetableEditor.describeCirculationTrainset(self:getFile(), circulation) or ""
+	local description = form:add(Widgets.Label({left = 3, top = TRAINSET_Y, width = 25, height = 1},
+		partnerText ~= "" and partnerText or UICirculationsTab.describeTrainset(trainset)), "trainset")
 	description.ownTip = TimetableEditor.formatTrainset(trainset)
+	if partner and partnerText ~= "" then
+		description.ownTip = string.format("Obieg startuje razem z obiegiem %s, sprzęgnięty z nim jednym składem,\nktóry jest podany w obiegu %s.", tostring(partner.id), tostring(partner.id))
+	end
 	-- Its header: where it is put on the tracks, how fast, and which way.
 	if trainset then
 		UITrainsetHeader.add(form, 3, TRAINSET_Y + 1, function() return circulation.start.trainset end, function(changed)
@@ -222,12 +242,12 @@ function UICirculationsTab:buildForm()
 	local number = form:add(TextInput({left = 5, top = ADD_Y, width = 9, height = 1}, "", nil, function(text) self:addTimetable(text) end), "addNumber")
 	number.suggest = function(text)
 		local free = {}
-		for i, freeNumber in ipairs(TimetableEditor.getFreeTimetables(self:getFile())) do
+		for i, freeNumber in ipairs(TimetableEditor.getFreeTimetables(self:getFile(), circulation)) do
 			free[freeNumber] = true
 		end
 		return TimetableEditor.findStations(free, text)
 	end
-	number.tip = "Numer rozkładu spoza obiegów, dodawany na końcu łańcucha. Zatwierdza Enter."
+	number.tip = "Numer rozkładu dodawany na końcu łańcucha. Zatwierdza Enter.\nRozkład może być w jednym obiegu lokomotywy i jednym obiegu wagonów naraz."
 	form:add(Widgets.Button({left = 14, top = ADD_Y, width = 4, height = 1}, "Dodaj", function() self:addTimetable(number.text) end), "addTimetable")
 	local addReturn = form:add(Widgets.Button({left = 19, top = ADD_Y, width = 7, height = 1}, "Dodaj powrotny", function() self:addReturn() end), "addReturn")
 	addReturn.tip = "Dodaj na końcu odbicie ostatniego rozkładu. Pociąg ten rozpocznie bieg po czasie podanym obok."
@@ -337,6 +357,18 @@ function UICirculationsTab:setStartKind(kind)
 	end
 	local _, place = TimetableEditor.getStart(circulation)
 	TimetableEditor.setStart(circulation, kind, place)
+	self:buildForm()
+	self.editor:onChanged()
+end
+
+---Sets the part of the trains the circulation selected is of, see `TimetableEditor.setPart()`.
+---@param part "locomotive"|"cars"|nil The part, or `nil` for the whole train.
+function UICirculationsTab:setPart(part)
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	TimetableEditor.setPart(circulation, part)
 	self:buildForm()
 	self.editor:onChanged()
 end

@@ -231,6 +231,50 @@ function TimetableEditor.suggestStations(stations, mapIndex, list, index, text)
 	return TimetableEditor.findStations(stations, text)
 end
 
+---Returns the circulations which have the given timetable, in the order of the file: one of the whole train, or one of its locomotive and one
+---of its cars (see `TimetableFile.PARTS`), or more if the file is wrong.
+---@param file table The data of the file.
+---@param number string The number of the timetable.
+---@return table[]
+function TimetableEditor.getCirculations(file, number)
+	local found = {}
+	for i, circulation in ipairs(file.circulations) do
+		for j, other in ipairs(_Utils.asTable(circulation.timetables)) do
+			if other == number then
+				table.insert(found, circulation)
+				break
+			end
+		end
+	end
+	return found
+end
+
+---Returns the part of the trains a new circulation of the given timetable is of, so that the timetable may be in it too (see `TimetableFile.canShare()`):
+---the whole train (`nil`) for a timetable of no circulation, and the part which has no circulation of the timetable yet for one of a locomotive
+---or of cars. Returns `false` and why if there is no such part: the timetable is in a circulation of the whole train, or of both parts.
+---@param file table The data of the file.
+---@param number string The number of the timetable.
+---@return "locomotive"|"cars"|false|nil, string?
+function TimetableEditor.getNewCirculationPart(file, number)
+	local used = {}
+	for i, circulation in ipairs(TimetableEditor.getCirculations(file, number)) do
+		local part = TimetableFile.getPart(circulation)
+		if not part then
+			return false, string.format("Rozkład %s jest już w obiegu %s całego pociągu. Zmień go na obieg lokomotywy (Lokom.) albo wagonów (Wagony),\nby dodać drugi obieg.", number, tostring(circulation.id))
+		end
+		used[part] = circulation
+	end
+	if used.locomotive and used.cars then
+		return false, string.format("Rozkład %s ma już obieg lokomotywy %s i obieg wagonów %s.", number, tostring(used.locomotive.id), tostring(used.cars.id))
+	end
+	if used.locomotive then
+		return "cars"
+	elseif used.cars then
+		return "locomotive"
+	end
+	return nil
+end
+
 ---Returns the circulation which has the given timetable, or `nil` if there is none.
 ---@param file table The data of the file.
 ---@param number string The number of the timetable.
@@ -258,8 +302,11 @@ function TimetableEditor.getTimetableLines(file, stations, mapIndex)
 		local data = file.timetables[number]
 		local list = _Utils.asTable(data.stations)
 		local route = #list > 0 and string.format("%s - %s", tostring(list[1].name or "?"), tostring(list[#list].name or "?")) or ""
-		local circulation = TimetableEditor.getCirculation(file, number)
-		local cells = {number, tostring(data.category or ""), TimetableFile.formatStart(data.start), route, circulation and tostring(circulation.id) or ""}
+		local ids = {}
+		for j, circulation in ipairs(TimetableEditor.getCirculations(file, number)) do
+			table.insert(ids, tostring(circulation.id))
+		end
+		local cells = {number, tostring(data.category or ""), TimetableFile.formatStart(data.start), route, table.concat(ids, ", ")}
 		local problem = #TimetableEditor.checkTimetable(number, data, stations, mapIndex) > 0
 		-- The whole text, shown when a cell is cut: the cells given, apart.
 		local given = {}
@@ -559,6 +606,16 @@ end
 ---------------- C I R C U L A T I O N S ---------------
 --################################################--
 
+---The short names of the parts of the trains a circulation may be of (see `TimetableFile.PARTS`), shown in the list after its ID.
+TimetableEditor.PART_NAMES = {locomotive = "(L)", cars = "(W)"}
+
+---Sets the part of the trains the given circulation is of (see `TimetableFile.PARTS`), or the whole train for `nil`.
+---@param circulation table The circulation.
+---@param part "locomotive"|"cars"|nil The part.
+function TimetableEditor.setPart(circulation, part)
+	circulation.part = part
+end
+
 ---The columns of the list of the circulations.
 ---@type UITrainListColumn[]
 TimetableEditor.CIRCULATION_COLUMNS = {
@@ -742,7 +799,8 @@ function TimetableEditor.getCirculationLines(file, places)
 		local kind, place = TimetableEditor.getStart(circulation)
 		local numbers = _Utils.asTable(circulation.timetables)
 		local start = _Utils.asTable(circulation.start)
-		local cells = {id, place, table.concat(numbers, " → "), TimetableEditor.describeTrainset(start.trainset)}
+		local part = TimetableFile.getPart(circulation)
+		local cells = {part and (id .. " " .. TimetableEditor.PART_NAMES[part]) or id, place, table.concat(numbers, " → "), TimetableEditor.describeCirculationTrainset(file, circulation)}
 		local problem = #TimetableEditor.getCirculationProblems(file, circulation, places) > 0
 		local given = {}
 		for j, cell in ipairs(cells) do
@@ -771,13 +829,18 @@ function TimetableEditor.getFreeCirculationID(file, base)
 	return base .. "_" .. i
 end
 
----Adds a new circulation to the file, of the given timetable if one is given, and returns its ID.
+---Adds a new circulation to the file, of the given timetable if one is given, and of the given part of the trains, and returns its ID.
 ---@param file table The data of the file.
 ---@param number string? The number of its first timetable, which gives its ID too.
+---@param part "locomotive"|"cars"|nil The part of the trains, see `TimetableFile.PARTS`, or `nil` for the whole train.
 ---@return string
-function TimetableEditor.addCirculation(file, number)
-	local id = TimetableEditor.getFreeCirculationID(file, number or "OBIEG")
-	table.insert(file.circulations, {id = id, start = {}, timetables = number and {number} or {}})
+function TimetableEditor.addCirculation(file, number, part)
+	local base = number or "OBIEG"
+	if part then
+		base = base .. "_" .. (part == "locomotive" and "L" or "W")
+	end
+	local id = TimetableEditor.getFreeCirculationID(file, base)
+	table.insert(file.circulations, {id = id, part = part, start = {}, timetables = number and {number} or {}})
 	return id
 end
 
@@ -810,13 +873,25 @@ function TimetableEditor.renameCirculation(file, id, newID)
 	return nil
 end
 
----Returns the numbers of the timetables of the file which are in no circulation, in their order.
+---Returns the numbers of the timetables of the file which may be added to the given circulation, in their order: the ones which are in no other
+---circulation it may not share them with (see `TimetableFile.findSharingConflict()`), and not in it already; without one given, the ones
+---in no circulation.
 ---@param file table The data of the file.
+---@param circulation table? The circulation.
 ---@return string[]
-function TimetableEditor.getFreeTimetables(file)
+function TimetableEditor.getFreeTimetables(file, circulation)
 	local free = {}
 	for i, number in ipairs(_Utils.tableGetSortedKeys(file.timetables)) do
-		if not TimetableEditor.getCirculation(file, number) then
+		local taken
+		if circulation then
+			taken = TimetableFile.findSharingConflict(file.circulations, circulation, number) ~= nil
+			for j, own in ipairs(_Utils.asTable(circulation.timetables)) do
+				taken = taken or own == number
+			end
+		else
+			taken = TimetableEditor.getCirculation(file, number) ~= nil
+		end
+		if not taken then
 			table.insert(free, number)
 		end
 	end
@@ -910,7 +985,11 @@ function TimetableEditor.addToChain(file, circulation, number)
 	if not file.timetables[number] then
 		return string.format("Nie ma rozkładu %s.", number)
 	end
-	local other = TimetableEditor.getCirculation(file, number)
+	-- Also in a circulation of the other part: of the locomotive and of the cars; not twice in this one.
+	local other = TimetableFile.findSharingConflict(file.circulations, circulation, number)
+	for i, own in ipairs(_Utils.asTable(circulation.timetables)) do
+		other = other or (own == number and circulation or nil)
+	end
 	if other then
 		return string.format("Rozkład %s jest już w obiegu %s.", number, tostring(other.id))
 	end
@@ -1013,16 +1092,65 @@ function TimetableEditor.formatTrainset(trainset)
 	return (trainset:gsub("%s+node%s", "\nnode "):gsub("%s+endtrainset%s*$", "\nendtrainset"))
 end
 
----Returns the lines of the list of the trainsets of no circulation: each one with its place, its description and its text.
+---Returns the lines of the list of the trainsets of no circulation: each one with its place, its description and its text, in red the ones
+---with a problem, e.g. the name of a vehicle given again (see `TimetableFile.checkTrainsetVehicles()`), which their tips tell first.
 ---@param file table The data of the file.
 ---@return UITrainListLine[]
 function TimetableEditor.getTrainsetLines(file)
+	local problems = {}
+	local checked = {}
+	TimetableFile.checkTrainsetVehicles(file, checked)
+	for i, problem in ipairs(checked) do
+		if problem.key == "trainsets.problem" then
+			local index = problem.values.index
+			problems[index] = problems[index] or {}
+			table.insert(problems[index], Message.toText(problem.values.problem, "pl"))
+		end
+	end
 	local lines = {}
 	for i, trainset in ipairs(_Utils.asTable(file.trainsets)) do
 		local cells = {tostring(i), TimetableEditor.describeTrainset(trainset), TimetableEditor.isTrainsetReversed(trainset) and "tak" or "", tostring(trainset)}
-		table.insert(lines, {text = tostring(trainset), tip = TimetableEditor.formatTrainset(trainset), cells = cells, timetableID = tostring(i)})
+		local tip = TimetableEditor.formatTrainset(trainset)
+		if problems[i] then
+			tip = table.concat(problems[i], "\n") .. "\n\n" .. tostring(tip)
+		end
+		table.insert(lines, {text = tostring(trainset), tip = tip, cells = cells, timetableID = tostring(i), color = problems[i] and {1, 0.4, 0.4} or nil})
 	end
 	return lines
+end
+
+---Returns the circulation which starts together with the given one, coupled to it as one trainset (see `TimetableFile.findStartPartners()`),
+---or `nil` if there is none.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@return table?
+function TimetableEditor.getStartPartner(file, circulation)
+	for i, pair in ipairs(TimetableFile.findStartPartners(file)) do
+		if pair.locomotive == circulation then
+			return pair.cars
+		elseif pair.cars == circulation then
+			return pair.locomotive
+		end
+	end
+	return nil
+end
+
+---Returns the text of the trainset of the given circulation, as the list of the circulations and its form show it: its description
+---(see `TimetableEditor.describeTrainset()`), or, for one without a trainset which starts together with another one which has it
+---(see `TimetableEditor.getStartPartner()`), the circulation the trainset of the whole train is in, e.g. `"w obiegu L1"`; `""` for none.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@return string
+function TimetableEditor.describeCirculationTrainset(file, circulation)
+	local trainset = _Utils.asTable(circulation.start).trainset
+	if trainset then
+		return TimetableEditor.describeTrainset(trainset)
+	end
+	local partner = TimetableEditor.getStartPartner(file, circulation)
+	if partner and _Utils.asTable(partner.start).trainset then
+		return "w obiegu " .. tostring(partner.id)
+	end
+	return ""
 end
 
 ---The time to turn around before a return timetable added to a circulation, in minutes, if none is given: the change of the cab.

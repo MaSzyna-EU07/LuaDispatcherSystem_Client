@@ -105,6 +105,8 @@ local SECTIONS = {
 				{label = "Przew.:", x = 6, w = 3},
 				{field = "parkingCarrier", type = "string", x = 9, w = 5,
 				tip = "Przewoźnik, którego pociągi mogą tu stawać, np. KM.\nPuste: tor niczyj, dla każdego pociągu."}},
+			{{field = "locoTrack", type = "boolean", text = "Postój lokomotyw", x = 0,
+				tip = "Tor postojowy dla lokomotyw: lokomotywa obiegu lokomotywy czeka tu między pociągami\n(po odczepieniu od wagonów albo do końca obiegu).\nTor musi być punktem końcowym jazd manewrowych. Gdy schemat nie ma żadnego,\nlokomotywy stają na torach postojowych."}},
 		},
 	},
 	{

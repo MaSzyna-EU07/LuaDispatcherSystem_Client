@@ -1,6 +1,7 @@
 local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local TimetableEditor = require("TimetableEditor")
+local TimetableFile = require("lua.core.TimetableFile")
 local Element = require("gui.Element")
 local Widgets = require("gui.Widgets")
 local Window = require("gui.Window")
@@ -110,6 +111,9 @@ function UITimetableEditor:new(ui)
 	self.problemsLabel = nil
 	---@type GuiScrollBox?
 	self.stationBox = nil
+	---The button "Uzupełnij stacje", grayed out while the timetable misses no station of the map.
+	---@type GuiButton?
+	self.fillButton = nil
 end
 
 ---Returns the data of the file of the timetables of the project, see `TimetableEditor.getFile()`.
@@ -179,18 +183,19 @@ function UITimetableEditor:showCirculationOf(number)
 	end
 end
 
----Creates a circulation of the timetable selected, and shows it in the tab "Obiegi", or tells that the timetable is already in one.
+---Creates a circulation of the timetable selected, and shows it in the tab "Obiegi": of the whole train, or of the part of the trains which has
+---no circulation of the timetable yet (see `TimetableEditor.getNewCirculationPart()`), or tells why it cannot be done.
 function UITimetableEditor:createCirculation()
 	local number = self.number
 	if not number then
 		return
 	end
-	local other = TimetableEditor.getCirculation(self:getFile(), number)
-	if other then
-		_Notifications:post(string.format("Rozkład %s jest już w obiegu %s.", number, tostring(other.id)), NotificationColor.RED)
+	local part, problem = TimetableEditor.getNewCirculationPart(self:getFile(), number)
+	if part == false then
+		_Notifications:post(tostring(problem), NotificationColor.RED)
 		return
 	end
-	self.circulationsTab.id = TimetableEditor.addCirculation(self:getFile(), number)
+	self.circulationsTab.id = TimetableEditor.addCirculation(self:getFile(), number, part)
 	self:onChanged()
 	self:showTab("circulations")
 end
@@ -288,6 +293,12 @@ function UITimetableEditor:buildForm(focusStation)
 		self:onStationsChanged(#data.stations)
 	end), "addStation")
 	add.tip = "Dodaj stację na końcu rozkładu."
+	local fill = self.form:add(Widgets.Button({left = 6, top = HINT_Y - 1, width = 7, height = 1}, "Uzupełnij stacje", function()
+		self:addMissingStations(data)
+	end), "addMissingStations")
+	-- Grayed out while the timetable misses no station, see `:refreshDerived()`.
+	self.fillButton = fill
+	fill.tip = "Dodaj stacje z mapy, przez które pociąg przejeżdża między stacjami rozkładu, a których rozkład nie ma.\nCzas jazdy i kilometr dzielone są według odległości na mapie, stacje są bez postoju."
 	self.hintLabel = self.form:add(Widgets.Label({left = 0, top = HINT_Y, width = FORM_WIDTH, height = 1}), "hint")
 	self.problemsLabel = self.form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, width = FORM_WIDTH, bottom = 0}), "problems")
 	self.problemsLabel.color = PROBLEM_COLOR
@@ -329,7 +340,11 @@ function UITimetableEditor:buildStations(data)
 		row.childMargin = Widgets.ELEMENT_SPACING / 2
 		for j, column in ipairs(TimetableEditor.STATION_COLUMNS) do
 			local layout = {left = columnX[j], top = 0, width = column.width, bottom = 0}
-			if column.field then
+			if column.field and not TimetableFile.isStationFieldUsed(column.field, i, #stations) then
+				-- Not counted there, e.g. the stopping time of the first station: the train departs at the start.
+				local label = row:add(Widgets.Label(layout, "—"), column.field)
+				label.ownTip = column.field == "travelTime" and "Pierwsza stacja nie ma czasu jazdy." or "Pierwsza i ostatnia stacja nie mają postoju:\npociąg odjeżdża o godzinie startu i kończy bieg na ostatniej."
+			elseif column.field then
 				local input = row:add(TextInput(layout, TimetableEditor.getFieldText(station[column.field], column.field), function(text)
 					TimetableEditor.setField(station, column.field, text, column.number)
 					self:onChanged()
@@ -361,6 +376,18 @@ function UITimetableEditor:buildStations(data)
 			element.tip = button[3]
 		end
 	end
+end
+
+---Adds the stations of the map missing in the given timetable (see `TimetableFile.addMissingStations()`), and tells which, or that there are none.
+---@param data table The timetable data.
+function UITimetableEditor:addMissingStations(data)
+	local added = TimetableFile.addMissingStations(data, _MapIndex)
+	if #added == 0 then
+		_Notifications:post("Rozkład nie pomija żadnej stacji z mapy.", NotificationColor.GREEN)
+		return
+	end
+	self:onStationsChanged()
+	_Notifications:post("Dodano stacje: " .. table.concat(added, ", "), NotificationColor.GREEN)
 end
 
 ---Shows the hint of the given field of a station when it gets the focus, and suggests the stations of the project for its name
@@ -407,6 +434,9 @@ function UITimetableEditor:refreshDerived()
 	local data = self:getTimetable()
 	if not data or not self.problemsLabel then
 		return
+	end
+	if self.fillButton then
+		self.fillButton.enabled = _MapIndex ~= nil and #TimetableFile.findMissingStations(assert(self.number), data, _MapIndex) > 0
 	end
 	for i, time in ipairs(TimetableEditor.getStationTimes(data)) do
 		local labels = self.timeLabels[i]

@@ -63,7 +63,7 @@ end
 function UITrainsetsTab:refresh()
 	local items = {}
 	for i, line in ipairs(TimetableEditor.getTrainsetLines(self.editor:getFile())) do
-		items[i] = {id = line.timetableID, text = line.text, cells = line.cells, tip = line.tip}
+		items[i] = {id = line.timetableID, text = line.text, cells = line.cells, tip = line.tip, color = line.color}
 	end
 	self.table:setItems(items)
 	-- The fields of the header, unless one of them is being edited.
