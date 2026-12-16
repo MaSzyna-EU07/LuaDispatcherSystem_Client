@@ -285,7 +285,7 @@ T.test("a circulation is created of the timetable selected, and a double click o
 	editor:createCirculation()
 	assert(T.notifications[1] == "Rozkład R1 jest już w obiegu C1 całego pociągu. Zmień go na obieg lokomotywy (Lokom.) albo wagonów (Wagony),\nby dodać drugi obieg."
 		and editor.tabName == "timetables", T.notifications[1])
-	-- Of the locomotive: the second one is of the cars, and there is no third one.
+	-- Of the locomotive: the second one is of the cars, and the third one of another group of cars.
 	data.circulations[1].part = "locomotive"
 	editor:showTimetable("R1")
 	editor:createCirculation()
@@ -297,9 +297,11 @@ T.test("a circulation is created of the timetable selected, and a double click o
 	T.notifications = {}
 	editor:showTimetable("R1")
 	editor:createCirculation()
-	assert(T.notifications[1] == "Rozkład R1 ma już obieg lokomotywy C1 i obieg wagonów R1_W.", T.notifications[1])
-	assert(TimetableEditor.getTimetableLines(data, nil, nil)[1].cells[5] == "C1, R1_W")
+	local group = data.circulations[#data.circulations]
+	assert(#T.notifications == 0 and group.part == "cars" and group.id ~= "R1_W" and group.timetables[1] == "R1", tostring(T.notifications[1]))
+	assert(TimetableEditor.getTimetableLines(data, nil, nil)[1].cells[5] == "C1, R1_W, " .. group.id, TimetableEditor.getTimetableLines(data, nil, nil)[1].cells[5])
 	data.circulations[1].part = nil
+	data.circulations[#data.circulations] = nil
 	data.circulations[#data.circulations] = nil
 	editor.table.list:select("R1")
 	editor.table.list:activate()
@@ -453,6 +455,24 @@ T.test("a circulation starting together with another one shows where the trainse
 	local line = TimetableEditor.getTrainsetLines(data)[1]
 	assert(line.color and line.tip:find("nazwa pojazdu b10_1 powtarza się (w składzie obiegu L1)", 1, true), line.tip)
 	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[2], PLACES) == 0, "told at the second one")
+end)
+
+T.test("the groups of cars starting together with a locomotive name their vehicles, and the trainset is told to be in the circulation giving it", function()
+	local data = file()
+	data.circulations[1].part = "cars"
+	table.insert(data.circulations, {id = "L1", part = "locomotive", start = {track = "A_1", trainset = TRAINSET}, timetables = {"R1", "R2"}})
+	table.insert(data.circulations, {id = "C2", part = "cars", start = {track = "A_1"}, timetables = {"R1"}})
+	local group = TimetableEditor.getStartGroup(data, data.circulations[3])
+	assert(#group == 2 and group[1].id == "L1" and group[2] == data.circulations[1], tostring(#group))
+	assert(TimetableEditor.getStartPartner(data, data.circulations[3]).id == "L1", "the one giving the trainset")
+	assert(TimetableEditor.getCirculationLines(data, PLACES)[3].cells[4] == "w obiegu L1")
+	TimetableEditor.setGroupVehicles(data.circulations[3], " b10_1,  B10_2 ")
+	assert(table.concat(data.circulations[3].vehicles, "|") == "b10_1|B10_2" and TimetableEditor.getGroupVehiclesText(data.circulations[3]) == "b10_1, B10_2")
+	TimetableEditor.setGroupVehicles(data.circulations[3], " ")
+	assert(data.circulations[3].vehicles == nil and TimetableEditor.getGroupVehiclesText(data.circulations[3]) == "")
+	-- A third circulation of R1: of cars again, as R1 has its locomotive.
+	assert(TimetableEditor.getNewCirculationPart(data, "R1") == "cars")
+	assert(TimetableEditor.addToChain(data, data.circulations[3], "R2") == nil, "R2 also in the cars of C1")
 end)
 
 T.finish()

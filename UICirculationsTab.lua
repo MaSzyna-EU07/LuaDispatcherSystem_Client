@@ -192,7 +192,7 @@ function UICirculationsTab:buildForm()
 	local parts = {
 		{nil, "Pociąg", "Obieg całego pociągu - lokomotywa i wagony jeżdżą razem."},
 		{"locomotive", "Lokom.", "Obieg samej lokomotywy. Wagony rozkładów mają swój obieg.\nGdy następny rozkład lokomotywy jest inny niż wagonów, następuje zmiana lokomotywy.\nStara lokomotywa zjeżdża na tor lokomotywowy (lub postojowy),\na nowa podjeżdża 15–25 min przed odjazdem."},
-		{"cars", "Wagony", "Obieg samych wagonów (bez maszynisty). Każdy jego rozkład musi mieć też obieg lokomotywy.\nObieg lokomotywy i wagonów z tym samym torem startu i pierwszym rozkładem startują razem.\nW takim przypadku trainset wagonów powinien pozostać pusty."},
+		{"cars", "Wagony", "Obieg grupy wagonów (bez lokomotywy). Każdy jego rozkład musi mieć też obieg lokomotywy.\nRozkład może mieć kilka obiegów wagonów: gdy tylko część grup jedzie dalej z lokomotywą,\npociąg dzieli się na stacji, a reszta czeka na swoją lokomotywę.\nGrupa może też zostać na stacji po drodze, z postojem tam, gdzie zaczyna się jej następny rozkład.\nObieg lokomotywy i wagonów z tym samym torem startu i pierwszym rozkładem startują razem.\nW takim przypadku trainset wagonów powinien pozostać pusty, a ich pojazdy trzeba wskazać w polu Pojazdy."},
 	}
 	for i, definition in ipairs(parts) do
 		local button = form:add(Widgets.Button({left = 31 + (i - 1) * 3, top = START_Y, width = 3, height = 1}, definition[2], function() self:setPart(definition[1]) end), "part" .. i)
@@ -218,6 +218,17 @@ function UICirculationsTab:buildForm()
 			description.ownTip = TimetableEditor.formatTrainset(changed)
 			self.editor:onChanged()
 		end, kind == "sceneryEnd")
+	end
+	-- A group of cars without a trainset of its own: the names of its vehicles in the trainset of the whole train.
+	if not trainset and part == "cars" then
+		form:add(Widgets.Label({left = 0, top = TRAINSET_Y + 1, width = 3, height = 1}, "Pojazdy"))
+		local vehicles = form:add(TextInput({left = 3, top = TRAINSET_Y + 1, width = 25, height = 1}, TimetableEditor.getGroupVehiclesText(circulation), function(text)
+			TimetableEditor.setGroupVehicles(circulation, text)
+			self.editor:onChanged()
+		end), "groupVehicles")
+		local names = partner and TimetableFile.getTrainsetVehicles(_Utils.asTable(partner.start).trainset) or {}
+		vehicles.tip = "Nazwy pojazdów tej grupy wagonów w składzie, z którym startuje, oddzielone przecinkami."
+			.. (#names > 0 and ("\n\nPojazdy składu: \n- " .. table.concat(names, "\n- ")) or "")
 	end
 	local paste = form:add(Widgets.Button({left = 28, top = TRAINSET_Y, width = 8, height = 1}, "Wklej ze schowka", function() self:pasteTrainset() end), "pasteTrainset")
 	paste.tip = "Wstaw skład ze schowka: tekst od `trainset` do `endtrainset`.\nMożesz także bezpośrednio skopiować pociąg w starterze."
@@ -247,7 +258,7 @@ function UICirculationsTab:buildForm()
 		end
 		return TimetableEditor.findStations(free, text)
 	end
-	number.tip = "Numer rozkładu dodawany na końcu łańcucha. Zatwierdza Enter.\nRozkład może być w jednym obiegu lokomotywy i jednym obiegu wagonów naraz."
+	number.tip = "Numer rozkładu dodawany na końcu łańcucha. Zatwierdza Enter.\nRozkład może być w jednym obiegu lokomotywy i w obiegach wagonów, po jednym na grupę."
 	form:add(Widgets.Button({left = 14, top = ADD_Y, width = 4, height = 1}, "Dodaj", function() self:addTimetable(number.text) end), "addTimetable")
 	local addReturn = form:add(Widgets.Button({left = 19, top = ADD_Y, width = 7, height = 1}, "Dodaj powrotny", function() self:addReturn() end), "addReturn")
 	addReturn.tip = "Dodaj na końcu odbicie ostatniego rozkładu. Pociąg ten rozpocznie bieg po czasie podanym obok."

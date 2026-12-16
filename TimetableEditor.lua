@@ -231,8 +231,8 @@ function TimetableEditor.suggestStations(stations, mapIndex, list, index, text)
 	return TimetableEditor.findStations(stations, text)
 end
 
----Returns the circulations which have the given timetable, in the order of the file: one of the whole train, or one of its locomotive and one
----of its cars (see `TimetableFile.PARTS`), or more if the file is wrong.
+---Returns the circulations which have the given timetable, in the order of the file: one of the whole train, or one of its locomotive and the ones
+---of its groups of cars (see `TimetableFile.PARTS`), or more if the file is wrong.
 ---@param file table The data of the file.
 ---@param number string The number of the timetable.
 ---@return table[]
@@ -250,8 +250,8 @@ function TimetableEditor.getCirculations(file, number)
 end
 
 ---Returns the part of the trains a new circulation of the given timetable is of, so that the timetable may be in it too (see `TimetableFile.canShare()`):
----the whole train (`nil`) for a timetable of no circulation, and the part which has no circulation of the timetable yet for one of a locomotive
----or of cars. Returns `false` and why if there is no such part: the timetable is in a circulation of the whole train, or of both parts.
+---the whole train (`nil`) for a timetable of no circulation, the locomotive for one of cars only, and cars, of another group, for one
+---with a locomotive. Returns `false` and why if there is no such part: the timetable is in a circulation of the whole train.
 ---@param file table The data of the file.
 ---@param number string The number of the timetable.
 ---@return "locomotive"|"cars"|false|nil, string?
@@ -263,9 +263,6 @@ function TimetableEditor.getNewCirculationPart(file, number)
 			return false, string.format("Rozkład %s jest już w obiegu %s całego pociągu. Zmień go na obieg lokomotywy (Lokom.) albo wagonów (Wagony),\nby dodać drugi obieg.", number, tostring(circulation.id))
 		end
 		used[part] = circulation
-	end
-	if used.locomotive and used.cars then
-		return false, string.format("Rozkład %s ma już obieg lokomotywy %s i obieg wagonów %s.", number, tostring(used.locomotive.id), tostring(used.cars.id))
 	end
 	if used.locomotive then
 		return "cars"
@@ -1119,20 +1116,67 @@ function TimetableEditor.getTrainsetLines(file)
 	return lines
 end
 
----Returns the circulation which starts together with the given one, coupled to it as one trainset (see `TimetableFile.findStartPartners()`),
----or `nil` if there is none.
+---Returns the circulations which start together with the given one, coupled to it as one trainset (see `TimetableFile.findStartPartners()`):
+---the locomotive first, then the groups of cars, without the given one. Empty if there are none.
+---@param file table The data of the file.
+---@param circulation table The circulation.
+---@return table[]
+function TimetableEditor.getStartGroup(file, circulation)
+	local found = TimetableFile.findStartPartners(file)
+	local locomotive = nil
+	for i, pair in ipairs(found) do
+		if pair.locomotive == circulation or pair.cars == circulation then
+			locomotive = pair.locomotive
+			break
+		end
+	end
+	local group = {}
+	if not locomotive then
+		return group
+	end
+	if locomotive ~= circulation then
+		table.insert(group, locomotive)
+	end
+	for i, pair in ipairs(found) do
+		if pair.locomotive == locomotive and pair.cars ~= circulation then
+			table.insert(group, pair.cars)
+		end
+	end
+	return group
+end
+
+---Returns the circulation starting together with the given one (see `TimetableEditor.getStartGroup()`) which gives the trainset of the whole
+---train, or else the first one starting together with it, or `nil` if there is none.
 ---@param file table The data of the file.
 ---@param circulation table The circulation.
 ---@return table?
 function TimetableEditor.getStartPartner(file, circulation)
-	for i, pair in ipairs(TimetableFile.findStartPartners(file)) do
-		if pair.locomotive == circulation then
-			return pair.cars
-		elseif pair.cars == circulation then
-			return pair.locomotive
+	local group = TimetableEditor.getStartGroup(file, circulation)
+	for i, other in ipairs(group) do
+		if _Utils.asTable(other.start).trainset then
+			return other
 		end
 	end
-	return nil
+	return group[1]
+end
+
+---Sets the names of the vehicles of the group of cars of the given circulation (`"vehicles"`, see `TimetableFile.getGroupVehicles()`)
+---from the given text, separated by commas or spaces, or removes them for a text without any.
+---@param circulation table The circulation.
+---@param text string The text.
+function TimetableEditor.setGroupVehicles(circulation, text)
+	local names = {}
+	for name in text:gmatch("[^,%s]+") do
+		table.insert(names, name)
+	end
+	circulation.vehicles = #names > 0 and names or nil
+end
+
+---Returns the names of the vehicles of the group of cars of the given circulation, as the field of its form shows them: separated by commas.
+---@param circulation table The circulation.
+---@return string
+function TimetableEditor.getGroupVehiclesText(circulation)
+	return TimetableFile.isNameList(circulation.vehicles) and table.concat(circulation.vehicles, ", ") or ""
 end
 
 ---Returns the text of the trainset of the given circulation, as the list of the circulations and its form show it: its description
