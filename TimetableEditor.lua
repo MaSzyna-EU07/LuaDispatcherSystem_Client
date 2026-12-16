@@ -745,7 +745,8 @@ function TimetableEditor.normalizeTrainset(text)
 	return joined
 end
 
----Returns what is wrong with the given circulation: its problems in the file (see `TimetableFile.check()`), and, if the places of the project
+---Returns what is wrong with the given circulation: its problems in the file (see `TimetableFile.check()`), with the stations of the tracks
+---of the map indexed in `_MapIndex` (e.g. where a group of cars starting on a track joins its train on the way), and, if the places of the project
 ---are known, whether its track or its end of the scenery is in the project.
 ---@param file table The data of the file.
 ---@param circulation table The circulation.
@@ -757,7 +758,8 @@ function TimetableEditor.getCirculationProblems(file, circulation, places)
 	if TimetableFile.isDisabled(circulation) then
 		return problems
 	end
-	for i, problem in ipairs(TimetableFile.check(file)) do
+	local getStation = _MapIndex and function(trackID) return _MapIndex:getStationForTrack(trackID) end or nil
+	for i, problem in ipairs(TimetableFile.check(file, {getStationForTrack = getStation})) do
 		if problem.key == "circulations.problem" and problem.values.circulation == id then
 			table.insert(problems, problem)
 		end
