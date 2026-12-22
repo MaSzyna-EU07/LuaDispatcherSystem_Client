@@ -121,7 +121,7 @@ function TimetableEditor.checkTimetable(number, data, stations, mapIndex)
 end
 
 ---Returns the given timetable of the file as a `Timetable`, with what the way of the train depends on: its category, its stations,
----their tracks and the speeds (see `TrainWays`), without the times.
+---their tracks and the speeds (see `TrainWays`), its times starting at midnight.
 ---@param number string The number of the timetable.
 ---@param data table The timetable data.
 ---@return Timetable
@@ -129,9 +129,7 @@ local function toTimetable(number, data)
 	local timetable = Timetable(number)
 	timetable:setHeader(data.category, data.name, data.line)
 	-- The times tell where the train stops, which is where it may change its direction (see `MapWaypoint.stops`).
-	local times = TimetableFile.getStationTimes(data, Time.hm(0, 0))
-	for i, station in ipairs(_Utils.asTable(data.stations)) do
-		local entry = {name = station.name, track = station.track, speed = tonumber(station.speed), arrival = times[i].arrival, departure = times[i].departure}
+	for i, entry in ipairs(TimetableFile.getEntries(data, Time.hm(0, 0))) do
 		timetable:setStop(i, entry)
 	end
 	return timetable

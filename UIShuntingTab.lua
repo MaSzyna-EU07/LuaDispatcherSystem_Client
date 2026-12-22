@@ -48,8 +48,6 @@ function UIShuntingTab:new(editor, container)
 	---The ID of the program selected, or `nil` if there is none.
 	---@type string?
 	self.id = nil
-	---The lines of the table shown, joined, to tell whether it has to be built again.
-	self.shownList = nil
 	---The container of the tasks and the label of the problems, once the form has been built.
 	---@type GuiScrollBox?
 	self.taskBox = nil
@@ -81,7 +79,6 @@ function UIShuntingTab:show()
 		local first = _Utils.asTable(self:getFile().shunting)[1]
 		self.id = first and tostring(first.id) or nil
 	end
-	self.shownList = nil
 	self:refreshList()
 	self:buildForm()
 end
@@ -95,19 +92,11 @@ end
 ---Builds the table of the programs again if its lines have changed, with the one selected marked.
 function UIShuntingTab:refreshList()
 	local lines = ShuntingEditor.getLines(self:getFile(), _MapIndex)
-	local texts = {}
+	local items = {}
 	for i, line in ipairs(lines) do
-		texts[i] = line.text .. (line.color and "!" or "")
+		items[i] = {id = line.id, text = line.text, cells = line.cells, color = line.color}
 	end
-	local joined = table.concat(texts, "\n")
-	if joined ~= self.shownList then
-		self.shownList = joined
-		local items = {}
-		for i, line in ipairs(lines) do
-			items[i] = {id = line.id, text = line.text, cells = line.cells, color = line.color}
-		end
-		self.table:setItems(items)
-	end
+	self.table:updateItems(items)
 	self.table.list.selected = self.id
 end
 
@@ -354,15 +343,25 @@ function UIShuntingTab:addProgram()
 	self:buildForm()
 end
 
----Removes the program selected.
+---Removes the program selected, after asking, and selects the next one.
 function UIShuntingTab:removeProgram()
-	if not self.id then
+	local id = self.id
+	if not id then
 		return
 	end
-	ShuntingEditor.removeProgram(self:getFile(), self.id)
-	self.id = nil
-	self.editor:onChanged()
-	self:show()
+	self.editor.ui:showDialog("Usuwanie programu manewrów", {string.format("Usunąć program manewrów %s?", id), "Jego zadania zostaną usunięte razem z nim."}, {
+		{text = "Usuń", action = function()
+			local file = self:getFile()
+			local _, index = ShuntingEditor.findProgram(file, id)
+			ShuntingEditor.removeProgram(file, id)
+			local programs = _Utils.asTable(file.shunting)
+			local next = programs[math.min(index or 1, #programs)]
+			self.id = next and tostring(next.id) or nil
+			self.editor:onChanged()
+			self:show()
+		end},
+		{text = "Anuluj"},
+	})
 end
 
 return UIShuntingTab

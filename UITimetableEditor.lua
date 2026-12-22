@@ -102,8 +102,6 @@ function UITimetableEditor:new(ui)
 	---The labels of the arrival and the departure at each station.
 	---@type {arrival: GuiLabel, departure: GuiLabel}[]
 	self.timeLabels = {}
-	---The lines of the table shown, joined, to tell whether the table has to be built again.
-	self.shownList = nil
 	---The labels of the hint and the problems of the form, and the container of the stations, once the form has been built.
 	---@type GuiLabel?
 	self.hintLabel = nil
@@ -138,7 +136,6 @@ function UITimetableEditor:show()
 	if not self:getTimetable() then
 		self.number = _Utils.tableGetSortedKeys(self:getFile().timetables)[1]
 	end
-	self.shownList = nil
 	self:refreshList()
 	self:buildForm()
 	self:showTab(self.tabName)
@@ -229,20 +226,12 @@ end
 function UITimetableEditor:refreshList()
 	local file = self:getFile()
 	local lines = TimetableEditor.getTimetableLines(file, self.stations, _MapIndex)
-	local texts = {}
-	for i, line in ipairs(lines) do
-		texts[i] = line.text .. (line.color and "!" or "")
-	end
-	local joined = table.concat(texts, "\n")
 	self.countLabel:setText(string.format("Rozkładów: %d, obiegów: %d", #lines, #file.circulations))
-	if joined ~= self.shownList then
-		self.shownList = joined
-		local items = {}
-		for i, line in ipairs(lines) do
-			items[i] = {id = line.timetableID, text = line.text, cells = line.cells, color = line.color}
-		end
-		self.table:setItems(items)
+	local items = {}
+	for i, line in ipairs(lines) do
+		items[i] = {id = line.timetableID, text = line.text, cells = line.cells, color = line.color}
 	end
+	self.table:updateItems(items)
 	self.table.list.selected = self.number
 end
 

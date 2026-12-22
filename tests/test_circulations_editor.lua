@@ -268,7 +268,10 @@ T.test("a circulation is disabled by its checkbox: it stays, in gray, without pr
 	assert(#TimetableEditor.getCirculationProblems(data, data.circulations[1], PLACES) == 0 and tab.problemsLabel.text == "")
 	local line = TimetableEditor.getCirculationLines(data, PLACES)[1]
 	assert(line.color == TimetableEditor.DISABLED_COLOR)
+	-- Also in the table, where it has been red.
+	assert(tab.table.givenItems[1].color == TimetableEditor.DISABLED_COLOR, "the table still shows the color from before")
 	checkbox:onClick()
+	assert(tab.table.givenItems[1].color[1] == 1, "red again")
 	assert(data.circulations[1].disabled == nil and not TimetableFile.encode(data):find("disabled", 1, true))
 	_Project = previous
 end)

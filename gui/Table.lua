@@ -151,6 +151,30 @@ function Table:setItems(items)
 	self.list:setItems(Table.sortItems(items, self.sortColumn, self.sortDescending))
 end
 
+---Returns whether the two given rows are shown the same, and select the same.
+---@param a GuiListItem
+---@param b GuiListItem
+---@return boolean
+local function isSameItem(a, b)
+	local function join(values)
+		return values and table.concat(values, "\t") or nil
+	end
+	return a.id == b.id and a.text == b.text and a.tip == b.tip and a.header == b.header and a.value == b.value
+		and join(a.cells) == join(b.cells) and join(a.color) == join(b.color)
+end
+
+---Sets the rows as `:setItems()`, only if any of them differs from the ones set before, e.g. in its color.
+---@param items GuiListItem[] The rows.
+function Table:updateItems(items)
+	local same = #items == #self.givenItems
+	for i, item in ipairs(items) do
+		same = same and isSameItem(item, self.givenItems[i])
+	end
+	if not same then
+		self:setItems(items)
+	end
+end
+
 ---Sorts the rows by the given column, or the other way if they are already sorted by it.
 ---@param index integer The column.
 function Table:sortBy(index)

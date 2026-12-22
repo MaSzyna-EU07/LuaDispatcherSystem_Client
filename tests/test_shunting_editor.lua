@@ -157,6 +157,21 @@ T.test("the tab edits the program selected: its locomotive, its home track and i
 	assert(#data.shunting[1].tasks == 1 and not tab.form:find("tasks/2/from"))
 	assert(tab.problemsLabel and tab.problemsLabel.text:find("toru", 1, true), "no tracks given yet")
 	assert(tab.table.list.rows:find("MANEWRY"), "the program in the table")
+	-- A program is removed only once the user has confirmed it, and the next one is selected.
+	tab:addProgram()
+	assert(tab.id == "MANEWRY-2" and #data.shunting == 2)
+	tab:select("MANEWRY")
+	local dialogs = {}
+	---@diagnostic disable-next-line: duplicate-set-field
+	ui.showDialog = function(_, title, lines, choices) table.insert(dialogs, {title = title, lines = lines, choices = choices}) end
+	tab:removeProgram()
+	assert(#dialogs == 1 and dialogs[1].title == "Usuwanie programu manewrów" and dialogs[1].lines[1]:find("MANEWRY", 1, true))
+	assert(#data.shunting == 2 and dialogs[1].choices[2].text == "Anuluj" and not dialogs[1].choices[2].action, "not removed before it is confirmed")
+	dialogs[1].choices[1].action()
+	assert(#data.shunting == 1 and tab.id == "MANEWRY-2" and not tab.table.list.rows:find("MANEWRY"))
+	tab:removeProgram()
+	dialogs[2].choices[1].action()
+	assert(data.shunting == nil and tab.id == nil and tab.form:find("empty"), "none left")
 	_Project = previous
 end)
 

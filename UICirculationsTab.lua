@@ -58,8 +58,6 @@ function UICirculationsTab:new(editor, container)
 	---The ID of the circulation selected, or `nil` if there is none.
 	---@type string?
 	self.id = nil
-	---The lines of the table shown, joined, to tell whether it has to be built again.
-	self.shownList = nil
 	---The container of the chain and the label of the problems, once the form has been built.
 	---@type GuiScrollBox?
 	self.chainBox = nil
@@ -87,7 +85,6 @@ function UICirculationsTab:show()
 		local first = self:getFile().circulations[1]
 		self.id = first and tostring(first.id) or nil
 	end
-	self.shownList = nil
 	self:refreshList()
 	self:buildForm()
 end
@@ -101,19 +98,11 @@ end
 ---Builds the table of the circulations again if its lines have changed, with the one selected marked.
 function UICirculationsTab:refreshList()
 	local lines = TimetableEditor.getCirculationLines(self:getFile(), self.editor.places)
-	local texts = {}
+	local items = {}
 	for i, line in ipairs(lines) do
-		texts[i] = line.text .. (line.color and "!" or "")
+		items[i] = {id = line.timetableID, text = line.text, cells = line.cells, color = line.color}
 	end
-	local joined = table.concat(texts, "\n")
-	if joined ~= self.shownList then
-		self.shownList = joined
-		local items = {}
-		for i, line in ipairs(lines) do
-			items[i] = {id = line.timetableID, text = line.text, cells = line.cells, color = line.color}
-		end
-		self.table:setItems(items)
-	end
+	self.table:updateItems(items)
 	self.table.list.selected = self.id
 end
 
