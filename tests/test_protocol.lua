@@ -46,6 +46,19 @@ local V523 = bytes(0x05, 0x17, 0x00, 0xFF)
 local V524 = bytes(0x05, 0x18, 0x00, 0xFF)
 local V525 = bytes(0x05, 0x19, 0x00, 0xFF)
 
+T.test("each message of the protocol is known to the client, and its parameters are read to their end", function()
+	for name, op in pairs(Protocol.Op) do
+		local data = bytes(op)
+		for i, param in ipairs(Protocol.MESSAGES[op]) do
+			data = data .. (param.type == "text" and str("1") or ("\0"):rep(Protocol.SIZES[param.type]))
+		end
+		session(bytes(unpack(Protocol.VERSION)), data)
+		assert(com.readData.step == "function", name)
+		local kind = Protocol.INIT_KINDS[op]
+		assert(not kind or com.ids[kind][1] == "1", name .. " registers no object")
+	end
+end)
+
 T.test("supported versions are read, newer ones are rejected and ignored", function()
 	session(V51)
 	assert(com.readData.step == "function")

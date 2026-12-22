@@ -141,16 +141,12 @@ end
 ---@param entry TimetableEntry The station of the timetable.
 ---@return Tile?
 local function getStartTile(schematic, entry)
-	local station = schematic.index.stations[entry.name]
-	if not station then
-		return nil
-	end
-	local tile = entry.track and station.tracks[entry.track]
+	local tile = schematic.index:getStationTile(entry.name, entry.track)
 	if tile then
 		return tile
 	end
-	local names = _Utils.tableGetSortedKeys(station.tracks)
-	return names[1] and station.tracks[names[1]]
+	local first = schematic.index:getStationTracks(entry.name)[1]
+	return first and first.tile
 end
 
 ---Returns what is wrong with the way of the given timetable through the map, as the server finds it (see `TrainWays.getMapPath()`): from the track
