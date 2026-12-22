@@ -338,12 +338,6 @@ function Schematic:isSingleSelecting()
 	return self.selectedTiles:size() == 1
 end
 
----Returns whether two or more tiles are selected.
----@return boolean
-function Schematic:isMultiSelecting()
-	return self.selectedTiles:size() >= 2
-end
-
 ---Selects a tile at provided coordinates, if it is not selected yet.
 ---@param x integer X coordinate of the tile.
 ---@param y integer Y coordinate of the tile.

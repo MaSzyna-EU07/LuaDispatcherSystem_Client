@@ -141,7 +141,7 @@ function LineQueueView.getBlockadeText(blockade)
 end
 
 ---The columns of the window of the lines, see `LineQueueView.getWindowLines()`.
----@type UITrainListColumn[]
+---@type GuiTableColumn[]
 LineQueueView.COLUMNS = {
 	{title = "Pociąg", width = 7},
 	{title = "Kat.", width = 3},

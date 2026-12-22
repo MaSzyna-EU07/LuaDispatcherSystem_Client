@@ -234,7 +234,7 @@ function TrainStatusView.getStatusText(timetableID, schematic, status)
 end
 
 ---The columns of the window of the trains, see `TrainStatusView.getWindowLines()`.
----@type UITrainListColumn[]
+---@type GuiTableColumn[]
 TrainStatusView.COLUMNS = {
 	{title = "Pociąg", width = 7},
 	{title = "Kat.", width = 3},

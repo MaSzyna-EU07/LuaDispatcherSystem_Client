@@ -11,7 +11,7 @@ local Message = require("lua.core.Message")
 local TimetableEditor = {}
 
 ---The columns of the list of the timetables.
----@type UITrainListColumn[]
+---@type GuiTableColumn[]
 TimetableEditor.TIMETABLE_COLUMNS = {
 	{title = "Numer", width = 7},
 	{title = "Kat.", width = 3},
@@ -616,7 +616,7 @@ function TimetableEditor.setPart(circulation, part)
 end
 
 ---The columns of the list of the circulations.
----@type UITrainListColumn[]
+---@type GuiTableColumn[]
 TimetableEditor.CIRCULATION_COLUMNS = {
 	{title = "ID", width = 6},
 	{title = "Początek", width = 8},
@@ -636,13 +636,13 @@ TimetableEditor.CHAIN_COLUMNS = {
 	{title = ""},
 }
 
----The columns of the list of the trainsets of no circulation.
----@type UITrainListColumn[]
+---The columns of the list of the trainsets of no circulation, which stays in the order of the file.
+---@type GuiTableColumn[]
 TimetableEditor.TRAINSET_COLUMNS = {
-	{title = "Nr", width = 2},
-	{title = "Skład", width = 12},
-	{title = "Odwr.", width = 3},
-	{title = "Tekst"},
+	{title = "Nr", width = 2, sortable = false},
+	{title = "Skład", width = 12, sortable = false},
+	{title = "Odwr.", width = 3, sortable = false},
+	{title = "Tekst", sortable = false},
 }
 
 ---Returns the tracks and the ends of the scenery letting the trains in of the given project, where a circulation may start:
@@ -747,21 +747,29 @@ function TimetableEditor.normalizeTrainset(text)
 	return joined
 end
 
----Returns what is wrong with the given circulation: its problems in the file (see `TimetableFile.check()`), with the stations of the tracks
----of the map indexed in `_MapIndex` (e.g. where a group of cars starting on a track joins its train on the way), and, if the places of the project
+---Returns what is wrong with the given file (see `TimetableFile.check()`), with the stations of the tracks of the map indexed in `_MapIndex`,
+---e.g. where a group of cars starting on a track joins its train on the way.
+---@param file table The data of the file.
+---@return Message[]
+function TimetableEditor.checkFile(file)
+	local getStation = _MapIndex and function(trackID) return _MapIndex:getStationForTrack(trackID) end or nil
+	return TimetableFile.check(file, {getStationForTrack = getStation})
+end
+
+---Returns what is wrong with the given circulation: its problems in the file (see `checkFile()`), and, if the places of the project
 ---are known, whether its track or its end of the scenery is in the project.
 ---@param file table The data of the file.
 ---@param circulation table The circulation.
 ---@param places {tracks: table<string, true>, sceneryEnds: table<string, true>}? The places of the project, see `getProjectPlaces()`.
+---@param found Message[]? The problems of the file, see `checkFile()`, if they have been found already, e.g. for all its circulations.
 ---@return Message[]
-function TimetableEditor.getCirculationProblems(file, circulation, places)
+function TimetableEditor.getCirculationProblems(file, circulation, places, found)
 	local id = tostring(circulation.id)
 	local problems = {}
 	if TimetableFile.isDisabled(circulation) then
 		return problems
 	end
-	local getStation = _MapIndex and function(trackID) return _MapIndex:getStationForTrack(trackID) end or nil
-	for i, problem in ipairs(TimetableFile.check(file, {getStationForTrack = getStation})) do
+	for i, problem in ipairs(found or TimetableEditor.checkFile(file)) do
 		if problem.key == "circulations.problem" and problem.values.circulation == id then
 			table.insert(problems, problem)
 		end
@@ -795,6 +803,7 @@ end
 ---@return UITrainListLine[]
 function TimetableEditor.getCirculationLines(file, places)
 	local lines = {}
+	local found = TimetableEditor.checkFile(file)
 	for i, circulation in ipairs(file.circulations) do
 		local id = tostring(circulation.id)
 		local kind, place = TimetableEditor.getStart(circulation)
@@ -802,7 +811,7 @@ function TimetableEditor.getCirculationLines(file, places)
 		local start = _Utils.asTable(circulation.start)
 		local part = TimetableFile.getPart(circulation)
 		local cells = {part and (id .. " " .. TimetableEditor.PART_NAMES[part]) or id, place, table.concat(numbers, " → "), TimetableEditor.describeCirculationTrainset(file, circulation)}
-		local problem = #TimetableEditor.getCirculationProblems(file, circulation, places) > 0
+		local problem = #TimetableEditor.getCirculationProblems(file, circulation, places, found) > 0
 		local given = {}
 		for j, cell in ipairs(cells) do
 			if cell ~= "" then

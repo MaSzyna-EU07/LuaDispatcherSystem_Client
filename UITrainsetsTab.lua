@@ -23,14 +23,10 @@ function UITrainsetsTab:new(editor, container)
 	local remove = container:add(Widgets.Button({left = 8, top = 0, width = 4, height = 1}, "Usuń", function() self:remove() end), "remove")
 	remove.tip = "Usuń zaznaczony skład."
 	container:add(Widgets.Label({left = 13, top = 0, right = 0, height = 1}, "Składy spoza obiegów, stawiane na torach na początku sesji, np. lokomotywa manewrowa."))
-	local columns = {}
-	for i, column in ipairs(TimetableEditor.TRAINSET_COLUMNS) do
-		columns[i] = {title = column.title, width = column.width, sortable = false}
-	end
 	-- The header of the trainset selected.
 	self.headerRow = container:add(Element({left = 0, top = 1, right = 0, height = 1}), "header")
 	self.headerRow.transparent, self.headerRow.childMargin = true, 0
-	self.table = container:add(Table({left = 0, top = 2, right = 0, bottom = 0}, columns, function() self:buildHeader() end), "list")
+	self.table = container:add(Table({left = 0, top = 2, right = 0, bottom = 0}, TimetableEditor.TRAINSET_COLUMNS, function() self:buildHeader() end), "list")
 end
 
 ---Returns the index of the trainset selected, if any.

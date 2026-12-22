@@ -53,7 +53,7 @@ local WAITS_FOR_TRAIN = {
 }
 
 ---The columns of the table of the programs.
----@type UITrainListColumn[]
+---@type GuiTableColumn[]
 ShuntingProgramView.PROGRAM_COLUMNS = {
 	{title = "Program", width = 8},
 	{title = "Lokomotywa", width = 7},
@@ -64,7 +64,7 @@ ShuntingProgramView.PROGRAM_COLUMNS = {
 }
 
 ---The columns of the table of the tasks of the program selected.
----@type UITrainListColumn[]
+---@type GuiTableColumn[]
 ShuntingProgramView.TASK_COLUMNS = {
 	{title = "Nr", width = 2},
 	{title = "Start", width = 12},

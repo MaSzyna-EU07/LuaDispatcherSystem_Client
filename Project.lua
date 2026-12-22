@@ -362,12 +362,6 @@ function Project:markUnsaved()
 	_UI.topPane:update()
 end
 
----Returns whether this project is synchronized with the server.
----@return boolean
-function Project:isSynced()
-	return self.synced
-end
-
 ---Exports this project if it is currently not synchronized with the server, and indexes it again then (see `:index()`), and its timetables
 ---if they have changed (see `:exportTimetables()`).
 function Project:sync()

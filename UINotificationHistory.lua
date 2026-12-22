@@ -1,8 +1,7 @@
-local Class = require("lua.core.class")
 local NotificationColor = require("lua.core.Enums.NotificationColor")
 local NotificationHistory = require("NotificationHistory")
+local UITableWindow = require("UITableWindow")
 local UITrainList = require("UITrainList")
-local Window = require("gui.Window")
 local Table = require("gui.Table")
 local Checkbox = require("gui.Checkbox")
 local TextInput = require("gui.TextInput")
@@ -11,14 +10,10 @@ local Widgets = require("gui.Widgets")
 ---The window of the history of the notifications of the server (see `NotificationHistory`), on `GuiTable`: the newest ones on top,
 ---in the color of their kind, filtered by their kinds and a piece of their text. A double click on a notification, or Enter, shows
 ---the schematic where the train it names stands (see `NotificationHistory.findTrain()`).
----@class UINotificationHistory : Class
+---@class UINotificationHistory : UITableWindow
 ---@overload fun(ui: UI): UINotificationHistory
-local UINotificationHistory = Class:derive("UINotificationHistory")
+local UINotificationHistory = UITableWindow:derive("UINotificationHistory")
 
----How often the window is refreshed while it is shown, in seconds.
-local REFRESH_TIME = 1
----The size of the window, in tiles.
-local WIDTH, HEIGHT = 64, 30
 ---The colors of the text of the kinds, lighter than the ones of the notifications, which are their backgrounds, so that they can be read
 ---on the background of the window.
 ---@type table<NotificationColor, number[]>
@@ -34,9 +29,7 @@ local DEFAULT_KINDS = {errors = true, warnings = true, info = true, gray = false
 ---Constructs the window, hidden, in the layer of the windows of the tree of the interface of the given UI.
 ---@param ui UI UI which owns this window.
 function UINotificationHistory:new(ui)
-	self.ui = ui
-	self.window = ui.root.windows:add(Window("Historia powiadomień", WIDTH, HEIGHT), "notifications")
-	self.window.visible = false
+	UITableWindow.new(self, ui, "notifications", "Historia powiadomień")
 	local content = self.window.content
 	---@type NotificationHistoryFilter
 	self.filter = {kinds = {}, query = ""}
@@ -59,31 +52,12 @@ function UINotificationHistory:new(ui)
 	---The version of the history shown, see `NotificationHistory.version`.
 	---@type integer?
 	self.shownVersion = nil
-	---The time since the table has been refreshed last, in seconds.
-	self.time = 0
 end
 
 ---Returns the history shown: the one of the session read.
 ---@return NotificationHistory?
 function UINotificationHistory.getHistory()
 	return _Com and _Com.notificationHistory
-end
-
----Shows this window on top, with the notifications as they are now.
-function UINotificationHistory:show()
-	self.window:show()
-	self:refresh(true)
-end
-
----Hides this window.
-function UINotificationHistory:hide()
-	self.window:hide()
-end
-
----Returns whether this window is shown.
----@return boolean
-function UINotificationHistory:isShown()
-	return self.window.visible
 end
 
 ---Returns the rows of the table of the given entries: the time and the text, with the number of the times it has come, if more than once.
@@ -139,19 +113,6 @@ function UINotificationHistory:goToTrain(item)
 	end
 	if UITrainList.showTrain(train) then
 		self:hide()
-	end
-end
-
----Refreshes the table every `REFRESH_TIME` seconds while the window is shown.
----@param dt number Time delta in seconds.
-function UINotificationHistory:update(dt)
-	if not self:isShown() then
-		return
-	end
-	self.time = self.time + dt
-	if self.time >= REFRESH_TIME then
-		self.time = 0
-		self:refresh()
 	end
 end
 

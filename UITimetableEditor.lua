@@ -2,6 +2,7 @@ local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local TimetableEditor = require("TimetableEditor")
 local TimetableFile = require("lua.core.TimetableFile")
+local EditorForm = require("EditorForm")
 local Element = require("gui.Element")
 local Widgets = require("gui.Widgets")
 local Window = require("gui.Window")
@@ -44,8 +45,6 @@ local HEADER_FIELDS = {
 	{label = "Linia", x = 22, labelWidth = 3, width = 4, field = "line"},
 	{label = "Nazwa", x = 29, labelWidth = 3, width = 11, field = "name"},
 }
----The color of the problems.
-local PROBLEM_COLOR = {1, 0.4, 0.4}
 
 ---Constructs the window, hidden, in the layer of the windows of the tree of the interface of the given UI.
 ---@param ui UI UI which owns this window.
@@ -79,11 +78,7 @@ function UITimetableEditor:new(ui)
 	remove.tip = "Usuń zaznaczony rozkład, także z jego obiegu."
 	local circulation = tab:add(Widgets.Button({left = 12, top = 0, width = 6, height = 1}, "Utwórz obieg", function() self:createCirculation() end), "circulation")
 	circulation.tip = "Utwórz obieg z zaznaczonego rozkładu i przejdź do niego."
-	local columns = {}
-	for i, column in ipairs(TimetableEditor.TIMETABLE_COLUMNS) do
-		columns[i] = {title = column.title, width = column.width}
-	end
-	self.table = tab:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end,
+	self.table = tab:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, TimetableEditor.TIMETABLE_COLUMNS, function(item) self:select(item and item.id) end,
 		function(item) self:showCirculationOf(item.id) end), "list")
 	self.form = tab:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
 	self.form.transparent = true
@@ -290,7 +285,7 @@ function UITimetableEditor:buildForm(focusStation)
 	fill.tip = "Dodaj stacje z mapy, przez które pociąg przejeżdża między stacjami rozkładu, a których rozkład nie ma.\nCzas jazdy i kilometr dzielone są według odległości na mapie, stacje są bez postoju."
 	self.hintLabel = self.form:add(Widgets.Label({left = 0, top = HINT_Y, width = FORM_WIDTH, height = 1}), "hint")
 	self.problemsLabel = self.form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, width = FORM_WIDTH, bottom = 0}), "problems")
-	self.problemsLabel.color = PROBLEM_COLOR
+	self.problemsLabel.color = EditorForm.PROBLEM_COLOR
 	self:refreshDerived()
 	local root = self.ui.root
 	local field = focusStation and self.stationBox and self.stationBox:find(string.format("%d/name", focusStation))
@@ -303,22 +298,9 @@ end
 ---the times found and the buttons which add a station after it, move it and remove it.
 ---@param data table The timetable data.
 function UITimetableEditor:buildStations(data)
-	-- The titles touch one another, each on its own part of the header, the last one to the right end.
-	local titles = self.form:add(Element({left = 0, top = TITLES_Y, width = FORM_WIDTH, height = 1}), "titles")
-	titles.childMargin = 0
-	titles.transparent = true
-	local x = 0
-	local columnX = {}
-	for i, column in ipairs(TimetableEditor.STATION_COLUMNS) do
-		columnX[i] = x
-		local last = i == #TimetableEditor.STATION_COLUMNS
-		local panel = titles:add(Widgets.Panel(last and {left = x, top = 0, bottom = 0, right = 0} or {left = x, top = 0, bottom = 0, width = column.width}, "header"))
-		local label = panel:add(Widgets.Label({}, column.title))
-		label.ownTip = column.tip
-		x = x + column.width
-	end
-	local buttonsX = x
-	local box = self.form:add(ScrollBox({left = 0, top = STATIONS_Y, width = FORM_WIDTH, height = STATIONS_HEIGHT}), "stations")
+	-- The last title goes on over the buttons of the rows.
+	local columnX = EditorForm.addTitles(self.form, TITLES_Y, TimetableEditor.STATION_COLUMNS, true)
+	local box = self.form:add(ScrollBox({left = 0, top = STATIONS_Y, right = 0, height = STATIONS_HEIGHT}), "stations")
 	-- The rows touch one another, and their fields stand apart within them, as the other elements of the window do.
 	box.childMargin = 0
 	self.stationBox = box
@@ -347,23 +329,12 @@ function UITimetableEditor:buildStations(data)
 				self.timeLabels[i][column.title == "Przyj." and "arrival" or "departure"] = label
 			end
 		end
-		-- Their icons, or the characters without them.
-		local buttons = {
-			{"add", "+", "Dodaj stację po tej.", function() TimetableEditor.addStation(data, i) return i + 1 end},
-			{"move_up", "^", "Przesuń stację w górę.", function() return TimetableEditor.moveStation(data, i, -1) and 0 end},
-			{"move_down", "v", "Przesuń stację w dół.", function() return TimetableEditor.moveStation(data, i, 1) and 0 end},
-			{"remove", "x", "Usuń stację.", function() TimetableEditor.removeStation(data, i) return 0 end},
-		}
-		for j, button in ipairs(buttons) do
-			local element = row:add(Widgets.Button({left = buttonsX + j - 1, top = 0, width = 1, bottom = 0}, "", function()
-				local changed = button[4]()
-				if changed then
-					self:onStationsChanged(changed > 0 and changed or nil)
-				end
-			end, button[1]), "b" .. j)
-			element.fallbackText = button[2]
-			element.tip = button[3]
-		end
+		EditorForm.addRowButtons(row, columnX[#TimetableEditor.STATION_COLUMNS + 1], {
+			{icon = "add", text = "+", tip = "Dodaj stację po tej.", action = function() TimetableEditor.addStation(data, i) return i + 1 end},
+			{icon = "move_up", text = "^", tip = "Przesuń stację w górę.", action = function() return TimetableEditor.moveStation(data, i, -1) and 0 end},
+			{icon = "move_down", text = "v", tip = "Przesuń stację w dół.", action = function() return TimetableEditor.moveStation(data, i, 1) and 0 end},
+			{icon = "remove", text = "x", tip = "Usuń stację.", action = function() TimetableEditor.removeStation(data, i) return 0 end},
+		}, function(changed) self:onStationsChanged(changed > 0 and changed or nil) end)
 	end
 end
 
@@ -446,12 +417,8 @@ end
 function UITimetableEditor:renameTimetable(text)
 	local number = assert(self.number)
 	local problem = TimetableEditor.renameTimetable(self:getFile(), number, text)
-	local input = self.form:find("h_number") --[[@as GuiTextInput?]]
 	if problem then
-		_Notifications:post(problem, NotificationColor.RED)
-		if input then
-			input:setText(number)
-		end
+		EditorForm.refuse(self.form, "h_number", number, problem)
 		return
 	end
 	self.number = _Utils.strTrim(text)

@@ -288,21 +288,30 @@ function ShuntingEditor.getShuntingTracks(mapIndex)
 	return tracks
 end
 
----Returns what is wrong with the given program (see `TimetableFile.checkShunting()`), with the trains of its tasks among the timetables of the file,
----and with the tracks checked on the map, and the trains stopping at the station of the home track, if its index is given.
+---Returns what is wrong with the programs of the given file (see `TimetableFile.checkShunting()`), with the trains of their tasks among the timetables
+---of the file, and with the tracks checked on the map, and the trains stopping at the station of the home track, if its index is given.
 ---@param file table The data of the file.
----@param program table The program.
 ---@param mapIndex MapIndex? The index of the map.
 ---@return Message[]
-function ShuntingEditor.getProblems(file, program, mapIndex)
+function ShuntingEditor.checkFile(file, mapIndex)
 	local problems = {}
 	local getSchematic = mapIndex and function(trackID) return mapIndex:getShuntingSchematicForTrack(trackID) end or nil
 	local getStation = mapIndex and function(trackID) return mapIndex:getStationForTrack(trackID) end or nil
 	local timetables = type(file.timetables) == "table" and file.timetables or {}
 	TimetableFile.checkShunting(_Utils.asTable(file.shunting), getSchematic, problems, timetables, getStation)
+	return problems
+end
+
+---Returns what is wrong with the given program, see `checkFile()`.
+---@param file table The data of the file.
+---@param program table The program.
+---@param mapIndex MapIndex? The index of the map.
+---@param found Message[]? The problems of all the programs of the file, if they have been found already.
+---@return Message[]
+function ShuntingEditor.getProblems(file, program, mapIndex, found)
 	local id = tostring(program.id)
 	local own = {}
-	for i, problem in ipairs(problems) do
+	for i, problem in ipairs(found or ShuntingEditor.checkFile(file, mapIndex)) do
 		if problem.values.program == id then
 			table.insert(own, problem)
 		end
@@ -342,10 +351,11 @@ end
 ---@return {text: string, cells: string[], id: string, color: number[]?}[]
 function ShuntingEditor.getLines(file, mapIndex)
 	local lines = {}
+	local found = ShuntingEditor.checkFile(file, mapIndex)
 	for i, program in ipairs(_Utils.asTable(file.shunting)) do
 		local id = tostring(program.id)
 		local cells = {id, tostring(program.locomotive or ""), tostring(program.home or ""), tostring(#_Utils.asTable(program.tasks))}
-		local problem = #ShuntingEditor.getProblems(file, program, mapIndex) > 0
+		local problem = #ShuntingEditor.getProblems(file, program, mapIndex, found) > 0
 		table.insert(lines, {text = table.concat(cells, " | "), cells = cells, id = id, color = problem and {1, 0.4, 0.4} or nil})
 	end
 	return lines

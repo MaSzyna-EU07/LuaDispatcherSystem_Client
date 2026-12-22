@@ -1,6 +1,7 @@
 local Class = require("lua.core.class")
 local ShuntingEditor = require("ShuntingEditor")
 local TimetableEditor = require("TimetableEditor")
+local EditorForm = require("EditorForm")
 local Element = require("gui.Element")
 local Widgets = require("gui.Widgets")
 local Table = require("gui.Table")
@@ -23,8 +24,7 @@ local UIShuntingTab = Class:derive("UIShuntingTab")
 local LIST_WIDTH = 28
 ---The rows of the form: the ID and the locomotive, the home track, the titles of the tasks, their first row, the button adding one, and the problems.
 local ID_Y, HOME_Y, TITLES_Y, TASKS_Y, ADD_Y, PROBLEMS_Y = 0, 1, 3, 4, 29, 30
----The color of the problems, and of the hint about the lengths of the tracks.
-local PROBLEM_COLOR = {1, 0.4, 0.4}
+---The color of the hint about the lengths of the tracks.
 local HINT_COLOR = {0.6, 0.6, 0.6}
 
 ---Creates the tab in the given container.
@@ -38,11 +38,7 @@ function UIShuntingTab:new(editor, container)
 	local remove = container:add(Widgets.Button({left = 4, top = 0, width = 4, height = 1}, "Usuń", function() self:removeProgram() end), "remove")
 	remove.tip = "Usuń zaznaczony program manewrów."
 	container:add(Widgets.Label({left = 9, top = 0, width = LIST_WIDTH - 9, height = 1}, "Lokomotywa przestawia wagony."))
-	local columns = {}
-	for i, column in ipairs(ShuntingEditor.PROGRAM_COLUMNS) do
-		columns[i] = {title = column.title, width = column.width}
-	end
-	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end), "list")
+	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, ShuntingEditor.PROGRAM_COLUMNS, function(item) self:select(item and item.id) end), "list")
 	self.form = container:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
 	self.form.transparent = true
 	---The ID of the program selected, or `nil` if there is none.
@@ -165,18 +161,7 @@ function UIShuntingTab:buildForm()
 	end, function() return ShuntingEditor.getShuntingTracks(_MapIndex) end)
 	home.tip = "Tor, na którym lokomotywa czeka i na który wraca po każdym zadaniu.\nProgram zaczyna się, gdy lokomotywa na nim stoi."
 	-- The tasks: the titles, and the rows.
-	local titles = form:add(Element({left = 0, top = TITLES_Y, right = 0, height = 1}), "titles")
-	titles.childMargin, titles.transparent = 0, true
-	local x = 0
-	self.columnX = {}
-	for i, column in ipairs(ShuntingEditor.TASK_COLUMNS) do
-		self.columnX[i] = x
-		local title = titles:add(Widgets.Panel({left = x, top = 0, bottom = 0, width = column.width}, "header"))
-		title:add(Widgets.Label({}, column.title))
-		title.tip = column.tip
-		x = x + column.width
-	end
-	self.columnX[#ShuntingEditor.TASK_COLUMNS + 1] = x
+	self.columnX = EditorForm.addTitles(form, TITLES_Y, ShuntingEditor.TASK_COLUMNS)
 	self.taskBox = form:add(ScrollBox({left = 0, top = TASKS_Y, right = 0, height = ADD_Y - TASKS_Y}), "tasks")
 	self.taskBox.childMargin = 0
 	local add = form:add(Widgets.Button({left = 0, top = ADD_Y, width = 6, height = 1}, "Dodaj zadanie", function()
@@ -186,7 +171,7 @@ function UIShuntingTab:buildForm()
 	end), "addTask")
 	add.tip = "Dodaj nowe zadanie na koniec listy."
 	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 2}), "problems")
-	self.problemsLabel.color = PROBLEM_COLOR
+	self.problemsLabel.color = EditorForm.PROBLEM_COLOR
 	self.hintLabel = form:add(Widgets.Label({left = 0, bottom = 0, right = 0, height = 2}), "lengthHint")
 	self.hintLabel.color = HINT_COLOR
 	self:buildTasks()
@@ -265,20 +250,14 @@ function UIShuntingTab:buildTasks()
 			self.editor:onChanged()
 		end), "pieces")
 		pieces.tip = columns[8].tip
-		local buttons = {
-			{"move_up", "^", "Przesuń zadanie w górę.", function() return ShuntingEditor.moveTask(program, i, -1) end},
-			{"move_down", "v", "Przesuń zadanie w dół.", function() return ShuntingEditor.moveTask(program, i, 1) end},
-			{"remove", "x", "Usuń zadanie.", function() table.remove(program.tasks, i) return true end},
-		}
-		for j, definition in ipairs(buttons) do
-			local button = row:add(Widgets.Button({left = x[#columns + 1] + j - 1, top = 0, width = 1, height = 1}, "", function()
-				if definition[4]() then
-					self:buildTasks()
-					self.editor:onChanged()
-				end
-			end, definition[1]), "b" .. j)
-			button.fallbackText, button.tip = definition[2], definition[3]
-		end
+		EditorForm.addRowButtons(row, x[#columns + 1], {
+			{icon = "move_up", text = "^", tip = "Przesuń zadanie w górę.", action = function() return ShuntingEditor.moveTask(program, i, -1) end},
+			{icon = "move_down", text = "v", tip = "Przesuń zadanie w dół.", action = function() return ShuntingEditor.moveTask(program, i, 1) end},
+			{icon = "remove", text = "x", tip = "Usuń zadanie.", action = function() table.remove(program.tasks, i) return true end},
+		}, function()
+			self:buildTasks()
+			self.editor:onChanged()
+		end)
 		if tied then
 			self:buildTrainLine(row, task)
 		end
@@ -324,11 +303,7 @@ function UIShuntingTab:rename(text)
 	local id = assert(self.id)
 	local problem = ShuntingEditor.renameProgram(self:getFile(), id, text)
 	if problem then
-		_Notifications:post(problem, NotificationColor.RED)
-		local field = self.form:find("id") --[[@as GuiTextInput?]]
-		if field then
-			field:setText(id)
-		end
+		EditorForm.refuse(self.form, "id", id, problem)
 		return
 	end
 	self.id = _Utils.strTrim(text)

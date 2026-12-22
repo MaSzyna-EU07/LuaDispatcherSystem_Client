@@ -2,6 +2,7 @@ local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local TimetableFile = require("lua.core.TimetableFile")
 local TimetableEditor = require("TimetableEditor")
+local EditorForm = require("EditorForm")
 local Element = require("gui.Element")
 local Widgets = require("gui.Widgets")
 local Table = require("gui.Table")
@@ -21,8 +22,6 @@ local UICirculationsTab = Class:derive("UICirculationsTab")
 local LIST_WIDTH = 28
 ---The rows of the form: the ID, the start, the trainset, the titles of the chain, its first row, the field to add a timetable, and the problems.
 local ID_Y, START_Y, TRAINSET_Y, TITLES_Y, CHAIN_Y, ADD_Y, PROBLEMS_Y = 0, 1, 2, 4, 5, 29, 30
----The color of a timetable of the chain with a problem, and of the problems.
-local PROBLEM_COLOR = {1, 0.4, 0.4}
 
 ---Returns the text of the label of the given trainset of a circulation: its short description (see `TimetableEditor.describeTrainset()`),
 ---`?` for a trainset without vehicles, or `—` for none.
@@ -48,11 +47,7 @@ function UICirculationsTab:new(editor, container)
 	remove.tip = "Usuń zaznaczony obieg. Jego rozkłady zostają."
 	local import = container:add(Widgets.Button({left = 8, top = 0, width = 8, height = 1}, "Importuj ze schowka", function() self:importCommands() end), "import")
 	import.tip = "Dodaj rozkłady, obiegi i składy z bloku poleceń w schowku (`st`, `ttd`, `spe`),\nkażdy rozkład w obiegu ze składem podanym tuż przed nim."
-	local columns = {}
-	for i, column in ipairs(TimetableEditor.CIRCULATION_COLUMNS) do
-		columns[i] = {title = column.title, width = column.width}
-	end
-	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, columns, function(item) self:select(item and item.id) end), "list")
+	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, TimetableEditor.CIRCULATION_COLUMNS, function(item) self:select(item and item.id) end), "list")
 	self.form = container:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
 	self.form.transparent = true
 	---The ID of the circulation selected, or `nil` if there is none.
@@ -223,18 +218,7 @@ function UICirculationsTab:buildForm()
 	paste.tip = "Wstaw skład ze schowka: tekst od `trainset` do `endtrainset`.\nMożesz także bezpośrednio skopiować pociąg w starterze."
 	form:add(Widgets.Button({left = 36, top = TRAINSET_Y, width = 4, height = 1}, "Usuń", function() self:setTrainset(nil) end), "removeTrainset")
 	-- The chain: the titles, each on its own part of the header, and the rows.
-	local titles = form:add(Element({left = 0, top = TITLES_Y, right = 0, height = 1}), "titles")
-	titles.childMargin, titles.transparent = 0, true
-	local x = 0
-	self.columnX = {}
-	for i, column in ipairs(TimetableEditor.CHAIN_COLUMNS) do
-		self.columnX[i] = x
-		local layout = column.width and {left = x, top = 0, bottom = 0, width = column.width} or {left = x, top = 0, bottom = 0, right = 0}
-		local title = titles:add(Widgets.Panel(layout, "header"))
-		title:add(Widgets.Label({}, column.title))
-		title.tip = column.tip
-		x = x + (column.width or 0)
-	end
+	self.columnX = EditorForm.addTitles(form, TITLES_Y, TimetableEditor.CHAIN_COLUMNS)
 	self.chainBox = form:add(ScrollBox({left = 0, top = CHAIN_Y, right = 0, height = ADD_Y - CHAIN_Y}), "chain")
 	self.chainBox.childMargin = 0
 	-- A timetable added at the end of the chain, with the timetables in no circulation suggested.
@@ -260,7 +244,7 @@ function UICirculationsTab:buildForm()
 	minutes.tip = "Postój przed rozkładem powrotnym, w minutach."
 	form:add(Widgets.Label({left = 31, top = ADD_Y, width = 3, height = 1}, "min"))
 	self.problemsLabel = form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 0}), "problems")
-	self.problemsLabel.color = PROBLEM_COLOR
+	self.problemsLabel.color = EditorForm.PROBLEM_COLOR
 	self:refreshChain()
 end
 
@@ -283,21 +267,13 @@ function UICirculationsTab:refreshChain()
 		local cells = {row.number, row.line, row.name, row.route, row.start, row.arrival, row.layover}
 		for j, cell in ipairs(cells) do
 			local label = panel:add(Widgets.Label({left = self.columnX[j], top = 0, bottom = 0, width = TimetableEditor.CHAIN_COLUMNS[j].width}, cell))
-			label.color = row.problem and PROBLEM_COLOR or nil
+			label.color = row.problem and EditorForm.PROBLEM_COLOR or nil
 		end
-		local buttons = {
-			{"move_up", "^", "Przesuń rozkład w górę.", function() return TimetableEditor.moveInChain(circulation, i, -1) end},
-			{"move_down", "v", "Przesuń rozkład w dół.", function() return TimetableEditor.moveInChain(circulation, i, 1) end},
-			{"remove", "x", "Usuń rozkład z obiegu. Sam rozkład zostaje.", function() table.remove(circulation.timetables, i) return true end},
-		}
-		for j, definition in ipairs(buttons) do
-			local button = panel:add(Widgets.Button({left = self.columnX[#cells + 1] + j - 1, top = 0, width = 1, bottom = 0}, "", function()
-				if definition[4]() then
-					self.editor:onChanged()
-				end
-			end, definition[1]), "b" .. j)
-			button.fallbackText, button.tip = definition[2], definition[3]
-		end
+		EditorForm.addRowButtons(panel, self.columnX[#cells + 1], {
+			{icon = "move_up", text = "^", tip = "Przesuń rozkład w górę.", action = function() return TimetableEditor.moveInChain(circulation, i, -1) end},
+			{icon = "move_down", text = "v", tip = "Przesuń rozkład w dół.", action = function() return TimetableEditor.moveInChain(circulation, i, 1) end},
+			{icon = "remove", text = "x", tip = "Usuń rozkład z obiegu. Sam rozkład zostaje.", action = function() table.remove(circulation.timetables, i) return true end},
+		}, function() self.editor:onChanged() end)
 	end
 	box.scroll = scroll
 	local texts = {}
@@ -313,11 +289,7 @@ function UICirculationsTab:rename(text)
 	local id = assert(self.id)
 	local problem = TimetableEditor.renameCirculation(self:getFile(), id, text)
 	if problem then
-		_Notifications:post(problem, NotificationColor.RED)
-		local field = self.form:find("id") --[[@as GuiTextInput?]]
-		if field then
-			field:setText(id)
-		end
+		EditorForm.refuse(self.form, "id", id, problem)
 		return
 	end
 	self.id = _Utils.strTrim(text)
