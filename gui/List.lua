@@ -98,9 +98,11 @@ function List.getFullText(item)
 		return item.text
 	end
 	local given = {}
-	for i, cell in ipairs(item.cells or {}) do
-		if cell ~= "" then
-			table.insert(given, cell)
+	if item.cells then
+		for i, cell in ipairs(item.cells) do
+			if cell ~= "" then
+				table.insert(given, cell)
+			end
 		end
 	end
 	return table.concat(given, " | ")

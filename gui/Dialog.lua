@@ -55,8 +55,10 @@ function Dialog:show(title, lines, choices)
 		label:setText(lines[i] or "")
 	end
 	self.choices = {}
-	for i, place in ipairs(Dialog.PLACES[#choices] or {}) do
-		self.choices[place] = choices[i]
+	if Dialog.PLACES[#choices] then
+		for i, place in ipairs(Dialog.PLACES[#choices]) do
+			self.choices[place] = choices[i]
+		end
 	end
 	for i, button in ipairs(self.buttons) do
 		button.visible = self.choices[i] ~= nil

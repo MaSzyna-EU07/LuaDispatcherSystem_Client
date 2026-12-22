@@ -39,17 +39,19 @@ end
 function LineQueueView.findTrain(timetableID)
 	local trackIDs, driverTrackID = LineQueueView.getTrainTracks(timetableID)
 	local found, foundSchematic, foundRank = nil, nil, math.huge
-	for i, schematic in ipairs(_Project and _Project:getSchematics() or {}) do
-		schematic:forEachTile(function(tile)
-			local trackID = tile.trackID and _Utils.deviceKey(tile.trackID)
-			if trackID and trackIDs[trackID] then
-				-- The station track with the driver first, then any station track, then the track with the driver, then any track.
-				local rank = (tile.stationName and 0 or 2) + (trackID == driverTrackID and 0 or 1)
-				if rank < foundRank then
-					found, foundSchematic, foundRank = tile, schematic, rank
+	if _Project then
+		for i, schematic in ipairs(_Project:getSchematics()) do
+			schematic:forEachTile(function(tile)
+				local trackID = tile.trackID and _Utils.deviceKey(tile.trackID)
+				if trackID and trackIDs[trackID] then
+					-- The station track with the driver first, then any station track, then the track with the driver, then any track.
+					local rank = (tile.stationName and 0 or 2) + (trackID == driverTrackID and 0 or 1)
+					if rank < foundRank then
+						found, foundSchematic, foundRank = tile, schematic, rank
+					end
 				end
-			end
-		end)
+			end)
+		end
 	end
 	return found, foundSchematic
 end
@@ -60,8 +62,11 @@ end
 ---@return table<string, true>, string?
 function LineQueueView.getTrainTracks(timetableID)
 	local consist = {}
-	for i, vehicle in ipairs(_Obj.trainConsists[timetableID] and _Obj.trainConsists[timetableID].vehicles or {}) do
-		consist[vehicle.id] = true
+	local known = _Obj.trainConsists[timetableID]
+	if known then
+		for i, vehicle in ipairs(known.vehicles) do
+			consist[vehicle.id] = true
+		end
 	end
 	local trackIDs, driverTrackID = {}, nil
 	for i, trackID in ipairs(_Obj.tracks:getList()) do

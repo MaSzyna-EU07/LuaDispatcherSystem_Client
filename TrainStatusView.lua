@@ -112,9 +112,11 @@ function TrainStatusView.getColor(timetableID, status)
 		return TrainStatusView.COLORS.PROBLEM
 	elseif status.reason == TrainWaitReason.LINE and status.by then
 		local blockade = _Obj:getBlockade(status.by)
-		for i, entry in ipairs(blockade and blockade.queue or {}) do
-			if entry.timetableID == timetableID and entry.reason == LineWaitReason.CLOSED then
-				return TrainStatusView.COLORS.PROBLEM
+		if blockade then
+			for i, entry in ipairs(blockade.queue) do
+				if entry.timetableID == timetableID and entry.reason == LineWaitReason.CLOSED then
+					return TrainStatusView.COLORS.PROBLEM
+				end
 			end
 		end
 	end
@@ -191,9 +193,11 @@ function TrainStatusView.getReasonText(timetableID, status)
 	text = text:gsub("%%s", function() return status.by or "?" end):gsub("%%t", function() return status.time and status.time:str() or "?" end)
 	if status.reason == TrainWaitReason.LINE and status.by then
 		local blockade = _Obj:getBlockade(status.by)
-		for i, entry in ipairs(blockade and blockade.queue or {}) do
-			if entry.timetableID == timetableID then
-				return string.format("%s: %s", text, LineQueueView.getReasonText(entry))
+		if blockade then
+			for i, entry in ipairs(blockade.queue) do
+				if entry.timetableID == timetableID then
+					return string.format("%s: %s", text, LineQueueView.getReasonText(entry))
+				end
 			end
 		end
 	end

@@ -64,8 +64,10 @@ function TimetableEditor.getStations(project)
 					end
 				end
 				-- A list of names, also when the project has it as a text, see `Tile.readStationList()`.
-				for j, name in ipairs(tile.sceneryEndStations or {}) do
-					stations[name] = stations[name] or {}
+				if tile.sceneryEndStations then
+					for j, name in ipairs(tile.sceneryEndStations) do
+						stations[name] = stations[name] or {}
+					end
 				end
 			end)
 		end
@@ -220,9 +222,11 @@ function TimetableEditor.suggestStations(stations, mapIndex, list, index, text)
 	local before = list[index - 2] and list[index - 2].name
 	local found = {}
 	local lower = text:lower()
-	for i, stop in ipairs(mapIndex and mapIndex:getNextStops(previous, before) or {}) do
-		if stop.name:lower():sub(1, #lower) == lower then
-			table.insert(found, stop.name)
+	if mapIndex then
+		for i, stop in ipairs(mapIndex:getNextStops(previous, before)) do
+			if stop.name:lower():sub(1, #lower) == lower then
+				table.insert(found, stop.name)
+			end
 		end
 	end
 	if #found > 0 then
