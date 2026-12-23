@@ -21,6 +21,7 @@
 		"Dol",
 		"WWT",
 		"Gbk",
+		"Rem-Zie",
 		"Dzw",
 		"Nmo",
 		"Zie"
@@ -1679,6 +1680,7 @@
 				},
 				"29,10": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"stationName": "Mińsk Mazowiecki",
 					"stationTrack": "9",
@@ -1723,6 +1725,7 @@
 				},
 				"29,7": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"stationName": "Mińsk Mazowiecki",
 					"stationTrack": "3",
@@ -1731,6 +1734,7 @@
 				},
 				"29,8": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"stationName": "Mińsk Mazowiecki",
 					"stationTrack": "5",
@@ -1739,6 +1743,7 @@
 				},
 				"29,9": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"stationName": "Mińsk Mazowiecki",
 					"stationTrack": "7",
@@ -3274,6 +3279,8 @@
 				},
 				"25,5": {
 					"id": "platformF",
+					"stationName": "Mrozy",
+					"stationTrack": "2",
 					"trackID": "Mrz_It2a",
 					"trainTarget": true
 				},
@@ -4478,23 +4485,31 @@
 					"forbidTrain": true,
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
+					"stationTrack": "14",
 					"trackID": "Rem_It14"
 				},
 				"21,5": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
+					"stationTrack": "12",
 					"trackID": "Rem_It12",
 					"trainTarget": true
 				},
 				"21,6": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
+					"stationTrack": "10",
 					"trackID": "Rem_It10",
 					"trainTarget": true
 				},
 				"21,7": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
+					"stationTrack": "8",
 					"trackID": "Rem_It8",
 					"trainTarget": true
 				},
@@ -4661,12 +4676,16 @@
 					"electrified": false,
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
+					"stationTrack": "102",
 					"trackID": "Rem_It102"
 				},
 				"25,3": {
 					"electrified": false,
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
+					"stationTrack": "101",
 					"trackID": "Rem_It101"
 				},
 				"25,4": {
@@ -4952,6 +4971,7 @@
 				},
 				"33,11": {
 					"id": "platformF",
+					"stationName": "Warszawa Rembertów",
 					"stationTrack": "1",
 					"trackID": "Rem_It1"
 				},
@@ -4966,6 +4986,7 @@
 				"33,8": {
 					"id": "platformF",
 					"shuntTarget": true,
+					"stationName": "Warszawa Rembertów",
 					"stationTrack": "2",
 					"trackID": "Rem_It2d",
 					"trainTarget": true
@@ -5490,6 +5511,7 @@
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFourPhase": true,
 					"semaphoreID": "Rem_R",
 					"trackID": "Rem_ItR"
 				},
@@ -5521,7 +5543,9 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
-					"semaphoreID": "Rem_P1"
+					"semaphoreFourPhase": true,
+					"semaphoreID": "Rem_P1",
+					"trackID": "R449-155449@LK449.1"
 				},
 				"53,6": {
 					"electrified": false,
@@ -5555,8 +5579,9 @@
 				},
 				"54,11": {
 					"id": "arrow3",
+					"trackID": "R449-155449@LK449.1",
 					"trainTarget": true,
-					"warp": "Zie",
+					"warp": "Rem-Zie",
 					"warpID": "Zie",
 					"warpTargetID": "Rem_N"
 				},
@@ -5569,7 +5594,7 @@
 					"id": "arrow7",
 					"targetW24": true,
 					"trainTarget": true,
-					"warp": "Zie",
+					"warp": "Rem-Zie",
 					"warpID": "Zie_N",
 					"warpTargetID": "Rem"
 				},
@@ -5908,6 +5933,61 @@
 				}
 			},
 			"w": 20
+		},
+		"Rem-Zie": {
+			"h": 6,
+			"name": "Warszawa Rembertów-Zielonka",
+			"shortcut": "Rem-Zie",
+			"tiles": {
+				"2,3": {
+					"id": "arrow7",
+					"warp": "Rem",
+					"warpID": "Rem",
+					"warpTargetID": "Zie_N"
+				},
+				"2,4": {
+					"id": "arrow3",
+					"trackID": "R449-155449@LK449.1",
+					"warp": "Rem",
+					"warpID": "Rem_N",
+					"warpTargetID": "Zie"
+				},
+				"3,4": {
+					"blockadeID": "Rem-Zie",
+					"id": "blockade3",
+					"trackID": "R449-155449@LK449.1"
+				},
+				"4,4": {
+					"id": "semaphore7",
+					"semaphoreFourPhase": true,
+					"semaphoreID": "449_155N",
+					"trackID": "R449-155449@LK449.1"
+				},
+				"5,4": {
+					"id": "semaphore3",
+					"semaphoreFourPhase": true,
+					"semaphoreID": "449_155",
+					"trackID": "155449-B449@LK449.1"
+				},
+				"6,4": {
+					"id": "track-",
+					"trackID": "155449-B449@LK449.1"
+				},
+				"7,3": {
+					"id": "arrow7",
+					"warp": "Zie",
+					"warpID": "Zie_N",
+					"warpTargetID": "Rem"
+				},
+				"7,4": {
+					"id": "arrow3",
+					"trackID": "155449-B449@LK449.1",
+					"warp": "Zie",
+					"warpID": "Zie",
+					"warpTargetID": "Rem_N"
+				}
+			},
+			"w": 8
 		},
 		"Sdl": {
 			"h": 21,
@@ -6875,11 +6955,13 @@
 				"32,14": {
 					"electrified": false,
 					"id": "platformP",
+					"locoTrack": true,
 					"shuntTarget": true
 				},
 				"32,15": {
 					"electrified": false,
 					"id": "platformP",
+					"locoTrack": true,
 					"shuntTarget": true
 				},
 				"32,16": {
@@ -7713,6 +7795,7 @@
 				"45,12": {
 					"electrified": false,
 					"id": "platformP",
+					"locoTrack": true,
 					"shuntTarget": true
 				},
 				"45,13": {
@@ -7899,11 +7982,13 @@
 				"50,12": {
 					"electrified": false,
 					"id": "platformP",
+					"locoTrack": true,
 					"shuntTarget": true
 				},
 				"50,13": {
 					"electrified": false,
 					"id": "platformP",
+					"locoTrack": true,
 					"shuntTarget": true
 				},
 				"50,6": {
@@ -8158,14 +8243,17 @@
 				},
 				"9,10": {
 					"id": "platformP",
+					"parkingTrack": true,
 					"shuntTarget": true
 				},
 				"9,11": {
 					"id": "platformP",
+					"parkingTrack": true,
 					"shuntTarget": true
 				},
 				"9,12": {
 					"id": "platformP",
+					"parkingTrack": true,
 					"shuntTarget": true
 				},
 				"9,13": {
@@ -10583,6 +10671,12 @@
 				"16,3": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_29488.368013",
+						"editor_90543.783058",
+						"editor_69272.705091",
+						"editor_67332.093713"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "1",
 					"stationTrack": "12",
@@ -10592,6 +10686,12 @@
 				"16,4": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_87327.997011",
+						"editor_16871.118223",
+						"editor_30089.592149",
+						"editor_22690.921957"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "1",
 					"stationTrack": "10",
@@ -10601,6 +10701,12 @@
 				"16,5": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_28640.071961",
+						"editor_43901.592433",
+						"editor_88513.500194",
+						"editor_16994.589711"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "2",
 					"stationTrack": "8",
@@ -10610,6 +10716,12 @@
 				"16,6": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_10227.143837",
+						"editor_68261.617345",
+						"editor_48097.613977",
+						"editor_18528.389819"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "2",
 					"stationTrack": "6",
@@ -10619,6 +10731,12 @@
 				"16,7": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_1148.944511",
+						"editor_10254.941511",
+						"editor_13105.622007",
+						"editor_72919.193556"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "3",
 					"stationTrack": "4",
@@ -10628,6 +10746,12 @@
 				"16,8": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_95714.387064",
+						"editor_38708.174866",
+						"editor_12144.029679",
+						"editor_63165.154323"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "3",
 					"stationTrack": "2",
@@ -10717,6 +10841,11 @@
 				"18,11": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_73030.451516",
+						"editor_99970.452115",
+						"editor_75590.310706"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "4",
 					"stationTrack": "1",
@@ -10726,6 +10855,11 @@
 				"18,13": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_52596.203576",
+						"editor_19775.436684",
+						"editor_67182.628710"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "4",
 					"stationTrack": "3",
@@ -10735,6 +10869,11 @@
 				"18,14": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_24419.578683",
+						"editor_31327.689959",
+						"editor_3855.897464"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "5",
 					"stationTrack": "5",
@@ -10744,6 +10883,11 @@
 				"18,15": {
 					"id": "platformP",
 					"shuntTarget": true,
+					"stationBoards": [
+						"editor_31987.714868",
+						"editor_73325.126193",
+						"editor_17812.874242"
+					],
 					"stationName": "Warszawa Wschodnia",
 					"stationPlatform": "5",
 					"stationTrack": "24",
@@ -10934,6 +11078,7 @@
 					"trackID": "WWO_Iz34"
 				},
 				"20,12": {
+					"electrified": false,
 					"id": "buffer3",
 					"trackID": "WWO_It61"
 				},
@@ -11037,7 +11182,9 @@
 					"trackID": "WWO_Iz34"
 				},
 				"21,12": {
+					"electrified": false,
 					"id": "platformF",
+					"locoTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It61"
 				},
@@ -11402,11 +11549,13 @@
 				},
 				"25,2": {
 					"id": "platformF",
+					"locoTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It74"
 				},
 				"25,3": {
 					"id": "platformF",
+					"locoTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It72"
 				},
@@ -11436,7 +11585,7 @@
 				"25,9": {
 					"id": "semaphore3",
 					"semaphoreAllowShunt": true,
-					"semaphoreID": "WWO_Tm29",
+					"semaphoreID": "WWO_29",
 					"semaphoreType": 1,
 					"trackID": "WWO_Iz53"
 				},
@@ -12070,24 +12219,28 @@
 				},
 				"33,3": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It70",
 					"trainTarget": true
 				},
 				"33,4": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It18",
 					"trainTarget": true
 				},
 				"33,5": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It16",
 					"trainTarget": true
 				},
 				"33,6": {
 					"id": "platformF",
+					"parkingTrack": true,
 					"shuntTarget": true,
 					"trackID": "WWO_It14",
 					"trainTarget": true
@@ -14582,15 +14735,16 @@
 				"2,3": {
 					"id": "arrow7",
 					"trainTarget": true,
-					"warp": "Rem",
+					"warp": "Rem-Zie",
 					"warpID": "Rem",
 					"warpTargetID": "Zie_N"
 				},
 				"2,4": {
 					"id": "arrow3",
 					"targetW24": true,
+					"trackID": "155449-B449@LK449.1",
 					"trainTarget": true,
-					"warp": "Rem",
+					"warp": "Rem-Zie",
 					"warpID": "Rem_N",
 					"warpTargetID": "Zie"
 				},
@@ -14598,43 +14752,54 @@
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
-					"semaphoreID": "Zie_A"
+					"semaphoreFourPhase": true,
+					"semaphoreID": "Zie_A",
+					"trackID": "Zie_ItA"
 				},
 				"3,4": {
 					"id": "semaphore3",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
-					"semaphoreID": "Zie_B"
+					"semaphoreFourPhase": true,
+					"semaphoreID": "Zie_B",
+					"trackID": "Zie_ItB"
 				},
 				"4,3": {
 					"id": "switchR7",
 					"maxSpeedMinus": 40,
-					"switchID": "Rem_z1076"
+					"switchID": "Zie_4",
+					"trackID": "Zie_Iz4"
 				},
 				"4,4": {
 					"id": "switchL7",
 					"maxSpeedMinus": 40,
-					"switchID": "Rem_z1077"
+					"switchID": "Zie_3",
+					"trackID": "Zie_Iz3"
 				},
 				"5,3": {
 					"id": "switchL3",
 					"maxSpeedMinus": 40,
-					"switchID": "Rem_z1079"
+					"switchID": "Zie_2",
+					"trackID": "Zie_Iz2"
 				},
 				"5,4": {
 					"id": "switchR3",
 					"maxSpeedMinus": 40,
-					"switchID": "Rem_z1078"
+					"switchID": "Zie_1",
+					"trackID": "Zie_Iz1"
 				},
 				"6,3": {
 					"id": "semaphore7",
 					"semaphoreAllowSz": true,
 					"semaphoreAllowTrain": true,
+					"semaphoreFourPhase": true,
 					"semaphoreID": "Zie_C",
-					"semaphoreOwnShield": true
+					"semaphoreOwnShield": true,
+					"trackID": "Zie_It1"
 				},
 				"6,4": {
-					"id": "track-"
+					"id": "track-",
+					"trackID": "Zie_Iz1"
 				},
 				"7,3": {
 					"id": "arrow7",
@@ -14646,6 +14811,7 @@
 						"Białystok"
 					],
 					"targetW24": true,
+					"trackID": "Zie_It1",
 					"trainTarget": true,
 					"warpID": "E_N"
 				},
@@ -14658,6 +14824,7 @@
 						"Tłuszcz",
 						"Białystok"
 					],
+					"trackID": "Zie_Iz1",
 					"trainTarget": true,
 					"warpID": "E"
 				}
