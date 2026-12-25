@@ -4,6 +4,7 @@ local Time = require("lua.core.Time")
 local TrainWays = require("lua.core.TrainWays")
 local json = require("lua.core.json")
 local Message = require("lua.core.Message")
+local Trainset = require("lua.core.Trainset")
 
 ---What the editor of the timetables of the project does with the data of the file of the timetables (see `Project.timetables`), without the window
 ---(see `UITimetableEditor`): the lines of its tables, and the changes of the timetables and their stations. The checks and the times are the ones
@@ -732,7 +733,7 @@ function TimetableEditor.normalizeTrainset(text)
 	local words = {}
 	for line in (text:gsub("\r", "") .. "\n"):gmatch("([^\n]*)\n") do
 		line = _Utils.strTrim(line)
-		if line ~= "" and not line:find("^#") then
+		if line ~= "" and not line:find("^#") and not line:find("^//") then
 			table.insert(words, line)
 		end
 	end
@@ -1004,39 +1005,13 @@ function TimetableEditor.addToChain(file, circulation, number)
 	return nil
 end
 
----The header of a trainset, `trainset <name> <track> <offset> <velocity> [reversed]`: the name of the track of the simulator it is put on,
----its distance from the end of the track in meters, its speed in km/h (0: its vehicles start switched off, any other: running; below 0:
----going backwards, as the simulator takes it), and whether it is turned the other way.
----@alias TrainsetHeader {name: string, track: string, offset: string, velocity: string, reversed: boolean}
-
----Returns the header of the given trainset, or `nil` if it has none.
+---Returns the given trainset read, for its header, or `nil` if it is not valid: the name of the track of the simulator it is put on, its distance
+---from the end of the track in meters, its speed in km/h (0: its vehicles start switched off, any other: running; below 0: going backwards,
+---as the simulator takes it), and whether it is turned the other way.
 ---@param trainset string? The trainset.
----@return TrainsetHeader?
+---@return Trainset?
 function TimetableEditor.getTrainsetHeader(trainset)
-	local words = {}
-	for word in tostring(trainset or ""):gmatch("%S+") do
-		table.insert(words, word)
-		if #words == 6 then
-			break
-		end
-	end
-	if words[1] ~= "trainset" or #words < 6 then
-		return nil
-	end
-	return {name = words[2], track = words[3], offset = words[4], velocity = words[5], reversed = words[6] == "reversed"}
-end
-
----Returns the given trainset with the given header, its vehicles as they are. Returns it as it is if it has no header.
----@param trainset string The trainset, in one line.
----@param header TrainsetHeader The header.
----@return string
-function TimetableEditor.setTrainsetHeader(trainset, header)
-	local rest = trainset:match("^%s*trainset%s+%S+%s+%S+%s+%S+%s+%S+%s+(.*)$")
-	if not rest then
-		return trainset
-	end
-	rest = rest:gsub("^reversed%s+", "")
-	return string.format("trainset %s %s %s %s %s%s", header.name, header.track, header.offset, header.velocity, header.reversed and "reversed " or "", rest)
+	return Trainset.parse(trainset)
 end
 
 ---Returns the given trainset with the given field of its header set to the given text, or `nil` if the text does not fit the field:
@@ -1051,15 +1026,14 @@ function TimetableEditor.setTrainsetField(trainset, field, text)
 	if not header or text == "" or text:find("%s") then
 		return nil
 	end
-	local number = tonumber(text)
-	if field ~= "track" and not number then
+	if field ~= "track" and not tonumber(text) then
 		return nil
 	end
 	header[field] = text
-	return TimetableEditor.setTrainsetHeader(trainset, header)
+	return header:render()
 end
 
----Returns whether the given trainset is put on the tracks turned the other way: `reversed` after its header, see `TrainsetHeader`.
+---Returns whether the given trainset is put on the tracks turned the other way: `reversed` after its header.
 ---@param trainset string? The trainset.
 ---@return boolean
 function TimetableEditor.isTrainsetReversed(trainset)
@@ -1077,7 +1051,7 @@ function TimetableEditor.setTrainsetReversed(trainset, reversed)
 		return trainset
 	end
 	header.reversed = reversed
-	return TimetableEditor.setTrainsetHeader(trainset, header)
+	return header:render()
 end
 
 ---Returns the short description of the given trainset in Polish (see `TimetableFile.describeTrainset()`), or an empty text if it has no vehicles.
@@ -1092,10 +1066,8 @@ end
 ---@param trainset string? The trainset.
 ---@return string?
 function TimetableEditor.formatTrainset(trainset)
-	if not trainset then
-		return nil
-	end
-	return (trainset:gsub("%s+node%s", "\nnode "):gsub("%s+endtrainset%s*$", "\nendtrainset"))
+	local read = Trainset.parse(trainset)
+	return read and read:render(true) or trainset
 end
 
 ---Returns the lines of the list of the trainsets of no circulation: each one with its place, its description and its text, in red the ones

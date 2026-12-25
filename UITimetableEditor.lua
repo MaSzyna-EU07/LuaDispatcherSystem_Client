@@ -12,6 +12,7 @@ local ScrollBox = require("gui.ScrollBox")
 local UICirculationsTab = require("UICirculationsTab")
 local UITrainsetsTab = require("UITrainsetsTab")
 local UIShuntingTab = require("UIShuntingTab")
+local UITrainsetEditor = require("UITrainsetEditor")
 
 ---The window of the editor of the timetables of the project (see `Project.timetables`), with four tabs: "Rozkłady", "Obiegi"
 ---(see `UICirculationsTab`), "Składy" (see `UITrainsetsTab`) and "Manewry" (see `UIShuntingTab`). The tab "Rozkłady": the table of the timetables on the left, and the form
@@ -88,6 +89,8 @@ function UITimetableEditor:new(ui)
 	self.circulationsTab = UICirculationsTab(self, self.tabs.circulations)
 	self.trainsetsTab = UITrainsetsTab(self, self.tabs.trainsets)
 	self.shuntingTab = UIShuntingTab(self, self.tabs.shunting)
+	---The window of the editor of a trainset, shown in the place of this one, see `:editTrainset()`.
+	self.trainsetEditor = UITrainsetEditor(self)
 	---The number of the timetable selected, or `nil` if there is none.
 	---@type string?
 	self.number = nil
@@ -192,9 +195,26 @@ function UITimetableEditor:createCirculation()
 	self:showTab("circulations")
 end
 
----Hides this window.
+---Shows the editor of the trainset at the given place in the place of this window, which comes back when the editor is closed, or tells that
+---the trainset cannot be edited.
+---@param place TrainsetPlace The place.
+function UITimetableEditor:editTrainset(place)
+	self.ui:unfocus()
+	if self.trainsetEditor:show(place) then
+		self.window:hide()
+	end
+end
+
+---Returns the element which takes the keys while nothing has the focus: the table of the editor of a trainset, if it is shown.
+---@return GuiElement?
+function UITimetableEditor:getKeyTarget()
+	return self.trainsetEditor:getKeyTarget()
+end
+
+---Hides this window, and the one of the editor of a trainset.
 function UITimetableEditor:hide()
 	self.window:hide()
+	self.trainsetEditor:hide()
 end
 
 ---Returns whether this window is shown.

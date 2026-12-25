@@ -10,7 +10,8 @@ local Widgets = require("gui.Widgets")
 
 ---A list of items, one in a row, scrolled up and down (see `GuiScrollBox`): an item is selected by a click, or by the arrows, Page Up,
 ---Page Down, Home and End while the list has the focus, and activated by a double click or Enter. The rows are drawn with the slices
----`list_entry`, `list_entry_hover` and `list_entry_selected`.
+---`list_entry`, `list_entry_hover` and `list_entry_selected`. A list may let several items be selected (`multiple`): Ctrl with a click adds one
+---or takes it away, Shift with a click or with the arrows and the like selects all from the last one selected without it, and Ctrl+A all of them.
 ---@class GuiList : GuiScrollBox
 ---@overload fun(layout: GuiLayout?, onSelect: fun(item: GuiListItem?)?, onActivate: fun(item: GuiListItem)?): GuiList
 local List = ScrollBox:derive("GuiList")
@@ -46,7 +47,8 @@ end
 
 function Row:onClick()
 	if not self.item.header then
-		self.list:select(self.item.id)
+		-- Exactly `true`, as any other value does not tell that a key is pressed.
+		self.list:pick(self.item.id, _Utils.isCtrlPressed() == true, _Utils.isShiftPressed() == true)
 	end
 	return true
 end
@@ -65,7 +67,7 @@ function Row:draw(root)
 	local names
 	if item.header then
 		names = {"header"}
-	elseif self.list.selected == item.id then
+	elseif self.list:isSelected(item.id) then
 		names = {"list_entry_selected", "list_entry"}
 	elseif self.hovered then
 		names = {"list_entry_hover", "list_entry"}
@@ -126,6 +128,14 @@ function List:new(layout, onSelect, onActivate)
 	---The ID of the item selected, if any.
 	---@type string?
 	self.selected = nil
+	---Whether several items can be selected, see `:getSelectedItems()`. `selected` is then the one selected last.
+	self.multiple = false
+	---The IDs of the items selected, as the keys of a table, if several can be.
+	---@type table<string, true>
+	self.chosen = {}
+	---The ID of the item from which Shift selects.
+	---@type string?
+	self.anchor = nil
 	---The rows, one under another.
 	self.rows = self:add(Widgets.Stack({left = 0, top = 0, right = 0}), "rows")
 	---Returns where the cells of the rows are, in pixels from the left of a row of the given width; set by a table.
@@ -153,6 +163,7 @@ function List:setItems(items)
 		end
 	end
 	local rows, found = {}, false
+	local chosen = {}
 	for i, item in ipairs(items) do
 		local row = old[item.id] --[[@as GuiListRow?]]
 		if row then
@@ -164,12 +175,14 @@ function List:setItems(items)
 		end
 		rows[i] = row
 		found = found or (item.id == self.selected and not item.header)
+		chosen[item.id] = not item.header and self.chosen[item.id] or nil
 	end
 	for id, row in pairs(old) do
 		row:remove()
 	end
 	self.rows.children = rows
 	self.rows:invalidate()
+	self.chosen = chosen
 	if not found then
 		self.selected = nil
 	end
@@ -193,16 +206,86 @@ function List:getSelectedItem()
 	return (self:getItem(self.selected))
 end
 
----Selects the item of the given ID, as the user does: it is scrolled into view, and `onSelect` is called.
----@param id string? The ID, or `nil` for none.
-function List:select(id)
+---Returns whether the item of the given ID is selected.
+---@param id string The ID.
+---@return boolean
+function List:isSelected(id)
+	if self.multiple then
+		return self.chosen[id] == true
+	end
+	return self.selected == id
+end
+
+---Returns the items selected, in the order of the list.
+---@return GuiListItem[]
+function List:getSelectedItems()
+	local items = {}
+	for i, item in ipairs(self.items) do
+		if self:isSelected(item.id) then
+			table.insert(items, item)
+		end
+	end
+	return items
+end
+
+---Selects the items of the given IDs instead of the ones selected, without calling `onSelect`, e.g. the rows just added.
+---@param ids string[] The IDs.
+function List:setSelection(ids)
+	self.chosen = {}
+	for i, id in ipairs(ids) do
+		self.chosen[id] = true
+	end
+	self.selected, self.anchor = ids[#ids], ids[1]
+	self:showSelected()
+end
+
+---Selects the item of the given ID as a click with the given keys does, see the description of the class.
+---@param id string The ID.
+---@param toggle boolean Whether it is added to the ones selected, or taken away from them.
+---@param range boolean Whether all the items from the anchor to it are selected.
+function List:pick(id, toggle, range)
+	local _, from = self:getItem(self.anchor)
+	local _, to = self:getItem(id)
+	if not self.multiple or not to or not (toggle or (range and from)) then
+		self:select(id)
+		return
+	end
+	if range and from then
+		if not toggle then
+			self.chosen = {}
+		end
+		for i = math.min(from, to), math.max(from, to) do
+			if not self.items[i].header then
+				self.chosen[self.items[i].id] = true
+			end
+		end
+	else
+		self.chosen[id] = not self.chosen[id] or nil
+		self.anchor = id
+	end
 	self.selected = id
+	self:showSelected()
+	if self.selectAction then
+		self.selectAction(self:getSelectedItem())
+	end
+end
+
+---Scrolls the item selected last into view.
+function List:showSelected()
 	local root = self:getRoot()
-	local row = id and self.rows:find(id)
+	local row = self.selected and self.rows:find(self.selected)
 	if root and row then
 		root:updateLayout()
 		self:scrollIntoView(row)
 	end
+end
+
+---Selects the item of the given ID, as the user does: it is scrolled into view, and `onSelect` is called.
+---@param id string? The ID, or `nil` for none.
+function List:select(id)
+	self.selected, self.anchor = id, id
+	self.chosen = id and {[id] = true} or {}
+	self:showSelected()
 	if self.selectAction then
 		self.selectAction(self:getSelectedItem())
 	end
@@ -226,13 +309,14 @@ end
 ---Selects the item which can be selected nearest to the given place, going the given way, or the last one going that way.
 ---@param index integer The place.
 ---@param step integer 1 going down, -1 going up.
-function List:selectNear(index, step)
+---@param range boolean? Whether all the items from the anchor to it are selected, if several can be.
+function List:selectNear(index, step, range)
 	index = math.max(1, math.min(index, #self.items))
 	local last = nil
 	local i = index
 	while i >= 1 and i <= #self.items do
 		if not self.items[i].header then
-			self:select(self.items[i].id)
+			self:pick(self.items[i].id, false, range == true)
 			return
 		end
 		i = i + step
@@ -247,28 +331,47 @@ function List:selectNear(index, step)
 		i = i - step
 	end
 	if last then
-		self:select(last.id)
+		self:pick(last.id, false, range == true)
 	end
 end
 
 ---@param key string
-function List:onKeyPressed(key)
+---@param modifiers {shift: boolean?, ctrl: boolean?}?
+function List:onKeyPressed(key, modifiers)
 	if #self.items == 0 then
+		return nil
+	end
+	local shift = modifiers and modifiers.shift
+	if self.multiple and modifiers and modifiers.ctrl then
+		if key == "a" then
+			local ids = {}
+			for i, item in ipairs(self.items) do
+				if not item.header then
+					table.insert(ids, item.id)
+				end
+			end
+			self:setSelection(ids)
+			if self.selectAction then
+				self.selectAction(self:getSelectedItem())
+			end
+			return true
+		end
+		-- The other ones are left for the owner of the list, e.g. to move the rows selected.
 		return nil
 	end
 	local _, index = self:getItem(self.selected)
 	if key == "down" then
-		self:selectNear(index and index + 1 or 1, 1)
+		self:selectNear(index and index + 1 or 1, 1, shift)
 	elseif key == "up" then
-		self:selectNear(index and index - 1 or #self.items, -1)
+		self:selectNear(index and index - 1 or #self.items, -1, shift)
 	elseif key == "pagedown" then
-		self:selectNear((index or 0) + self:getPageSize(), 1)
+		self:selectNear((index or 0) + self:getPageSize(), 1, shift)
 	elseif key == "pageup" then
-		self:selectNear((index or 1) - self:getPageSize(), -1)
+		self:selectNear((index or 1) - self:getPageSize(), -1, shift)
 	elseif key == "home" then
-		self:selectNear(1, 1)
+		self:selectNear(1, 1, shift)
 	elseif key == "end" then
-		self:selectNear(#self.items, -1)
+		self:selectNear(#self.items, -1, shift)
 	elseif key == "return" or key == "kpenter" then
 		self:activate()
 	else

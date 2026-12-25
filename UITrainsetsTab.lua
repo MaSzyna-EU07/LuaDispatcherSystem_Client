@@ -22,11 +22,14 @@ function UITrainsetsTab:new(editor, container)
 	paste.tip = "Dodaj skład ze schowka: tekst od `trainset` do `endtrainset`.\nMożesz także bezpośrednio skopiować pociąg w starterze.\nSerwer postawi go na torze na początku sesji."
 	local remove = container:add(Widgets.Button({left = 8, top = 0, width = 4, height = 1}, "Usuń", function() self:remove() end), "remove")
 	remove.tip = "Usuń zaznaczony skład."
-	container:add(Widgets.Label({left = 13, top = 0, right = 0, height = 1}, "Składy spoza obiegów, stawiane na torach na początku sesji, np. lokomotywa manewrowa."))
+	self.editButton = container:add(Widgets.Button({left = 12, top = 0, width = 6, height = 1}, "Edytuj skład", function() self:edit() end), "edit")
+	self.editButton.tip = "Otwiera edytor tego składu."
+	container:add(Widgets.Label({left = 19, top = 0, right = 0, height = 1}, "Składy spoza obiegów, stawiane na torach na początku sesji, np. lokomotywa manewrowa."))
 	-- The header of the trainset selected.
 	self.headerRow = container:add(Element({left = 0, top = 1, right = 0, height = 1}), "header")
 	self.headerRow.transparent, self.headerRow.childMargin = true, 0
-	self.table = container:add(Table({left = 0, top = 2, right = 0, bottom = 0}, TimetableEditor.TRAINSET_COLUMNS, function() self:buildHeader() end), "list")
+	self.table = container:add(Table({left = 0, top = 2, right = 0, bottom = 0}, TimetableEditor.TRAINSET_COLUMNS, function() self:buildHeader() end,
+		function() self:edit() end), "list")
 end
 
 ---Returns the index of the trainset selected, if any.
@@ -44,6 +47,7 @@ end
 function UITrainsetsTab:buildHeader()
 	self.headerRow:clear()
 	local index = self:getSelected()
+	self.editButton.enabled = index ~= nil
 	if not index then
 		self.headerRow:add(Widgets.Label({left = 0, top = 0, right = 0, height = 1}, "Zaznacz skład, aby zmienić jego tor, odległość, prędkość i kierunek."), "hint")
 		return
@@ -81,6 +85,14 @@ function UITrainsetsTab:paste()
 	file.trainsets = _Utils.asTable(file.trainsets)
 	table.insert(file.trainsets, trainset)
 	self.editor:onChanged()
+end
+
+---Shows the editor of the trainset selected, see `UITrainsetEditor`.
+function UITrainsetsTab:edit()
+	local index = self:getSelected()
+	if index then
+		self.editor:editTrainset({index = index})
+	end
 end
 
 ---Removes the trainset selected.

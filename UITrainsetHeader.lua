@@ -3,7 +3,7 @@ local Widgets = require("gui.Widgets")
 local TextInput = require("gui.TextInput")
 local Checkbox = require("gui.Checkbox")
 
----The fields of the header of a trainset (see `TrainsetHeader`) in one row of the editor of the timetables: the track of the simulator it is
+---The fields of the header of a trainset (see `Trainset`) in one row of the editor of the timetables: the track of the simulator it is
 ---put on, its distance from the end of the track, its speed, and whether it is turned the other way. A field writes its text as soon as it fits,
 ---and shows what has been written again when it loses the focus or Enter is pressed.
 local UITrainsetHeader = {}

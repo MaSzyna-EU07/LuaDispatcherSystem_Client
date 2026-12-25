@@ -268,10 +268,8 @@ end
 function ShuntingEditor.getLocomotives(file)
 	local names = {}
 	for i, trainset in ipairs(_Utils.asTable(file.trainsets)) do
-		if type(trainset) == "string" then
-			for name in trainset:gmatch("node%s+%S+%s+%S+%s+(%S+)%s+dynamic") do
-				names[name] = true
-			end
+		for j, name in ipairs(TimetableFile.getTrainsetVehicles(trainset)) do
+			names[name] = true
 		end
 	end
 	return names

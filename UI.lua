@@ -26,10 +26,11 @@ function UI:new()
 	self.showAllTileProperties = false
 end
 
----Returns the element of the interface with the focus, which takes the keys, e.g. a text field, if any.
+---Returns the element of the interface which takes the keys, if any: the one with the focus, e.g. a text field, or the table of the editor
+---of a trainset while it is shown, so that e.g. Delete never removes the tiles selected under its window.
 ---@return GuiElement?
 function UI:getFocus()
-	return self.root.focus
+	return self.root.focus or self.timetableEditor and self.timetableEditor:getKeyTarget()
 end
 
 ---Takes the focus away from the element of the interface which has it, e.g. a text field.
@@ -204,6 +205,7 @@ function UI:keypressed(key)
 		end
 		return
 	end
+	self.root:setFocus(self:getFocus())
 	self.root:keypressed(key, {shift = love.keyboard.isDown("lshift", "rshift"), ctrl = _Utils.isCtrlPressed()})
 	if key == "f11" then
 		self.showAllTileProperties = not self.showAllTileProperties

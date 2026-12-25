@@ -217,6 +217,8 @@ function UICirculationsTab:buildForm()
 	local paste = form:add(Widgets.Button({left = 28, top = TRAINSET_Y, width = 8, height = 1}, "Wklej ze schowka", function() self:pasteTrainset() end), "pasteTrainset")
 	paste.tip = "Wstaw skład ze schowka: tekst od `trainset` do `endtrainset`.\nMożesz także bezpośrednio skopiować pociąg w starterze."
 	form:add(Widgets.Button({left = 36, top = TRAINSET_Y, width = 4, height = 1}, "Usuń", function() self:setTrainset(nil) end), "removeTrainset")
+	local edit = form:add(Widgets.Button({left = 31, top = TRAINSET_Y + 1, width = 9, height = 1}, "Edytuj skład", function() self:editTrainset() end), "editTrainset")
+	edit.tip = "Otwiera edytor tego składu.\nDla obiegu startującego razem z innym, edytuje skład całego pociągu."
 	-- The chain: the titles, each on its own part of the header, and the rows.
 	self.columnX = EditorForm.addTitles(form, TITLES_Y, TimetableEditor.CHAIN_COLUMNS)
 	self.chainBox = form:add(ScrollBox({left = 0, top = CHAIN_Y, right = 0, height = ADD_Y - CHAIN_Y}), "chain")
@@ -356,6 +358,23 @@ function UICirculationsTab:setTrainset(trainset)
 	circulation.start.trainset = trainset
 	self:buildForm()
 	self.editor:onChanged()
+end
+
+---Shows the editor of the trainset of the circulation selected, or of the one starting together with it which gives the trainset
+---of the whole train, or tells that there is none, see `UITrainsetEditor`.
+function UICirculationsTab:editTrainset()
+	local circulation = self:getCirculation()
+	if not circulation then
+		return
+	end
+	if not _Utils.asTable(circulation.start).trainset then
+		circulation = TimetableEditor.getStartPartner(self:getFile(), circulation)
+	end
+	if not circulation or not _Utils.asTable(circulation.start).trainset then
+		_Notifications:post("Zaznaczony obieg nie ma składu. Najpierw wklej go ze schowka.", NotificationColor.RED)
+		return
+	end
+	self.editor:editTrainset({circulation = circulation})
 end
 
 ---Sets the trainset of the circulation selected from the clipboard, or tells that the clipboard has none.
