@@ -241,7 +241,7 @@ T.test("the groups standing in a wrong order are told, from the locomotive at ei
 	---@diagnostic disable-next-line: assign-type-mismatch
 	_MapIndex = nil
 	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
-	assert(problemsOf(edited) == "grupa W1 zostaje na stacji M rozkładu R1, a W2 jedzie dalej, ale to W1 będzie wtedy stać przy lokomotywie", problemsOf(edited))
+	assert(problemsOf(edited) == "grupa W1 zostaje na stacji M rozkładu R1, a W2 nie, ale to W1 będzie wtedy stać przy lokomotywie", problemsOf(edited))
 	edited:turnPart({2, 3, 4})
 	assert(problemsOf(edited) == "", problemsOf(edited))
 	edited:turnPart({})

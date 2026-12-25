@@ -255,7 +255,7 @@ local function joinedFile()
 	}}
 end
 
-T.test("the circulations of a timetable are shown from the locomotive, with the part of the way and the ends of the ones not in the train all the way", function()
+T.test("the circulations of a timetable are shown from the locomotive, each with its way in the train, and where it comes from and goes on to", function()
 	local data = joinedFile()
 	local function show(number)
 		local texts = {}
@@ -264,16 +264,22 @@ T.test("the circulations of a timetable are shown from the locomotive, with the 
 		end
 		return table.concat(texts, "\n")
 	end
-	assert(show("R3") == "L (L)|cała trasa|\nW2 (W)|cała trasa|\nW1 (W)|cała trasa|\nW3 (W)|wyłączony|", show("R3"))
+	assert(show("R3") == "L (L)|(A -) D - F\nW2 (W)|(B -) D - F\nW1 (W)|(A -) D - F\nW3 (W)|D - F", show("R3"))
 	table.insert(data.circulations[3].timetables, "R4")
-	assert(show("R3") == "L (L)|cała trasa|\nW1 (W)|cała trasa|\nW2 (W)|D - E|B - G\nW3 (W)|wyłączony|", show("R3"))
+	assert(show("R3") == "L (L)|(A -) D - F\nW1 (W)|(A -) D - F\nW2 (W)|(B -) D - E (- G)\nW3 (W)|D - F", show("R3"))
+	assert(show("R1") == "L (L)|A - D (- F)\nW1 (W)|A - D (- F)", show("R1"))
+	-- A disabled one is shown as if it were in the train.
+	data.circulations[4].timetables = {"R3", "R4"}
+	local disabled = TimetableEditor.getTrainLines(data, "R3")[4]
+	assert(disabled.cells[2] == "D - E (- G)" and disabled.color == TimetableEditor.DISABLED_COLOR and disabled.tip:find("Obieg jest wyłączony.", 1, true), disabled.cells[2])
+	data.circulations[4].timetables = {"R3"}
 	assert(TimetableEditor.getTrainLines(data, "R3")[3].tip:find("Przyjeżdża rozkładem R2\nJedzie dalej rozkładem R4, odłączany na stacji E", 1, true))
 	assert(show("R5") == "" and #TimetableEditor.getRemovalLines(data, "R5") == 1, "in no circulation: only the question")
 	assert(TimetableEditor.getRemovalLines(data, "R4")[2] == "Zostanie usunięty także z obiegu: W2." and TimetableEditor.getRemovalLines(data, "R1")[2] == "Zostanie usunięty także z obiegów: L, W1.")
 	-- A second circulation of the whole train.
 	table.insert(data.circulations, {id = "P", start = {track = "V"}, timetables = {"R3"}})
 	local lines = TimetableEditor.getTrainLines(data, "R3")
-	assert(#lines == 5 and lines[5].id == "P" and lines[5].color)
+	assert(#lines == 5 and lines[5].id == "P" and lines[5].color and lines[5].cells[2] == "D - F")
 end)
 
 T.test("the group selected is moved with the buttons where its order does not matter, and the order is kept when a circulation is renamed", function()
