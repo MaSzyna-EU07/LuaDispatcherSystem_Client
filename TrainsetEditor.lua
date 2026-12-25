@@ -18,13 +18,14 @@ local TrainsetEditor = Class:derive("TrainsetEditor")
 ---@type GuiTableColumn[]
 TrainsetEditor.COLUMNS = {
 	{title = "Nr", width = 2, sortable = false},
-	{title = "Nazwa", width = 14, sortable = false},
+	{title = "Nazwa", width = 11, sortable = false},
 	{title = "Typ", sortable = false},
 	{title = "Odwrócony", width = 5, sortable = false},
-	{title = "Sprzęg", width = 12, sortable = false},
-	{title = "Ustawienia", width = 7, sortable = false},
+	{title = "Sprzęg", width = 9, sortable = false},
+	{title = "Ustawienia", width = 6, sortable = false},
 	{title = "Obsada", width = 4, sortable = false},
-	{title = "Ładunek", width = 7, sortable = false},
+	{title = "Ładunek", width = 6, sortable = false},
+	{title = "Grupa", width = 8, sortable = false},
 }
 
 ---What the bits of a coupling join (see `Trainset.COUPLING_BITS`), and their explanations.
@@ -78,6 +79,9 @@ function TrainsetEditor:new(file, place)
 	---What has been written by the change being made, besides the trainset.
 	---@type {object: table, field: string|integer, value: any}[]
 	self.written = {}
+	---Where the trains of the timetables change their direction, once found, see `:getReversals()`.
+	---@type table<string, table<integer, true>>
+	self.reversals = {}
 end
 
 ---Returns whether the trainset can be edited: it has vehicles, and all of them have been read.
@@ -140,26 +144,352 @@ function TrainsetEditor:undo()
 	return true
 end
 
----Returns the circulations of the groups of cars whose vehicles are named in this trainset: the ones starting together with its circulation
----(see `TimetableFile.findStartPartners()`), also the disabled ones.
+---Returns the circulations of the groups of cars (see `TimetableFile.PARTS`) the vehicles of this trainset may belong to, also the disabled ones:
+---its own circulation, if it is of cars, and the others starting together with it (see `TimetableFile.findStartPartners()`). For a trainset
+---of no circulation, the ones whose cars are given by no trainset, e.g. the ones a shunting program brings from it.
 ---@return table[]
 function TrainsetEditor:getGroups()
 	local groups = {}
 	local own = self.place.circulation
-	if not own then
+	if own and not TimetableFile.getPart(own) then
 		return groups
 	end
-	local track, first = _Utils.asTable(own.start).track, _Utils.asTable(own.timetables)[1]
-	if not track or not first then
-		return groups
+	if own and TimetableFile.getPart(own) == "cars" then
+		table.insert(groups, own)
+	end
+	-- The locomotives and the groups starting together with a trainset given.
+	local given = {}
+	local partners = own and {} or TimetableFile.findStartPartners(self.file)
+	for i, pair in ipairs(partners) do
+		given[pair.locomotive] = given[pair.locomotive] or _Utils.asTable(pair.locomotive.start).trainset ~= nil or _Utils.asTable(pair.cars.start).trainset ~= nil
+	end
+	for i, pair in ipairs(partners) do
+		given[pair.cars] = given[pair.locomotive]
 	end
 	for i, other in ipairs(_Utils.asTable(self.file.circulations)) do
 		local start = _Utils.asTable(other.start)
-		if other ~= own and TimetableFile.isNameList(other.vehicles) and not start.trainset and start.track == track and _Utils.asTable(other.timetables)[1] == first then
-			table.insert(groups, other)
+		if other ~= own and TimetableFile.getPart(other) == "cars" and not start.trainset then
+			local belongs
+			if own then
+				local track, first = _Utils.asTable(own.start).track, _Utils.asTable(own.timetables)[1]
+				belongs = track ~= nil and first ~= nil and start.track == track and _Utils.asTable(other.timetables)[1] == first
+			else
+				belongs = not given[other]
+			end
+			if belongs then
+				table.insert(groups, other)
+			end
 		end
 	end
 	return groups
+end
+
+---Returns the group whose vehicles are not named, so that it has all the cars of this trainset which are in no other one, as long as there is only
+---one such group. A trainset of no circulation has none, as its cars may be in no group.
+---@param without table? A group left out, as if it was not there.
+---@return table?
+function TrainsetEditor:getRestGroup(without)
+	local rest = nil
+	if self.place.circulation then
+		for i, group in ipairs(self:getGroups()) do
+			if group ~= without and not TimetableFile.isNameList(group.vehicles) and (group == self.place.circulation or not TimetableFile.isDisabled(group)) then
+				if rest then
+					return nil
+				end
+				rest = group
+			end
+		end
+	end
+	return rest
+end
+
+---Returns the places of the vehicles of the locomotive: the ones with a driver, with their units.
+---@return table<integer, true>
+function TrainsetEditor:getLocomotive()
+	local places = {}
+	for i, place in ipairs(self:getTrainset():extendToUnits(self:getTrainset():getDriven())) do
+		places[place] = true
+	end
+	return places
+end
+
+---What a vehicle belongs to: the locomotive, a group of cars (its circulation), by its name or as the one having the rest of the cars
+---(see `TrainsetEditor:getRestGroup()`), another group naming it too, which is wrong, and whether the trainset may have groups at all.
+---@alias TrainsetMember {locomotive: boolean, group: table?, rest: boolean, other: table?, hasGroups: boolean}
+
+---Returns what each vehicle of this trainset belongs to, by their places. A disabled group counts only for the vehicles no other one names.
+---@return TrainsetMember[]
+function TrainsetEditor:getMembers()
+	local named, others = {}, {}
+	local groups = self:getGroups()
+	for i, disabled in ipairs({false, true}) do
+		for j, group in ipairs(groups) do
+			local names = TimetableFile.isNameList(group.vehicles) and TimetableFile.isDisabled(group) == disabled and group.vehicles or {}
+			for k, name in ipairs(names) do
+				name = name:lower()
+				if not named[name] then
+					named[name] = group
+				elseif named[name] ~= group and not disabled then
+					others[name] = others[name] or group
+				end
+			end
+		end
+	end
+	local rest, locomotive = self:getRestGroup(), self:getLocomotive()
+	local hasGroups = #groups > 0 or self.place.circulation ~= nil and TimetableFile.getPart(self.place.circulation) ~= nil
+	local members = {}
+	for i, vehicle in ipairs(self:getTrainset().vehicles) do
+		local name = vehicle.name:lower()
+		local isRest = not named[name] and not locomotive[i] and rest ~= nil
+		members[i] = {locomotive = locomotive[i] == true, group = named[name] or isRest and rest or nil, rest = isRest, other = others[name], hasGroups = hasGroups}
+	end
+	return members
+end
+
+---Writes the names of the vehicles of the given group, or removes them if there are none, as a part of the change being made.
+---@param group table The circulation of the group.
+---@param places table<integer, true> The places of its vehicles in this trainset. The names it has from elsewhere are kept after them.
+function TrainsetEditor:setMembers(group, places)
+	local names, own = {}, {}
+	for i, vehicle in ipairs(self:getTrainset().vehicles) do
+		own[vehicle.name:lower()] = true
+		if places[i] then
+			table.insert(names, vehicle.name)
+		end
+	end
+	local old = TimetableFile.isNameList(group.vehicles) and group.vehicles or {}
+	for i, name in ipairs(old) do
+		if not own[name:lower()] then
+			table.insert(names, name)
+		end
+	end
+	if table.concat(names, " ") ~= table.concat(old, " ") then
+		self:set(group, "vehicles", #names > 0 and names or nil)
+	end
+end
+
+---Puts the vehicles of the given places, with their units, in the given group, without ending the change being made. The locomotive
+---can only be taken out of one.
+---The group having the rest of the cars gets the names of the ones it keeps, if any of them leaves it.
+---@param places integer[] The places.
+---@param group table? The circulation of the group, or `nil` for none.
+function TrainsetEditor:assign(places, group)
+	local members = self:getMembers()
+	---@type table<integer, true>, table<table|false, true>
+	local changed, affected = {}, {}
+	for i, place in ipairs(self:getTrainset():extendToUnits(places)) do
+		local member = members[place]
+		if (not member.locomotive or not group) and (member.group ~= group or member.other) then
+			changed[place] = true
+			affected[group or false], affected[member.group or false], affected[member.other or false] = true, true, true
+		end
+	end
+	for i, other in ipairs(self:getGroups()) do
+		if affected[other] then
+			local names, own = {}, {}
+			for j, name in ipairs(TimetableFile.isNameList(other.vehicles) and other.vehicles or {}) do
+				names[name:lower()] = true
+			end
+			for place, member in ipairs(members) do
+				if changed[place] then
+					own[place] = other == group or nil
+				else
+					own[place] = names[self:getTrainset().vehicles[place].name:lower()] or (member.rest and member.group == other) or nil
+				end
+			end
+			self:setMembers(other, own)
+		end
+	end
+end
+
+---Puts the vehicles of the given places, with their units, in the given group of cars, or in none.
+---@param places integer[] The places.
+---@param group table? The circulation of the group, see `TrainsetEditor:getGroups()`, or `nil` for none.
+---@return boolean #Whether anything has changed: the locomotive is in no group.
+function TrainsetEditor:setGroup(places, group)
+	self:assign(places, group)
+	return self:finishChange()
+end
+
+---Returns what a new group of the vehicles of the given places would be (see `TrainsetEditor:addGroup()`): the places of its cars, and,
+---if this trainset is of a circulation of the whole train, the places of the other cars, which get a group of their own then.
+---If no cars are given and there are no groups yet, the new one is of all the cars.
+---Returns `nil` and why if there cannot be one.
+---@param places integer[] The places.
+---@return {places: integer[], others: integer[]?}?, string?
+function TrainsetEditor:planGroup(places)
+	local own = self.place.circulation
+	if not own then
+		return nil, "Grupa wagonów to obieg z rozkładami. Dodaj obieg wagonów w zakładce „Obiegi”, a potem wybierz go tutaj."
+	elseif not _Utils.asTable(own.start).track then
+		return nil, "Pociąg z grupami wagonów musi zaczynać na torze, a nie na końcu scenerii."
+	elseif #_Utils.asTable(own.timetables) == 0 then
+		return nil, "Obieg nie ma rozkładów. Dodaj je, zanim podzielisz wagony na grupy."
+	end
+	local locomotive = self:getLocomotive()
+	local whole = not TimetableFile.getPart(own)
+	if whole and not next(locomotive) then
+		return nil, "Skład nie ma maszynisty, więc nie wiadomo, który pojazd jest lokomotywą."
+	end
+	local cars, chosen = {}, {}
+	for i, place in ipairs(self:getTrainset():extendToUnits(places)) do
+		if not locomotive[place] then
+			table.insert(cars, place)
+			chosen[place] = true
+		end
+	end
+	local others = {}
+	for i = 1, #self:getTrainset().vehicles do
+		if not locomotive[i] and not chosen[i] then
+			table.insert(others, i)
+		end
+	end
+	if #cars == 0 then
+		if #others == 0 then
+			return nil, "Skład nie ma wagonów poza lokomotywą."
+		elseif #self:getGroups() > 0 then
+			return nil, "Zaznacz wagony, które mają tworzyć grupę. Pojazd z maszynistą należy do lokomotywy."
+		end
+		cars, others = others, {}
+	end
+	return {places = cars, others = whole and others or nil}
+end
+
+---Renames the given group of cars, which is its circulation. Returns why it cannot be done, or `nil` if it has been.
+---@param group table The circulation of the group.
+---@param id string The name entered.
+---@return string?
+function TrainsetEditor:renameGroup(group, id)
+	id = _Utils.strTrim(id)
+	local problem = TimetableEditor.getCirculationIDProblem(self.file, tostring(group.id), id)
+	if not problem and id ~= tostring(group.id) then
+		self:set(group, "id", id)
+		self:finishChange()
+	end
+	return problem
+end
+
+---Returns whether the locomotive of this trainset would be the one of a whole train again without the given group: it is its only one, the two
+---have the same timetables, and no other cars go with any of them.
+---@param group table The circulation of the group.
+---@return boolean
+function TrainsetEditor:isOnlyGroup(group)
+	local own = self.place.circulation
+	if not own or TimetableFile.getPart(own) ~= "locomotive" or #self:getGroups() > 1 then
+		return false
+	end
+	local numbers = {}
+	for i, number in ipairs(_Utils.asTable(own.timetables)) do
+		numbers[number] = true
+	end
+	for i, other in ipairs(self.file.circulations) do
+		for j, number in ipairs(other ~= own and other ~= group and _Utils.asTable(other.timetables) or {}) do
+			if numbers[number] then
+				return false
+			end
+		end
+	end
+	return table.concat(_Utils.asTable(own.timetables), " ") == table.concat(_Utils.asTable(group.timetables), " ")
+end
+
+---Returns what the removal of the given group would do (see `TrainsetEditor:removeGroup()`): how many vehicles of this trainset it has, whether
+---the circulation of the locomotive becomes the one of the whole train again (see `TrainsetEditor:isOnlyGroup()`), and otherwise the group which
+---gets the cars, as the one having the rest of them, or `nil` if they will be in none. Returns `nil` if it cannot be removed here:
+---the trainset is in its circulation.
+---@param group table The circulation of the group.
+---@return {count: integer, whole: boolean, rest: table?}?
+function TrainsetEditor:planGroupRemoval(group)
+	if group == self.place.circulation then
+		return nil
+	end
+	local count = 0
+	for i, member in ipairs(self:getMembers()) do
+		count = count + (member.group == group and 1 or 0)
+	end
+	return {count = count, whole = self:isOnlyGroup(group), rest = self:getRestGroup(group)}
+end
+
+---Removes the given group: its circulation, while its timetables and vehicles stay, see `TrainsetEditor:planGroupRemoval()`.
+---@param group table The circulation of the group.
+---@return boolean #Whether it could be done.
+function TrainsetEditor:removeGroup(group)
+	local plan = self:planGroupRemoval(group)
+	if not plan then
+		return false
+	end
+	local circulations = {}
+	for i, circulation in ipairs(self.file.circulations) do
+		if circulation ~= group then
+			table.insert(circulations, circulation)
+		end
+	end
+	self:set(self.file, "circulations", circulations)
+	if plan.whole then
+		self:set(assert(self.place.circulation), "part", nil)
+	end
+	return self:finishChange()
+end
+
+---Adds a circulation of cars starting together with the one of this trainset, as a part of the change being made.
+---@param source table The circulation whose timetables and other data it gets.
+---@param base string The ID wanted, see `TimetableEditor.getFreeCirculationID()`.
+---@return table
+function TrainsetEditor:addCars(source, base)
+	local timetables, circulations = {}, {}
+	for i, number in ipairs(_Utils.asTable(source.timetables)) do
+		timetables[i] = number
+	end
+	local cars = {
+		id = TimetableEditor.getFreeCirculationID(self.file, base), part = "cars", start = {track = assert(self.place.circulation).start.track}, timetables = timetables,
+		carrier = source.carrier, parking = source.parking, disabled = source.disabled,
+	}
+	for i, circulation in ipairs(self.file.circulations) do
+		circulations[i] = circulation
+	end
+	table.insert(circulations, cars)
+	self:set(self.file, "circulations", circulations)
+	return cars
+end
+
+---Makes a new group of the vehicles of the given places, see `TrainsetEditor:planGroup()`: a circulation of cars with the timetables of the group
+---they have been in, or of the first group, or else of the circulation of this trainset. A circulation of the whole train becomes the one of its
+---locomotive, and its other cars, if any, get a group of their own.
+---@param places integer[] The places.
+---@return table[]? #The circulations added, the one of the given vehicles first, or `nil` if it cannot be done.
+function TrainsetEditor:addGroup(places)
+	local plan = self:planGroup(places)
+	if not plan then
+		return nil
+	end
+	local own = assert(self.place.circulation)
+	local added = {}
+	if plan.others then
+		self:set(own, "part", "locomotive")
+		added[1] = self:addCars(own, own.id .. "_W")
+		if #plan.others > 0 then
+			added[2] = self:addCars(own, own.id .. "_W")
+		end
+		-- By their names from the start: a group without them would have the rest of the cars.
+		for i, list in ipairs({plan.places, #plan.others > 0 and plan.others or nil}) do
+			local members = {}
+			for j, place in ipairs(list) do
+				members[place] = true
+			end
+			self:setMembers(added[i], members)
+		end
+	else
+		local source = self:getMembers()[plan.places[1]].group or self:getGroups()[1]
+		-- The names are given before the group is there, so that the one having the rest of the cars gives up only these.
+		self:assign(plan.places, nil)
+		added[1] = self:addCars(source or own, source and tostring(source.id) or own.id .. "_W")
+		local members = {}
+		for i, place in ipairs(plan.places) do
+			members[place] = true
+		end
+		self:setMembers(added[1], members)
+	end
+	self:finishChange()
+	return added
 end
 
 ---Returns the names of the vehicles of the other trainsets of the file, in lower case, with where each one is. The circulations disabled are left
@@ -207,18 +537,20 @@ function TrainsetEditor:setName(index, name)
 			return
 		end
 	end
+	local elsewhere = self:getOtherNames()[old] ~= nil
 	for i, circulation in ipairs(self:getGroups()) do
 		local names, found = {}, false
-		for j, member in ipairs(circulation.vehicles) do
+		for j, member in ipairs(TimetableFile.isNameList(circulation.vehicles) and circulation.vehicles or {}) do
 			local same = member:lower() == old
 			names[j] = same and name or member
 			found = found or same
 		end
-		if found then
+		-- A group brought from a trainset of no circulation may name the vehicle of another one.
+		if found and (self.place.circulation or not elsewhere) then
 			self:set(circulation, "vehicles", names)
 		end
 	end
-	if self:getOtherNames()[old] then
+	if elsewhere then
 		return
 	end
 	for i, program in ipairs(_Utils.asTable(self.file.shunting)) do
@@ -296,13 +628,13 @@ function TrainsetEditor:remove(places)
 		gone[vehicle.name:lower()] = nil
 	end
 	for i, circulation in ipairs(self:getGroups()) do
-		local kept = {}
-		for j, name in ipairs(circulation.vehicles) do
+		local kept, names = {}, TimetableFile.isNameList(circulation.vehicles) and circulation.vehicles or {}
+		for j, name in ipairs(names) do
 			if not gone[name:lower()] then
 				table.insert(kept, name)
 			end
 		end
-		if #kept < #circulation.vehicles then
+		if #kept < #names then
 			self:set(circulation, "vehicles", #kept > 0 and kept or nil)
 			table.insert(groups, tostring(circulation.id))
 		end
@@ -433,16 +765,32 @@ function TrainsetEditor.describeCoupling(coupling)
 	return coupling .. (Trainset.hasBit(coupling, Trainset.PERMANENT) and " (stały)" or "")
 end
 
+---Returns what the given vehicle belongs to, as the table shows it: the ID of its group, in parentheses if the group has it as the rest of the cars,
+---or nothing if the trainset has no groups.
+---@param member TrainsetMember What it belongs to.
+---@return string
+function TrainsetEditor.describeMember(member)
+	if member.group then
+		local id = tostring(member.group.id)
+		return member.rest and "(" .. id .. ")" or id
+	elseif not member.hasGroups then
+		return ""
+	end
+	return member.locomotive and "lokomotywa" or "—"
+end
+
 ---Returns the cells of the row of the vehicle of the given place, and its tip: the vehicle as it is written, and what its coupling joins.
 ---@param index integer The place.
+---@param members TrainsetMember[]? What the vehicles belong to (see `TrainsetEditor:getMembers()`), if it has been found already, e.g. for all of them.
 ---@return string[] cells
 ---@return string tip
-function TrainsetEditor:getRow(index)
+function TrainsetEditor:getRow(index, members)
 	local trainset = self:getTrainset()
 	local vehicle = trainset.vehicles[index]
 	local coupling = Trainset.getCoupling(vehicle)
 	local offset = tonumber(vehicle.offset) or 0
 	local last = index == #trainset.vehicles
+	local member = (members or self:getMembers())[index]
 	local parts = {}
 	for i, part in ipairs(TrainsetEditor.COUPLING_PARTS) do
 		if Trainset.hasBit(coupling, part.bit) then
@@ -456,19 +804,116 @@ function TrainsetEditor:getRow(index)
 		vehicle.parameters or "",
 		TrainsetEditor.DRIVER_NAMES[vehicle.driver] or "",
 		vehicle.loadType and vehicle.load .. " " .. vehicle.loadType or "",
+		TrainsetEditor.describeMember(member),
 	}
 	local lines = {Trainset.renderVehicle(vehicle)}
 	if offset ~= 0 and offset ~= -1 then
 		table.insert(lines, string.format("Odstęp od poprzedniego pojazdu: %s m", vehicle.offset))
 	end
 	table.insert(lines, "Sprzęg z następnym: " .. (#parts > 0 and table.concat(parts, ", ") or "brak"))
+	if member.rest then
+		table.insert(lines, string.format("Obieg %s nie ma podanych pojazdów, więc należą do niego wszystkie wagony spoza innych grup.", tostring(assert(member.group).id)))
+	end
 	return cells, table.concat(lines, "\n")
 end
 
----Returns what is wrong with the trainset: the names given twice, no driver or several of them, and the vehicles not coupled; and the places of
----the vehicles with a name given twice. The trainsets of no circulation may have no driver, e.g. of cars standing on a track.
+---Returns whether the train of the given timetable changes its direction at each of its stations (see `TrainWays.getReversalStops()`), found once.
+---@param number string The number of the timetable.
+---@return table<integer, true>
+function TrainsetEditor:getReversals(number)
+	self.reversals[number] = self.reversals[number] or TimetableEditor.getReversals(number, _Utils.asTable(self.file.timetables)[number])
+	return self.reversals[number]
+end
+
+---Returns what is wrong with the groups of cars of this trainset: the cars in no group or in two, a group without cars or with cars which do not stand
+---next to each other, a locomotive in a group, a group naming a vehicle which is not there, and the groups standing in a wrong order (see `TimetableFile.checkGroupOrder()`);
+---and the places of the vehicles with a wrong group. The cars of a trainset of no circulation may be in none.
 ---@return Message[] problems
 ---@return table<integer, true> places
+function TrainsetEditor:checkGroups()
+	local problems, places = {}, {}
+	local own = self.place.circulation
+	local members, vehicles = self:getMembers(), self:getTrainset().vehicles
+	local ungrouped, counts, runs, order, driven = {}, {}, {}, {}, nil
+	for i, member in ipairs(members) do
+		local group = member.group
+		if group and member.other then
+			places[i] = true
+			table.insert(problems, Message("trainset.twoGroups", {vehicle = vehicles[i].name, group = tostring(group.id), other = tostring(member.other.id)}))
+		end
+		if group and member.locomotive and not TimetableFile.isDisabled(group) then
+			places[i] = true
+			table.insert(problems, Message("trainset.locomotiveInGroup", {vehicle = vehicles[i].name, group = tostring(group.id)}))
+		end
+		if group then
+			if not counts[group] then
+				table.insert(order, group)
+			end
+			counts[group] = (counts[group] or 0) + 1
+			if i == 1 or members[i - 1].group ~= group then
+				runs[group] = (runs[group] or 0) + 1
+			end
+		elseif member.locomotive then
+			-- How many groups stand before the locomotive.
+			driven = driven or #order
+		else
+			table.insert(ungrouped, i)
+		end
+	end
+	for i, group in ipairs(order) do
+		if runs[group] > 1 then
+			table.insert(problems, Message("trainset.groupSplit", {group = tostring(group.id)}))
+		end
+	end
+	local groups = self:getGroups()
+	-- A locomotive alone needs no groups, and the cars of a whole train are in none.
+	if not own or not TimetableFile.getPart(own) then
+		return problems, places
+	end
+	if #ungrouped > 0 then
+		local names = {}
+		for i, place in ipairs(ungrouped) do
+			names[i] = vehicles[place].name
+			places[place] = true
+		end
+		table.insert(problems, Message("trainset.noGroup", {vehicles = table.concat(names, ", ")}))
+	end
+	local known, enabled = {}, {}
+	for i, name in ipairs(Trainset.getNames(self:getTrainset():render())) do
+		known[name:lower()] = true
+	end
+	for i, group in ipairs(groups) do
+		if not TimetableFile.isDisabled(group) then
+			if not counts[group] then
+				table.insert(problems, Message("trainset.groupEmpty", {group = tostring(group.id)}))
+			end
+			for j, name in ipairs(TimetableFile.isNameList(group.vehicles) and group.vehicles or {}) do
+				if not known[name:lower()] then
+					table.insert(problems, Message("circulations.problem", {circulation = tostring(group.id), problem = Message("circulations.vehicleNotInTrainset", {vehicle = name})}))
+				end
+			end
+		end
+	end
+	-- The order of the groups from the locomotive, if it stands at an end of them.
+	for i = 1, #order do
+		local group = driven == 0 and order[i] or order[#order + 1 - i]
+		if not TimetableFile.isDisabled(group) then
+			table.insert(enabled, group)
+		end
+	end
+	local locomotive = TimetableFile.getPart(own) == "locomotive" and own or TimetableEditor.getStartGroup(self.file, own)[1]
+	if locomotive and #enabled > 1 and (driven == 0 or driven == #order) and TimetableFile.getPart(locomotive) == "locomotive" then
+		local number = _Utils.asTable(locomotive.timetables)[1]
+		_Utils.tableAddInplace(problems, TimetableFile.checkGroupOrder(self.file, locomotive, enabled, function(index) return self:getReversals(number)[index] == true end))
+	end
+	return problems, places
+end
+
+---Returns what is wrong with the trainset: the names given twice, no driver or several of them, and the vehicles not coupled; and the places of
+---the vehicles with a name given twice, and of the ones with a wrong group (see `TrainsetEditor:checkGroups()`). The trainsets of no circulation may have no driver, e.g. of cars standing on a track.
+---@return Message[] problems
+---@return table<integer, true> places
+---@return table<integer, true> groupPlaces
 function TrainsetEditor:check()
 	local problems, places = {}, {}
 	local others, seen = self:getOtherNames(), {}
@@ -483,7 +928,10 @@ function TrainsetEditor:check()
 	end
 	local circulation = self.place.circulation
 	local needsDriver = circulation ~= nil and TimetableFile.getPart(circulation) ~= "cars"
-	return _Utils.tableAdd(problems, self:getTrainset():check(needsDriver)), places
+	_Utils.tableAddInplace(problems, self:getTrainset():check(needsDriver))
+	local groupProblems, groupPlaces = self:checkGroups()
+	_Utils.tableAddInplace(problems, groupProblems)
+	return problems, places, groupPlaces
 end
 
 return TrainsetEditor

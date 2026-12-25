@@ -3,6 +3,7 @@
 local T = dofile("tests/helper.lua")
 local TimetableEditor = require("TimetableEditor")
 local TimetableFile = require("lua.core.TimetableFile")
+local Message = require("lua.core.Message")
 local TextInput = require("gui.TextInput")
 
 local TRAINSET = "trainset rozklad t1 -0.1 -0.1 node -1 0 b10_1 dynamic pkp\\14xa b10_1 141a 0 passenger 115 0 enddynamic "
@@ -481,6 +482,11 @@ T.test("the groups of cars starting together with a locomotive name their vehicl
 	assert(table.concat(data.circulations[3].vehicles, "|") == "b10_1|B10_2" and TimetableEditor.getGroupVehiclesText(data.circulations[3]) == "b10_1, B10_2")
 	TimetableEditor.setGroupVehicles(data.circulations[3], " ")
 	assert(data.circulations[3].vehicles == nil and TimetableEditor.getGroupVehiclesText(data.circulations[3]) == "")
+	-- A group left without cars is red in the list, with the reason in its form.
+	data.circulations[1].vehicles = TimetableFile.getTrainsetVehicles(TRAINSET)
+	local problems = TimetableEditor.getCirculationProblems(data, data.circulations[3], PLACES)
+	assert(TimetableEditor.getCirculationLines(data, PLACES)[3].color and #problems == 1 and Message.toText(problems[1], "pl"):find("grupa nie ma żadnego wagonu"), #problems)
+	data.circulations[1].vehicles = nil
 	-- A third circulation of R1: of cars again, as R1 has its locomotive.
 	assert(TimetableEditor.getNewCirculationPart(data, "R1") == "cars")
 	assert(TimetableEditor.addToChain(data, data.circulations[3], "R2") == nil, "R2 also in the cars of C1")

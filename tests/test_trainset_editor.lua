@@ -81,16 +81,170 @@ T.test("the names given twice are told and given free ones, a group keeping the 
 	local data = file()
 	data.circulations[1].start.trainset = trainset(node("L", 3, "headdriver"), node("A", 3), node("a", 3), node("SM42", 0, "reardriver"))
 	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	table.remove(data.circulations, 3)
+	data.circulations[2].vehicles = {"a"}
 	local problems, places = edited:check()
 	assert(#problems == 3 and places[3] and places[4] and not places[2], Message.toText(problems[1], "pl"))
 	local renamed = edited:fixNames()
 	assert(#renamed == 2 and renamed[1].new == "a_2" and renamed[2].new == "SM42_2" and data.circulations[2].vehicles[1] == "a" and data.shunting[1].locomotive == "sm42")
-	assert(#edited:check() == 1 and #edited.history == 1)
+	local left = edited:check()
+	assert(#left == 2 and left[2].key == "trainset.noGroup" and #edited.history == 1, "several drivers, and the second one of the name is in no group now")
 	-- The cars standing without a locomotive need no driver.
 	data.trainsets[2] = trainset(node("X", 3), node("Y", 3))
 	assert(#TrainsetEditor(data, {index = 2}):check() == 0)
 	data.trainsets[3] = "trainset x t1 0 0 node -1 0 a dynamic b endtrainset"
 	assert(not TrainsetEditor(data, {index = 3}):isReadable())
+end)
+
+---Returns the names of the vehicles of the given circulation, or `-`.
+local function names(circulation)
+	return circulation.vehicles and table.concat(circulation.vehicles, ",") or "-"
+end
+
+---Returns the groups of the vehicles of the trainset edited, as the table shows them.
+local function groups(edited)
+	local texts = {}
+	for i = 1, #edited:getTrainset().vehicles do
+		texts[i] = edited:getRow(i)[9]
+	end
+	return table.concat(texts, " ")
+end
+
+---Returns the texts of the problems of the trainset edited, one in a line.
+local function problemsOf(edited)
+	local lines = {}
+	for i, problem in ipairs((edited:check())) do
+		lines[i] = Message.toText(problem, "pl")
+	end
+	return table.concat(lines, "\n")
+end
+
+T.test("the vehicles are put in another group of cars or in none, with what is wrong with the groups told", function()
+	local data = file()
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	assert(groups(edited) == "lokomotywa W1 W1 W2" and problemsOf(edited) == "", problemsOf(edited))
+	assert(edited:setGroup({3}, data.circulations[3]) and names(data.circulations[2]) == "A" and names(data.circulations[3]) == "B,C", "in the order of the trainset")
+	assert(not edited:setGroup({3, 4}, data.circulations[3]) and not edited:setGroup({1}, data.circulations[3]) and #edited.history == 1, "nothing has changed")
+	edited:undo()
+	assert(names(data.circulations[2]) == "a,B" and names(data.circulations[3]) == "C")
+	-- Not next to each other, then in none.
+	assert(edited:setGroup({3}, data.circulations[3]) and edited:setGroup({4}, data.circulations[2]) and problemsOf(edited):find("wagony grupy W1 nie stoją obok siebie"))
+	assert(edited:setGroup({4}, nil) and groups(edited) == "lokomotywa W1 W2 —" and problemsOf(edited) == "poza grupami wagonów: C (bez grupy może być tylko druga lokomotywa)", problemsOf(edited))
+	-- In two groups, naming one which is not there, and a group without cars. A disabled group does not count.
+	data.circulations[2].vehicles, data.circulations[3].vehicles = {"A", "B", "C"}, {"b", "X"}
+	local text = problemsOf(edited)
+	assert(text:find("pojazd B jest w dwóch grupach: W1 i W2") and text:find("Obieg W2: pojazdu X nie ma"), text)
+	assert(select(3, edited:check())[3] and edited:setGroup({3}, data.circulations[2]) and names(data.circulations[3]) == "X" and problemsOf(edited):find("grupa W2 nie ma"))
+	data.circulations[3].vehicles, data.circulations[3].disabled = {"B", "C"}, true
+	assert(problemsOf(edited) == "" and edited:setGroup({3}, nil) and names(data.circulations[3]) == "B,C" and names(data.circulations[2]) == "A,C")
+	-- A locomotive named by a group can be taken out of it.
+	data.circulations[2].vehicles = {"L", "A", "B", "C"}
+	assert(problemsOf(edited):find("z maszynistą L jest w grupie wagonów W1") and edited:setGroup({1}, nil) and problemsOf(edited) == "" and groups(edited) == "lokomotywa W1 W1 W1")
+end)
+
+T.test("a group without names has the rest of the cars, and gets the names of the ones it keeps", function()
+	local data = file()
+	data.circulations = {data.circulations[1], {id = "W", part = "cars", start = {track = "A_1"}, timetables = {"R1", "R2"}, carrier = "KM"}}
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	assert(groups(edited) == "lokomotywa (W) (W) (W)" and problemsOf(edited) == "" and select(2, edited:getRow(2)):find("Obieg W nie ma podanych pojazdów"))
+	assert(not edited:setGroup({2, 3}, data.circulations[2]) and names(data.circulations[2]) == "-", "it has them already")
+	-- A new group beside it, with its timetables.
+	local added = assert(edited:addGroup({4}))
+	assert(#added == 1 and added[1].id == "W_2" and data.circulations[3] == added[1] and added[1].carrier == "KM" and added[1].timetables[2] == "R2" and added[1].start.track == "A_1")
+	assert(names(data.circulations[2]) == "A,B" and names(added[1]) == "C" and added[1].timetables ~= data.circulations[2].timetables and groups(edited) == "lokomotywa W W W_2")
+	assert(edited:undo() and #data.circulations == 2 and names(data.circulations[2]) == "-" and not edited:undo())
+	-- The cars given by their own circulation, without a locomotive.
+	data.circulations[2].start.trainset = trainset(node("X", 3), node("Y", 3))
+	edited = TrainsetEditor(data, {circulation = data.circulations[2]})
+	assert(groups(edited) == "(W) (W)" and problemsOf(edited) == "")
+	assert(#assert(edited:addGroup({2})) == 1 and names(data.circulations[2]) == "X" and names(data.circulations[3]) == "Y" and groups(edited) == "W W_2" and problemsOf(edited) == "", problemsOf(edited))
+end)
+
+T.test("a new group in a circulation of the whole train makes it the one of its locomotive, with the other cars in a group too", function()
+	local data = file()
+	local own = {id = "P", start = {track = "A_5", trainset = trainset(node("L", 3, "headdriver"), node("U1", 131), node("U2", 3), node("A", 0))}, timetables = {"R5", "R6"}, parking = 20}
+	data.circulations = {own}
+	local edited = TrainsetEditor(data, {circulation = own})
+	assert(groups(edited) == "   " and problemsOf(edited) == "" and #edited:getGroups() == 0)
+	-- Without cars selected, all of them in one group; the next time they must be selected.
+	for i, places in ipairs({{}, {1}}) do
+		assert(#assert(edited:addGroup(places)) == 1 and names(data.circulations[2]) == "U1,U2,A" and own.part == "locomotive" and problemsOf(edited) == "", problemsOf(edited))
+		assert(assert(select(2, edited:planGroup(places))):find("Zaznacz wagony") and not edited:addGroup(places))
+		assert(edited:undo() and own.part == nil and #data.circulations == 1 and #edited.history == 0)
+	end
+	local plan = assert(edited:planGroup({1, 2}))
+	assert(table.concat(plan.places, ",") == "2,3" and table.concat(assert(plan.others), ",") == "4", "the whole unit")
+	assert(#assert(edited:addGroup({1, 2})) == 2 and own.part == "locomotive" and #data.circulations == 3)
+	assert(data.circulations[2].id == "P_W" and data.circulations[3].id == "P_W_2" and names(data.circulations[2]) == "U1,U2" and names(data.circulations[3]) == "A" and data.circulations[3].parking == 20)
+	assert(groups(edited) == "lokomotywa P_W P_W P_W_2" and problemsOf(edited) == "", problemsOf(edited))
+	assert(edited:undo() and own.part == nil and #data.circulations == 1)
+	assert(#assert(edited:addGroup({2, 4})) == 1 and #data.circulations == 2 and names(data.circulations[2]) == "U1,U2,A", "all the cars")
+	edited:undo()
+	-- Not where it cannot start, without timetables or without a driver.
+	own.timetables = {}
+	assert(assert(select(2, edited:planGroup({2}))):find("nie ma rozkładów"))
+	own.start.track, own.start.sceneryEnd = nil, "A E"
+	assert(assert(select(2, edited:planGroup({2}))):find("na torze"))
+end)
+
+T.test("a group is removed, its cars going to the group of the rest, to none, or to the whole train again", function()
+	local data = file()
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	local w1, w2 = data.circulations[2], data.circulations[3]
+	local plan = assert(edited:planGroupRemoval(w2))
+	assert(plan.count == 1 and not plan.whole and not plan.rest)
+	assert(edited:removeGroup(w2) and groups(edited) == "lokomotywa W1 W1 —" and problemsOf(edited):find("poza grupami wagonów: C") and #data.circulations == 3)
+	assert(edited:undo() and data.circulations[3] == w2 and problemsOf(edited) == "")
+	-- The rest.
+	w2.vehicles = nil
+	assert(assert(edited:planGroupRemoval(w1)).rest == w2 and edited:removeGroup(w1) and groups(edited) == "lokomotywa (W2) (W2) (W2)" and problemsOf(edited) == "")
+	table.remove(data.circulations, 3)
+	-- The only one, with the same timetables: the whole train again, unless other cars go with one of them.
+	assert(assert(edited:planGroupRemoval(w2)).whole and edited:removeGroup(w2) and data.circulations[1].part == nil and groups(edited) == "   " and problemsOf(edited) == "")
+	assert(edited:undo() and data.circulations[1].part == "locomotive" and data.circulations[2] == w2)
+	table.insert(data.circulations, {id = "W9", part = "cars", start = {track = "Z"}, timetables = {"R0", "R1"}})
+	assert(not assert(edited:planGroupRemoval(w2)).whole and edited:removeGroup(w2) and groups(edited) == "lokomotywa — — —" and problemsOf(edited):find("poza grupami"), problemsOf(edited))
+	-- Not the one this trainset is in.
+	w1.start.trainset = trainset(node("X", 0))
+	data.circulations = {w1}
+	edited = TrainsetEditor(data, {circulation = w1})
+	assert(not edited:planGroupRemoval(w1) and not edited:removeGroup(w1) and #data.circulations == 1)
+end)
+
+T.test("a trainset of no circulation has the groups whose cars no trainset gives, keeping the ones they have from elsewhere", function()
+	local data = file()
+	data.trainsets = {trainset(node("X", 3), node("Y", 3)), trainset(node("Z", 3))}
+	local waiting = {id = "W4", part = "cars", start = {track = "A_7"}, vehicles = {"Z"}, timetables = {"R7"}}
+	table.insert(data.circulations, waiting)
+	local edited = TrainsetEditor(data, {index = 1})
+	local found = edited:getGroups()
+	assert(#found == 2 and found[1].id == "W3" and found[2] == waiting, "not the ones starting with the locomotive L")
+	assert(groups(edited) == "— —" and problemsOf(edited) == "")
+	assert(edited:setGroup({2}, waiting) and names(waiting) == "Y,Z" and groups(edited) == "— W4" and problemsOf(edited) == "")
+	assert(edited:renameGroup(waiting, " W4a ") == nil and waiting.id == "W4a" and edited:undo() and waiting.id == "W4")
+	assert(assert(edited:renameGroup(waiting, "W1")):find("już istnieje") and assert(edited:renameGroup(waiting, " ")):find("puste") and #edited.history == 1)
+	assert(edited:renameGroup(waiting, "W4") == nil and #edited.history == 1, "nothing has changed")
+	assert(edited:rename(2, "Y2") == nil and names(waiting) == "Y2,Z")
+	local _, left = edited:remove({2})
+	assert(names(waiting) == "Z" and left and left[1] == "W4")
+	assert(assert(select(2, edited:planGroup({1}))):find("obieg z rozkładami"))
+end)
+
+T.test("the groups standing in a wrong order are told, from the locomotive at either end", function()
+	local data = file()
+	local stations = {{name = "A", track = "1", travelTime = 0}, {name = "M", travelTime = 5, stopTime = 2}, {name = "B", track = "1", travelTime = 5}}
+	data.timetables = {R1 = {start = "10:00", stations = stations}, R2 = {start = "11:00", stations = {{name = "M", travelTime = 0}, {name = "C", travelTime = 5}}}}
+	data.circulations[2].timetables = {"R1", "R2"}
+	local previous = _MapIndex
+	---@diagnostic disable-next-line: assign-type-mismatch
+	_MapIndex = nil
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	assert(problemsOf(edited) == "grupa W1 zostaje na stacji M rozkładu R1, a W2 jedzie dalej, ale to W1 będzie wtedy stać przy lokomotywie", problemsOf(edited))
+	edited:turnPart({2, 3, 4})
+	assert(problemsOf(edited) == "", problemsOf(edited))
+	edited:turnPart({})
+	assert(short(data.circulations[1].start.trainset):find("^A") and problemsOf(edited) == "", problemsOf(edited))
+	_MapIndex = previous
 end)
 
 T.test("the couplings, the drivers and the loads of several vehicles are set at once, and what has not changed is not written", function()
@@ -203,6 +357,70 @@ T.test("the window pastes, tells the names changed, and shows the fields of seve
 	data.trainsets[1] = "trainset x"
 	editor:editTrainset({index = 1})
 	assert(T.notifications[1]:find("Nie można edytować") and editor:isShown())
+	_Project = previous
+end)
+
+T.test("the window puts the cars in groups with its buttons, and asks before it splits a circulation of the whole train", function()
+	local previous = _Project
+	local data = file()
+	local editor, ui = newWindow(data)
+	local dialogs = {}
+	ui.showDialog = function(_, title, lines, choices) table.insert(dialogs, {title = title, lines = lines, choices = choices}) end
+	editor:editTrainset({circulation = data.circulations[1]})
+	local window = editor.trainsetEditor
+	local list = window.table.list
+	local function button(id) return window.window.content:find(id) --[[@as GuiButton]] end
+	assert(#window.groupButtons == 3 and not button("group1").enabled and not button("newGroup").enabled)
+	list:pick(list.items[2].id, false, false)
+	list:pick(list.items[3].id, false, true)
+	assert(button("group1").enabled and button("group1").selected and not button("group2").selected and not button("noGroup").selected)
+	button("group2"):onClick()
+	assert(names(data.circulations[3]) == "A,B,C" and button("group2").selected and #window:getSelectedPlaces() == 2)
+	button("newGroup"):onClick()
+	assert(#data.circulations == 5 and #window.groupButtons == 4 and button("group3").selected and #dialogs == 0)
+	-- The name of the group, written by a click on a button, which works too.
+	assert(window.groupNameInput.enabled and window.groupNameInput.text == "W2_2", window.groupNameInput.text)
+	ui.root:setFocus(window.groupNameInput)
+	window.groupNameInput:edit("Nowa", 4)
+	local pressed = button("group1")
+	ui.root:setFocus(nil)
+	assert(data.circulations[5].id == "Nowa" and button("group3").text == "Nowa" and button("group1") == pressed and list.items[2].cells[9] == "Nowa")
+	T.notifications = {}
+	window:renameGroup("W1")
+	assert(data.circulations[5].id == "Nowa" and window.groupNameInput.text == "Nowa" and T.notifications[1]:find("już istnieje"))
+	list:pick(list.items[4].id, false, true)
+	assert(not window.groupNameInput.enabled and window.groupNameInput.text == "", "in two groups")
+	assert(not button("removeGroup").enabled)
+	-- Removed after the dialog, the cars going to the group left without names.
+	list:pick(list.items[2].id, false, false)
+	assert(button("removeGroup").enabled)
+	button("removeGroup"):onClick()
+	assert(dialogs[1].lines[1]:find("Usunąć grupę Nowa?", 1, true) and dialogs[1].lines[2]:find("Jej wagony (2) przejdą do grupy W1.", 1, true) and #data.circulations == 5)
+	table.remove(dialogs, 1).choices[1].action()
+	assert(#data.circulations == 4 and not button("group3") and button("group1").selected and button("removeGroup").enabled)
+	-- The circulation selected in the tab stays so with its new name.
+	data.circulations[2].vehicles = {"A"}
+	window:refresh()
+	list:pick(list.items[2].id, false, false)
+	window:renameGroup("W1a")
+	assert(data.circulations[2].id == "W1a")
+	-- The whole train: only after the dialog.
+	window.window:close()
+	assert(editor.circulationsTab.id == "W1a", editor.circulationsTab.id)
+	data.circulations = {{id = "P", start = {track = "A_9", trainset = trainset(node("L", 3, "headdriver"), node("A", 3), node("B", 0))}, timetables = {"R1"}}}
+	editor:editTrainset({circulation = data.circulations[1]})
+	assert(#window.groupButtons == 0 and not button("noGroup") and button("newGroup").enabled and not window.groupNameInput.visible)
+	button("newGroup"):onClick()
+	assert(dialogs[1].lines[2]:find("Wszystkie wagony (2)", 1, true))
+	list:pick(list.items[2].id, false, false)
+	button("newGroup"):onClick()
+	assert(dialogs[2].lines[2]:find("zaznaczone (1) i pozostałe (1)", 1, true) and #data.circulations == 1)
+	dialogs[2].choices[1].action()
+	assert(#data.circulations == 3 and #window.groupButtons == 3 and button("group1").selected)
+	-- A trainset of no circulation, when no group waits for one.
+	window.window:close()
+	editor:editTrainset({index = 1})
+	assert(window.window.content:find("noGroups") and not button("newGroup"))
 	_Project = previous
 end)
 

@@ -1,6 +1,7 @@
 local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local Trainset = require("lua.core.Trainset")
+local TimetableFile = require("lua.core.TimetableFile")
 local TrainsetEditor = require("TrainsetEditor")
 local EditorForm = require("EditorForm")
 local Widgets = require("gui.Widgets")
@@ -11,7 +12,7 @@ local Checkbox = require("gui.Checkbox")
 
 ---The window of the editor of a trainset (see `TrainsetEditor`), opened from the tabs "Obiegi" and "Składy" of the editor of the timetables, in whose
 ---place it is shown: the table of the vehicles from the front of the trainset, of which several can be selected, the buttons which change them,
----the fields of the ones selected, and what is wrong with the trainset. Each change is written at once, and can be undone until the window
+---the fields of the ones selected with their group of cars, and what is wrong with the trainset. Each change is written at once, and can be undone until the window
 ---is closed. The vehicles are put in from the clipboard, where the starter of the simulator copies its trains.
 ---
 ---The keys, while the table has the focus, which it has when nothing else does: Delete, Ctrl+Up and Ctrl+Down move, Ctrl+V and Ctrl+Z; Enter goes
@@ -23,7 +24,10 @@ local UITrainsetEditor = Class:derive("UITrainsetEditor")
 ---The size of the window, in units, with its title bar.
 local WIDTH, HEIGHT = 64, 37
 ---The rows of the window: the buttons, the table, the fields of the vehicles selected, and the problems.
-local BUTTONS_Y, TABLE_Y, FIELDS_Y, COUPLING_Y, PARTS_Y, PROBLEMS_Y = 0, 1, 25, 26, 27, 30
+local BUTTONS_Y, TABLE_Y, FIELDS_Y, GROUP_Y, COUPLING_Y, PARTS_Y, PROBLEMS_Y = 0, 1, 25, 26, 27, 28, 30
+---Where the buttons of the groups of cars begin, the widths of the first and the last one, the most a button of a group has, where the name
+---of the group begins, and the width of the button which removes it.
+local GROUP_X, NO_GROUP_WIDTH, NEW_GROUP_WIDTH, GROUP_WIDTH, GROUP_NAME_X, REMOVE_GROUP_WIDTH = 5, 5, 6, 8, 43, 6
 ---How many parts of a coupling are in a row, and the width of each one.
 local PARTS_IN_ROW, PART_WIDTH = 9, 7
 ---The buttons of the drivers.
@@ -61,6 +65,9 @@ function UITrainsetEditor:new(editor)
 	---The trainset edited, while the window is shown.
 	---@type TrainsetEditor?
 	self.edited = nil
+	---The circulation selected in the tab "Obiegi" when the window was shown, whose ID may be changed here.
+	---@type table?
+	self.tabCirculation = nil
 	---The IDs of the rows of the vehicles, which follow them when they are moved, and the last one given.
 	---@type table<TrainsetVehicle, string>
 	self.rowIDs = {}
@@ -144,6 +151,22 @@ function UITrainsetEditor:buildFields()
 	for i, input in ipairs({self.nameInput, self.loadInput, self.loadTypeInput, self.parametersInput}) do
 		input.submitOnBlur = true
 	end
+	content:add(Widgets.Label({left = 0, top = GROUP_Y, width = GROUP_X, height = 1}, "Grupa:"))
+	---What the row of the groups has after its title, built again after each change, see `:buildGroups()`.
+	---@type GuiElement[]
+	self.groupElements = {}
+	---The buttons of the groups of cars, each with its group, or none for the one of no group.
+	---@type {button: GuiButton, group: table?}[]
+	self.groupButtons = {}
+	---The button of a new group, if there is one.
+	---@type GuiButton?
+	self.newGroupButton = nil
+	self.groupNameLabel = content:add(Widgets.Label({left = GROUP_NAME_X, top = GROUP_Y, width = 6, height = 1}, "Nazwa grupy"))
+	self.groupNameInput = content:add(TextInput({left = GROUP_NAME_X + 6, top = GROUP_Y, right = REMOVE_GROUP_WIDTH, height = 1}, "", nil, function(text) self:renameGroup(text) end), "groupName")
+	self.groupNameInput.tip = "Nazwa grupy zaznaczonych wagonów, czyli ID jej obiegu. Zmianę zatwierdza Enter albo wyjście z pola."
+	self.groupNameInput.submitOnBlur = true
+	self.removeGroupButton = content:add(Widgets.Button({right = 0, top = GROUP_Y, width = REMOVE_GROUP_WIDTH, height = 1}, "Usuń grupę", function() self:removeGroup() end), "removeGroup")
+	self.removeGroupButton.tip = "Usuń obieg grupy zaznaczonych wagonów. Wagony i rozkłady zostają.\nNie można tu usunąć grupy, w której obiegu jest podany ten skład."
 	content:add(Widgets.Label({left = 0, top = COUPLING_Y, width = 5, height = 1}, "Sprzęg:"))
 	---@type GuiButton[]
 	self.presetButtons = {}
@@ -181,8 +204,8 @@ function UITrainsetEditor:show(place)
 		return false
 	end
 	self.edited = edited
+	self.tabCirculation = self.editor.circulationsTab:getCirculation()
 	self.rowIDs = {}
-	self.window.title = "Edytor składu - " .. edited:getTitle()
 	self.table.list:setSelection({})
 	self.window:show()
 	self:refresh()
@@ -193,12 +216,20 @@ end
 ---Hides this window, without showing the editor of the timetables.
 function UITrainsetEditor:hide()
 	self.window:hide()
-	self.edited = nil
+	self:endEditing()
+end
+
+---Forgets the trainset edited. The circulation selected in the tab "Obiegi" stays so if it has another ID now.
+function UITrainsetEditor:endEditing()
+	if self.edited and self.tabCirculation then
+		self.editor.circulationsTab.id = tostring(self.tabCirculation.id)
+	end
+	self.edited, self.tabCirculation = nil, nil
 end
 
 ---Shows the editor of the timetables again, as this window has been closed.
 function UITrainsetEditor:onClosed()
-	self.edited = nil
+	self:endEditing()
 	self.editor:show()
 end
 
@@ -246,17 +277,19 @@ function UITrainsetEditor:select(vehicles)
 	self:refreshFields()
 end
 
----Shows the trainset as it is now: the vehicles, the fields and the problems.
+---Shows the trainset as it is now: the title, the vehicles, the fields and the problems.
 function UITrainsetEditor:refresh()
 	local edited = self.edited
 	if not edited then
 		return
 	end
-	local problems, wrong = edited:check()
+	self.window.title = "Edytor składu - " .. edited:getTitle()
+	local problems, wrong, wrongGroup = edited:check()
+	local members = edited:getMembers()
 	local items = {}
 	for i, vehicle in ipairs(edited:getTrainset().vehicles) do
-		local cells, tip = edited:getRow(i)
-		items[i] = {id = self:getRowID(vehicle), cells = cells, tip = tip, value = vehicle, color = wrong[i] and EditorForm.PROBLEM_COLOR or nil}
+		local cells, tip = edited:getRow(i, members)
+		items[i] = {id = self:getRowID(vehicle), cells = cells, tip = tip, value = vehicle, color = (wrong[i] or wrongGroup[i]) and EditorForm.PROBLEM_COLOR or nil}
 	end
 	self.table:setItems(items)
 	local texts = {}
@@ -266,7 +299,58 @@ function UITrainsetEditor:refresh()
 	self.problemsLabel:setText(table.concat(texts, "\n"))
 	self.fixButton.enabled = next(wrong) ~= nil
 	self.undoButton.enabled = #edited.history > 0
+	self:buildGroups()
 	self:refreshFields()
+end
+
+---Shows the buttons of the groups of cars the vehicles may belong to now: no group, each group, and a new one, for a trainset of a circulation.
+---The buttons shown already stay, as one of them may be just pressed, which has written the field left by it.
+function UITrainsetEditor:buildGroups()
+	local edited = assert(self.edited)
+	local groups = edited:getGroups()
+	local content = self.window.content
+	local previous = {}
+	for i, element in ipairs(self.groupElements) do
+		previous[element.id] = element
+	end
+	for i, element in ipairs({self.groupNameLabel, self.groupNameInput, self.removeGroupButton}) do
+		element.visible = #groups > 0
+	end
+	self.groupElements, self.groupButtons, self.newGroupButton = {}, {}, nil
+	local x = GROUP_X
+	---Adds a button after the ones before it.
+	local function add(id, width, text, tip, action)
+		local button = previous[id] or content:add(Widgets.Button(nil, text, action), id)
+		previous[id] = nil
+		button:setLayout({left = x, top = GROUP_Y, width = width, height = 1})
+		button.text, button.action, button.tip = text, action, tip
+		table.insert(self.groupElements, button)
+		x = x + width
+		return button
+	end
+	if #groups > 0 then
+		local none = add("noGroup", NO_GROUP_WIDTH, "Bez grupy", "Zaznaczone pojazdy nie należą do żadnej grupy wagonów, np. druga lokomotywa.", function() self:setGroup(nil) end)
+		self.groupButtons[1] = {button = none, group = nil}
+	elseif not edited.place.circulation then
+		self.groupElements[1] = previous.noGroups or content:add(Widgets.Label({left = x, top = GROUP_Y, right = 0, height = 1},
+			"Żaden obieg wagonów nie czeka na skład. Dodaj go w zakładce „Obiegi”."), "noGroups")
+		previous.noGroups = nil
+	end
+	local width = math.min(GROUP_WIDTH, (GROUP_NAME_X - 1 - GROUP_X - NO_GROUP_WIDTH - NEW_GROUP_WIDTH) / math.max(#groups, 1))
+	for i, group in ipairs(groups) do
+		local id = tostring(group.id)
+		local tip = string.format("Przypisz zaznaczone wagony do obiegu %s%s.\nRozkłady: %s", id, TimetableFile.isDisabled(group) and " (wyłączony)" or "",
+			table.concat(_Utils.asTable(group.timetables), " → "))
+		table.insert(self.groupButtons, {button = add("group" .. i, width, id, tip, function() self:setGroup(group) end), group = group})
+	end
+	if edited.place.circulation then
+		self.newGroupButton = add("newGroup", NEW_GROUP_WIDTH, "Nowa grupa", "Utwórz z zaznaczonych wagonów nową grupę: obieg wagonów z tymi samymi rozkładami,\n"
+			.. "które można potem zmienić w zakładce „Obiegi”.\n"
+			.. "Gdy pociąg nie ma jeszcze grup, a żaden wagon nie jest zaznaczony: grupa ze wszystkich wagonów.", function() self:addGroup() end)
+	end
+	for id, element in pairs(previous) do
+		element:remove()
+	end
 end
 
 ---Shows the given value in the given field: the one of all the vehicles selected, or that they differ.
@@ -311,6 +395,26 @@ function UITrainsetEditor:refreshFields()
 		button.enabled = any
 		button.selected = drivers[driver] == true and next(drivers, next(drivers)) == nil
 	end
+	-- The groups: the one all the vehicles selected are in, but the locomotive, which is in none.
+	local members = edited:getMembers()
+	local cars = 0
+	for i, place in ipairs(places) do
+		cars = cars + (members[place].locomotive and 0 or 1)
+	end
+	for i, entry in ipairs(self.groupButtons) do
+		entry.button.enabled, entry.button.selected = cars > 0 or any and not entry.group, cars > 0
+		for j, place in ipairs(places) do
+			local member = members[place]
+			entry.button.selected = entry.button.selected and (member.locomotive or member.group == entry.group)
+		end
+	end
+	if self.newGroupButton then
+		self.newGroupButton.enabled = any or #self.groupButtons == 0
+	end
+	local group = self:getSelectedGroup()
+	self.groupNameInput.enabled = group ~= nil
+	self.removeGroupButton.enabled = group ~= nil and group ~= edited.place.circulation
+	self.groupNameInput:setText(group and tostring(group.id) or "")
 	-- The couplings: the last vehicle has no next one.
 	local couplings = {}
 	for i, place in ipairs(places) do
@@ -513,6 +617,95 @@ function UITrainsetEditor:setLoad()
 		loadType = self.loadTypeInput.text
 	end
 	self:apply(function(edited, places) return edited:setLoad(places, amount, loadType) end)
+end
+
+---Puts the vehicles selected in the given group of cars, or in none.
+---@param group table? The circulation of the group.
+function UITrainsetEditor:setGroup(group)
+	self:apply(function(edited, places) return edited:setGroup(places, group) end)
+end
+
+---Returns the group of cars all the vehicles selected are in, leaving out the locomotive, if there is one.
+---@return table?
+function UITrainsetEditor:getSelectedGroup()
+	for i, entry in ipairs(self.groupButtons) do
+		if entry.group and entry.button.selected then
+			return entry.group
+		end
+	end
+end
+
+---Gives the group of the vehicles selected the given name, or tells why it cannot be done.
+---@param name string The name entered.
+function UITrainsetEditor:renameGroup(name)
+	local edited, group = self.edited, self:getSelectedGroup()
+	if not edited or not group then
+		return
+	end
+	local old = tostring(group.id)
+	local problem = edited:renameGroup(group, name)
+	if problem then
+		EditorForm.refuse(self.window.content, "groupName", old, problem)
+	elseif tostring(group.id) ~= old then
+		self:onChanged()
+	else
+		self:refreshFields()
+	end
+end
+
+---Removes the group of the vehicles selected (see `TrainsetEditor:removeGroup()`), after asking.
+function UITrainsetEditor:removeGroup()
+	local edited, group = self.edited, self:getSelectedGroup()
+	local plan = edited and group and edited:planGroupRemoval(group)
+	if not edited or not group or not plan then
+		return
+	end
+	local text = string.format("Jej wagony (%d) zostaną w składzie, ale bez grupy.", plan.count)
+	if plan.whole then
+		text = string.format("Obieg %s będzie znów obiegiem całego pociągu.", tostring(edited.place.circulation.id))
+	elseif plan.rest then
+		text = string.format("Jej wagony (%d) przejdą do grupy %s.", plan.count, tostring(plan.rest.id))
+	end
+	self.editor.ui:showDialog("Usuwanie grupy wagonów", {string.format("Usunąć grupę %s? Jej rozkłady zostaną.", tostring(group.id)), text}, {
+		{text = "Usuń", action = function()
+			if edited:removeGroup(group) then
+				self:onChanged()
+			end
+		end},
+		{text = "Anuluj"},
+	})
+end
+
+---Makes a new group of the vehicles selected (see `TrainsetEditor:addGroup()`), or tells why it cannot be done. Asks first if it splits
+---a circulation of the whole train.
+function UITrainsetEditor:addGroup()
+	local edited = self.edited
+	if not edited then
+		return
+	end
+	local places = self:getSelectedPlaces()
+	local plan, problem = edited:planGroup(places)
+	if not plan then
+		_Notifications:post(tostring(problem), NotificationColor.RED)
+		return
+	end
+	local function run()
+		local ids = {}
+		for i, circulation in ipairs(edited:addGroup(places) or {}) do
+			ids[i] = tostring(circulation.id)
+		end
+		self:onChanged()
+		_Notifications:post((#ids > 1 and "Dodano obiegi wagonów: " or "Dodano obieg wagonów: ") .. table.concat(ids, ", "), NotificationColor.GREEN)
+	end
+	if not plan.others then
+		run()
+		return
+	end
+	self.editor.ui:showDialog("Nowa grupa wagonów", {
+		string.format("Obieg %s stanie się obiegiem samej lokomotywy.", tostring(edited.place.circulation.id)),
+		#plan.others > 0 and string.format("Wagony dostaną dwa obiegi z tymi samymi rozkładami: zaznaczone (%d) i pozostałe (%d).", #plan.places, #plan.others)
+			or string.format("Wszystkie wagony (%d) dostaną własny obieg z tymi samymi rozkładami.", #plan.places),
+	}, {{text = "Utwórz", action = run}, {text = "Anuluj"}})
 end
 
 ---Undoes the last change. The vehicles stay selected by their places.

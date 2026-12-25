@@ -136,6 +136,23 @@ local function toTimetable(number, data)
 	return timetable
 end
 
+---Returns the stations of the given timetable where its train changes its direction (see `TrainWays.getReversalStops()`), as their indices, or none
+---if the map or a station is not known.
+---@param number string The number of the timetable.
+---@param data table? The timetable data.
+---@return table<integer, true>
+function TimetableEditor.getReversals(number, data)
+	if not _MapIndex or not data then
+		return {}
+	end
+	for i, station in ipairs(_Utils.asTable(data.stations)) do
+		if type(station) ~= "table" or not station.name or station.name == "" then
+			return {}
+		end
+	end
+	return TrainWays.getReversalStops(toTimetable(number, data))
+end
+
 ---Returns the tile of the given station of a timetable on the given schematic which a train standing there starts from: its track
 ---from the timetable, or the first track of the station by its name, or `nil` if the station has no track there, e.g. a halt.
 ---@param schematic Schematic The schematic of the station.
@@ -861,13 +878,12 @@ function TimetableEditor.removeCirculation(file, id)
 	end
 end
 
----Gives the given circulation another ID. Returns why it cannot be done, or `nil` if it has been done.
+---Returns why the given circulation cannot get the given ID, or `nil` if it can.
 ---@param file table The data of the file.
 ---@param id string The ID of the circulation.
----@param newID string The new ID.
+---@param newID string The new ID, without spaces around it.
 ---@return string?
-function TimetableEditor.renameCirculation(file, id, newID)
-	newID = _Utils.strTrim(newID)
+function TimetableEditor.getCirculationIDProblem(file, id, newID)
 	if newID == id then
 		return nil
 	elseif newID == "" then
@@ -875,9 +891,20 @@ function TimetableEditor.renameCirculation(file, id, newID)
 	elseif TimetableEditor.findCirculation(file, newID) then
 		return string.format("Obieg %s już istnieje.", newID)
 	end
-	local circulation = assert(TimetableEditor.findCirculation(file, id))
-	circulation.id = newID
-	return nil
+end
+
+---Gives the given circulation another ID. Returns why it cannot be done, or `nil` if it has been done.
+---@param file table The data of the file.
+---@param id string The ID of the circulation.
+---@param newID string The new ID.
+---@return string?
+function TimetableEditor.renameCirculation(file, id, newID)
+	newID = _Utils.strTrim(newID)
+	local problem = TimetableEditor.getCirculationIDProblem(file, id, newID)
+	if not problem then
+		assert(TimetableEditor.findCirculation(file, id)).id = newID
+	end
+	return problem
 end
 
 ---Returns the numbers of the timetables of the file which may be added to the given circulation, in their order: the ones which are in no other
