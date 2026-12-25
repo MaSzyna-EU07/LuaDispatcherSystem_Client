@@ -915,15 +915,15 @@ function TimetableEditor.formatTime(time)
 end
 
 ---Returns from how many minutes of a layover the train of the given circulation is parked: its parking, or the default one
----(`TimetableFile.PARKING_DEFAULT`); 0 for never.
+---(`TimetableFile.PARKING_DEFAULT`), for a circulation of cars at least `TimetableFile.CARS_PARKING_MIN`; 0 for never.
 ---@param circulation table The circulation.
 ---@return number
 function TimetableEditor.getParking(circulation)
-	local parking = circulation.parking
-	if type(parking) == "number" then
-		return parking
+	local parking = type(circulation.parking) == "number" and circulation.parking or TimetableFile.PARKING_DEFAULT
+	if parking > 0 and TimetableFile.getPart(circulation) == "cars" then
+		return math.max(parking, TimetableFile.CARS_PARKING_MIN)
 	end
-	return TimetableFile.PARKING_DEFAULT
+	return parking
 end
 
 ---@alias ChainRow {number: string, line: string, name: string, route: string, start: string, arrival: string, layover: string, problem: boolean}

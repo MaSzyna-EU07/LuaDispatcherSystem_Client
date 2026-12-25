@@ -83,6 +83,14 @@ T.test("circulations are added, renamed and removed, and their chains show the t
 	assert(TimetableEditor.getChainRows(data, circulation)[3].layover == "785 min", "never parked")
 	circulation.parking = nil
 	assert(TimetableEditor.getChainRows(data, circulation)[2].layover == "5 min", "30 minutes by default")
+	-- Cars left by their locomotive are parked from an hour at the earliest.
+	circulation.part = "cars"
+	assert(TimetableEditor.getParking(circulation) == 60)
+	circulation.parking = 90
+	assert(TimetableEditor.getParking(circulation) == 90)
+	circulation.parking = 0
+	assert(TimetableEditor.getParking(circulation) == 0)
+	circulation.part, circulation.parking = nil, nil
 	assert(TimetableEditor.moveInChain(circulation, 3, -1) and circulation.timetables[2] == "R3" and not TimetableEditor.moveInChain(circulation, 1, -1))
 end)
 

@@ -143,7 +143,8 @@ function UICirculationsTab:buildForm()
 	parking.placeholder = tostring(TimetableFile.PARKING_DEFAULT)
 	parking.tip = string.format("Od ilu minut postoju pociąg jest odstawiany na tor postojowy (puste: %d, 0: nigdy).\n"
 		.. "Potrzebny jest wolny tor postojowy na stacji i co najmniej 10 minut na nim.\n"
-		.. "Pociąg wraca 5–10 minut przed odjazdem, a 20–30 minut, gdy lokomotywa musi go objechać.", TimetableFile.PARKING_DEFAULT)
+		.. "Pociąg wraca 5–10 minut przed odjazdem, a 20–30 minut, gdy lokomotywa musi go objechać.\n"
+		.. "Wagony odstawia ich lokomotywa, przy postoju co najmniej %d minut.", TimetableFile.PARKING_DEFAULT, TimetableFile.CARS_PARKING_MIN)
 	form:add(Widgets.Label({left = 28, top = ID_Y, width = 2, height = 1}, "min"))
 	-- Disabled: kept in the file, but the server acts as if it was not there.
 	local disabled = form:add(Checkbox({left = 31, top = ID_Y, width = 6, height = 1}, "Wyłączony", TimetableFile.isDisabled(circulation), function(value)
