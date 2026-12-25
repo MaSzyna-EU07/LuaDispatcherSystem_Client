@@ -2,6 +2,7 @@ local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local TimetableEditor = require("TimetableEditor")
 local TimetableFile = require("lua.core.TimetableFile")
+local TrainGroups = require("lua.core.TrainGroups")
 local EditorForm = require("EditorForm")
 local Element = require("gui.Element")
 local Widgets = require("gui.Widgets")
@@ -17,7 +18,8 @@ local UITrainsetEditor = require("UITrainsetEditor")
 ---The window of the editor of the timetables of the project (see `Project.timetables`), with four tabs: "Rozkłady", "Obiegi"
 ---(see `UICirculationsTab`), "Składy" (see `UITrainsetsTab`) and "Manewry" (see `UIShuntingTab`). The tab "Rozkłady": the table of the timetables on the left, and the form
 ---of the timetable selected on the right: its header, the table of its stations with the arrivals and departures found as the server finds them,
----a hint for the field being edited, e.g. the stations of the project, and what is wrong with the timetable. Each change is written
+---a hint for the field being edited, e.g. the stations of the project, the circulations its train is made of (see `TrainGroups`), whose order can be
+---changed where nothing depends on it, and what is wrong with the timetable. Each change is written
 ---to the data of the project at once, and saved with the project (see `Project:save()`). Tab goes through the fields in their order,
 ---and the field of the name of a station suggests in a list under it the stops which may come after the station before it, nearest first
 ---(see `MapIndex:getNextStops()`), or the stations of the project starting with its text.
@@ -33,8 +35,9 @@ local TABS = {{name = "timetables", text = "Rozkłady"}, {name = "circulations",
 local LIST_WIDTH = 28
 ---The width of the form, in units.
 local FORM_WIDTH = WIDTH - LIST_WIDTH
----The rows of the form: the header, the titles of the columns of the stations, the first row of the stations, the hint and the problems.
-local HEADER_Y, TITLES_Y, STATIONS_Y, HINT_Y, PROBLEMS_Y = 0, 2, 3, 28, 29
+---The rows of the form: the header, the titles of the columns of the stations, the first row of the stations, the hint, the circulations
+---of the timetable with their title above, and the problems.
+local HEADER_Y, TITLES_Y, STATIONS_Y, HINT_Y, TRAIN_Y, PROBLEMS_Y = 0, 2, 3, 22, 23, 30
 ---The number of rows of the table of the stations.
 local STATIONS_HEIGHT = HINT_Y - STATIONS_Y - 1
 ---The fields of the header of a timetable: the label, its field, and the field of the timetable it edits (none for the number).
@@ -110,6 +113,11 @@ function UITimetableEditor:new(ui)
 	---The button "Uzupełnij stacje", grayed out while the timetable misses no station of the map.
 	---@type GuiButton?
 	self.fillButton = nil
+	---The table of the circulations of the timetable, and the buttons moving the group selected in it, by their steps.
+	---@type GuiTable?
+	self.trainTable = nil
+	---@type table<integer, GuiButton>
+	self.moveButtons = {}
 end
 
 ---Returns the data of the file of the timetables of the project, see `TimetableEditor.getFile()`.
@@ -265,7 +273,7 @@ function UITimetableEditor:buildForm(focusStation)
 	local scroll = self.stationBox and self.stationBox.scroll or 0
 	self.form:clear()
 	self.timeLabels = {}
-	self.hintLabel, self.problemsLabel, self.stationBox = nil, nil, nil
+	self.hintLabel, self.problemsLabel, self.stationBox, self.trainTable = nil, nil, nil, nil
 	local data = self:getTimetable()
 	if not data then
 		self.form:add(Widgets.Label({left = 1, top = HEADER_Y, width = FORM_WIDTH - 2, height = 1}, "Brak rozkładów. Dodaj nowy przyciskiem „Nowy”."), "empty")
@@ -304,6 +312,17 @@ function UITimetableEditor:buildForm(focusStation)
 	self.fillButton = fill
 	fill.tip = "Dodaj stacje z mapy, przez które pociąg przejeżdża między stacjami rozkładu, a których rozkład nie ma.\nCzas jazdy i kilometr dzielone są według odległości na mapie, stacje są bez postoju."
 	self.hintLabel = self.form:add(Widgets.Label({left = 0, top = HINT_Y, width = FORM_WIDTH, height = 1}), "hint")
+	self.form:add(Widgets.Label({left = 0, top = TRAIN_Y, width = 14, height = 1}, "Obiegi w pociągu, od lokomotywy"))
+	self.moveButtons = {
+		[-1] = self.form:add(Widgets.Button({left = 14, top = TRAIN_Y, width = 1, height = 1}, "", function() self:moveGroup(-1) end, "move_up"), "groupUp"),
+		[1] = self.form:add(Widgets.Button({left = 15, top = TRAIN_Y, width = 1, height = 1}, "", function() self:moveGroup(1) end, "move_down"), "groupDown"),
+	}
+	self.moveButtons[-1].fallbackText, self.moveButtons[1].fallbackText = "^", "v"
+	self.trainTable = self.form:add(Table({left = 0, top = TRAIN_Y + 1, right = 0, height = PROBLEMS_Y - TRAIN_Y - 1}, TimetableEditor.TRAIN_COLUMNS,
+		function() self:refreshMoveButtons() end, function(item)
+			self.circulationsTab.id = item.id
+			self:showTab("circulations")
+		end), "train")
 	self.problemsLabel = self.form:add(Widgets.Label({left = 0, top = PROBLEMS_Y, width = FORM_WIDTH, bottom = 0}), "problems")
 	self.problemsLabel.color = EditorForm.PROBLEM_COLOR
 	self:refreshDerived()
@@ -430,6 +449,42 @@ function UITimetableEditor:refreshDerived()
 		texts[i] = Message.toText(problem, "pl")
 	end
 	self.problemsLabel:setText(table.concat(texts, "\n"))
+	self:refreshTrain()
+end
+
+---Shows the circulations of the timetable selected, as they follow from the file now.
+function UITimetableEditor:refreshTrain()
+	local box = self.trainTable
+	if not box then
+		return
+	end
+	local items = {}
+	for i, line in ipairs(TimetableEditor.getTrainLines(self:getFile(), assert(self.number))) do
+		items[i] = {id = line.id, cells = line.cells, tip = line.tip, color = line.color}
+	end
+	box:updateItems(items)
+	self:refreshMoveButtons()
+end
+
+---Lets the group of cars selected be moved where it can be, the tips telling why it cannot.
+function UITimetableEditor:refreshMoveButtons()
+	local id = self.trainTable and self.trainTable.list.selected
+	for step, button in pairs(self.moveButtons) do
+		local move, reason = TimetableEditor.planGroupMove(self:getFile(), assert(self.number), id, step)
+		button.enabled = move ~= nil
+		button.tip = (step < 0 and "Przesuń grupę bliżej lokomotywy." or "Przesuń grupę dalej od lokomotywy.") .. (reason and "\n" .. reason or "")
+	end
+end
+
+---Moves the group of cars selected in the train of the timetable by one place, if it can be.
+---@param step -1|1 -1 towards the locomotive, 1 away from it.
+function UITimetableEditor:moveGroup(step)
+	local number = assert(self.number)
+	local move = TimetableEditor.planGroupMove(self:getFile(), number, self.trainTable and self.trainTable.list.selected, step)
+	if move then
+		TrainGroups.move(self:getFile(), number, move)
+		self:onChanged()
+	end
 end
 
 ---Gives the timetable selected the given number, when Enter is pressed in the field of its number, or tells why it cannot be done.
@@ -468,7 +523,7 @@ function UITimetableEditor:removeTimetable()
 	if not number then
 		return
 	end
-	self.ui:showDialog("Usuwanie rozkładu", {string.format("Usunąć rozkład %s?", number), "Zostanie usunięty także z obiegu."}, {
+	self.ui:showDialog("Usuwanie rozkładu", TimetableEditor.getRemovalLines(self:getFile(), number), {
 		{text = "Usuń", action = function()
 			local file = self:getFile()
 			local numbers = _Utils.tableGetSortedKeys(file.timetables)

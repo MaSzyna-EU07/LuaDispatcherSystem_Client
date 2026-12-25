@@ -363,6 +363,9 @@ function TrainsetEditor:renameGroup(group, id)
 	id = _Utils.strTrim(id)
 	local problem = TimetableEditor.getCirculationIDProblem(self.file, tostring(group.id), id)
 	if not problem and id ~= tostring(group.id) then
+		for i, change in ipairs(TimetableEditor.renameInGroupOrders(self.file, tostring(group.id), id)) do
+			self:set(change.timetable, "groupOrder", change.order)
+		end
 		self:set(group, "id", id)
 		self:finishChange()
 	end

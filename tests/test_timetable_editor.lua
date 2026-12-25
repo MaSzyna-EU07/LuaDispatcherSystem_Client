@@ -238,6 +238,71 @@ T.test("a timetable selected in the table shows its form, the stations stay scro
 	_Project = previous
 end)
 
+---Returns the data of a file with the train R3 of a locomotive with its cars W1, which the cars W2 join, coming by R2.
+local function joinedFile()
+	local function stations(...)
+		local list = {}
+		for i, name in ipairs({...}) do
+			list[i] = {name = name, travelTime = i > 1 and 5 or 0, stopTime = 1}
+		end
+		return {start = "10:00", category = "MPE", stations = list}
+	end
+	return {version = 1, timetables = {R1 = stations("A", "D"), R2 = stations("B", "D"), R3 = stations("D", "E", "F"), R4 = stations("E", "G"), R5 = stations("X", "Y")}, circulations = {
+		{id = "L", part = "locomotive", start = {track = "T"}, timetables = {"R1", "R3"}},
+		{id = "W1", part = "cars", start = {track = "T"}, timetables = {"R1", "R3"}},
+		{id = "W2", part = "cars", start = {track = "U"}, timetables = {"R2", "R3"}},
+		{id = "W3", part = "cars", disabled = true, start = {track = "U"}, timetables = {"R3"}},
+	}}
+end
+
+T.test("the circulations of a timetable are shown from the locomotive, with the part of the way and the ends of the ones not in the train all the way", function()
+	local data = joinedFile()
+	local function show(number)
+		local texts = {}
+		for i, line in ipairs(TimetableEditor.getTrainLines(data, number)) do
+			texts[i] = table.concat(line.cells, "|")
+		end
+		return table.concat(texts, "\n")
+	end
+	assert(show("R3") == "L (L)|cała trasa|\nW2 (W)|cała trasa|\nW1 (W)|cała trasa|\nW3 (W)|wyłączony|", show("R3"))
+	table.insert(data.circulations[3].timetables, "R4")
+	assert(show("R3") == "L (L)|cała trasa|\nW1 (W)|cała trasa|\nW2 (W)|D - E|B - G\nW3 (W)|wyłączony|", show("R3"))
+	assert(TimetableEditor.getTrainLines(data, "R3")[3].tip:find("Przyjeżdża rozkładem R2\nJedzie dalej rozkładem R4, odłączany na stacji E", 1, true))
+	assert(show("R5") == "" and #TimetableEditor.getRemovalLines(data, "R5") == 1, "in no circulation: only the question")
+	assert(TimetableEditor.getRemovalLines(data, "R4")[2] == "Zostanie usunięty także z obiegu: W2." and TimetableEditor.getRemovalLines(data, "R1")[2] == "Zostanie usunięty także z obiegów: L, W1.")
+	-- A second circulation of the whole train.
+	table.insert(data.circulations, {id = "P", start = {track = "V"}, timetables = {"R3"}})
+	local lines = TimetableEditor.getTrainLines(data, "R3")
+	assert(#lines == 5 and lines[5].id == "P" and lines[5].color)
+end)
+
+T.test("the group selected is moved with the buttons where its order does not matter, and the order is kept when a circulation is renamed", function()
+	local previous = _Project
+	local data = joinedFile()
+	local editor = newEditor(data)
+	editor:select("R3")
+	local list = assert(editor.trainTable).list
+	local up, down = editor.moveButtons[-1], editor.moveButtons[1]
+	assert(#list.items == 4 and not up.enabled and not down.enabled and up.tip:find("Zaznacz grupę"))
+	list:select("L")
+	assert(not up.enabled and not down.enabled and up.tip:find("tylko kolejność grup"))
+	list:select("W2")
+	assert(not up.enabled and down.enabled and up.tip:find("nie ma innej grupy"))
+	down:onClick()
+	assert(table.concat(data.timetables.R3.groupOrder, ",") == "W1,W2" and list.items[2].id == "W1" and list.selected == "W2" and up.enabled and not down.enabled)
+	assert(TimetableEditor.renameCirculation(data, "W2", "W9") == nil and table.concat(data.timetables.R3.groupOrder, ",") == "W1,W9")
+	assert(json.decode(TimetableFile.encode(data)).timetables.R3.groupOrder[2] == "W9")
+	-- Where it leaves the train on the way, the order follows from it.
+	table.insert(data.circulations[3].timetables, "R4")
+	editor:onChanged()
+	list:select("W9")
+	assert(not up.enabled and up.tip:find("nie jadą razem do końca"), up.tip)
+	-- A double click goes to the circulation.
+	list.activateAction(list.items[2])
+	assert(editor.tabName == "circulations" and editor.circulationsTab.id == "W1")
+	_Project = previous
+end)
+
 T.test("the timetables are saved with the project only when they have been changed, in a fixed order, and read back the same", function()
 	local Project = require("Project")
 	local project = Project()

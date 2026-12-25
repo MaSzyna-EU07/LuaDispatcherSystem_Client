@@ -1,4 +1,5 @@
 local TimetableFile = require("lua.core.TimetableFile")
+local TrainGroups = require("lua.core.TrainGroups")
 local Timetable = require("lua.core.Timetable")
 local Time = require("lua.core.Time")
 local TrainWays = require("lua.core.TrainWays")
@@ -263,6 +264,154 @@ function TimetableEditor.getCirculations(file, number)
 		end
 	end
 	return found
+end
+
+---The columns of the table of the circulations of a timetable, see `TimetableEditor.getTrainLines()`.
+---@type GuiTableColumn[]
+TimetableEditor.TRAIN_COLUMNS = {
+	{title = "Obieg", width = 11, sortable = false},
+	{title = "Odcinek", width = 16, sortable = false},
+	{title = "Trasa obiegu", sortable = false},
+}
+
+---Returns what is known of the map for the trains of the given file as it is now, see `TrainGroups.find()`.
+---@param file table The data of the file.
+---@return TrainGroupsMap
+function TimetableEditor.getTrainMap(file)
+	local found = {}
+	---Returns the reversals of the given timetable data, found once under the given key.
+	local function find(key, data)
+		found[key] = found[key] or TimetableEditor.getReversals(key, data)
+		return found[key]
+	end
+	return {
+		getStationForTrack = _MapIndex and function(trackID) return _MapIndex:getStationForTrack(trackID) end or nil,
+		getReversals = function(number) return find(number, file.timetables[number]) end,
+		turnsBetween = function(previous, leave, number, join)
+			-- As one timetable, which goes on where the cars change the train.
+			local stations = {}
+			for i, station in ipairs(_Utils.asTable(_Utils.asTable(file.timetables[previous]).stations)) do
+				stations[i] = i <= leave and station or nil
+			end
+			for i, station in ipairs(_Utils.asTable(_Utils.asTable(file.timetables[number]).stations)) do
+				if i > join then
+					table.insert(stations, station)
+				end
+			end
+			return find(previous .. " " .. number, {start = "00:00", stations = stations})[leave] == true
+		end,
+	}
+end
+
+---Returns the lines of the table of the circulations the train of the given timetable is made of (see `TrainGroups.find()`): the locomotive or
+---the whole train, then the groups of cars in their order from it, each with the part of the way it is in the train on, and, if it joins the train
+---or leaves it on the way, the stations its circulation starts and ends at. The disabled circulations come last, in gray.
+---@param file table The data of the file.
+---@param number string The number of the timetable.
+---@return {id: string, cells: string[], tip: string, color: number[]?}[]
+function TimetableEditor.getTrainLines(file, number)
+	local map = TimetableEditor.getTrainMap(file)
+	local leader, groups = TrainGroups.find(file, number, map)
+	local stations = _Utils.asTable(_Utils.asTable(file.timetables[number]).stations)
+	local function name(index)
+		return tostring(_Utils.asTable(stations[index]).name or "?")
+	end
+	local lines, seen = {}, {}
+	for i, group in ipairs(_Utils.tableAdd({leader}, groups)) do
+		local circulation = group.circulation
+		local id, part = tostring(circulation.id), TimetableFile.getPart(circulation)
+		local joins, leaves = group.from > 1, group.to < #stations
+		local tips = {id, "Rozkłady: " .. table.concat(_Utils.asTable(circulation.timetables), " → ")}
+		if group.previous then
+			table.insert(tips, string.format("Przyjeżdża rozkładem %s%s", group.previous, joins and " i jest dołączany na stacji " .. name(group.from) or ""))
+		elseif joins then
+			table.insert(tips, "Czeka na stacji " .. name(group.from) .. " i tam jest dołączany")
+		end
+		if group.next then
+			table.insert(tips, string.format("Jedzie dalej rozkładem %s%s", group.next, leaves and ", odłączany na stacji " .. name(group.to) or ""))
+		end
+		local ends = ""
+		if joins or leaves then
+			local first, last = TrainGroups.getEnds(file, circulation, map)
+			ends = string.format("%s - %s", tostring(first or "?"), tostring(last or "?"))
+		end
+		table.insert(lines, {id = id, tip = table.concat(tips, "\n"), cells = {
+			part and (id .. " " .. TimetableEditor.PART_NAMES[part]) or id,
+			(joins or leaves) and string.format("%s - %s", name(group.from), name(group.to)) or "cała trasa",
+			ends,
+		}})
+		seen[circulation] = true
+	end
+	for i, circulation in ipairs(TimetableEditor.getCirculations(file, number)) do
+		if not seen[circulation] then
+			local id, part = tostring(circulation.id), TimetableFile.getPart(circulation)
+			local disabled = TimetableFile.isDisabled(circulation)
+			table.insert(lines, {id = id, cells = {part and (id .. " " .. TimetableEditor.PART_NAMES[part]) or id, disabled and "wyłączony" or "", ""},
+				tip = disabled and "Obieg jest wyłączony." or "Rozkład jest już w innym obiegu całego pociągu albo lokomotywy.",
+				color = disabled and TimetableEditor.DISABLED_COLOR or {1, 0.4, 0.4}})
+		end
+	end
+	return lines
+end
+
+---Returns how the given circulation of cars changes places with the next group in the train of the given timetable, or `nil` and why it cannot,
+---see `TrainGroups.planMove()`.
+---@param file table The data of the file.
+---@param number string The number of the timetable.
+---@param id string? The ID of the circulation, if one is selected.
+---@param step -1|1 -1 towards the locomotive, 1 away from it.
+---@return TrainGroupsMove? move
+---@return string? reason
+function TimetableEditor.planGroupMove(file, number, id, step)
+	local circulation = TimetableEditor.findCirculation(file, id)
+	if not circulation then
+		return nil, "Zaznacz grupę wagonów."
+	elseif TimetableFile.getPart(circulation) ~= "cars" then
+		return nil, "Zmienić można tylko kolejność grup wagonów."
+	end
+	local move, reason = TrainGroups.planMove(file, number, circulation, step, TimetableEditor.getTrainMap(file))
+	if not move then
+		return nil, reason and "Kolejności nie można zmienić: " .. Message.toText(reason, "pl") .. "." or "Z tej strony nie ma innej grupy."
+	end
+	return move, nil
+end
+
+---Returns the timetables which give the order of their groups (`"groupOrder"`, see `TimetableFile`) with the given circulation, each with that order
+---once the circulation has the given new ID.
+---@param file table The data of the file.
+---@param id string The ID of the circulation.
+---@param newID string The new ID.
+---@return {timetable: table, order: string[]}[]
+function TimetableEditor.renameInGroupOrders(file, id, newID)
+	local changes = {}
+	for i, number in ipairs(_Utils.tableGetSortedKeys(_Utils.asTable(file.timetables))) do
+		local timetable = _Utils.asTable(file.timetables[number])
+		local order, found = {}, false
+		for j, other in ipairs(_Utils.asTable(timetable.groupOrder)) do
+			order[j] = other == id and newID or other
+			found = found or other == id
+		end
+		if found then
+			table.insert(changes, {timetable = timetable, order = order})
+		end
+	end
+	return changes
+end
+
+---Returns the lines asking whether to remove the given timetable: which circulations it is removed from too, if any.
+---@param file table The data of the file.
+---@param number string The number of the timetable.
+---@return string[]
+function TimetableEditor.getRemovalLines(file, number)
+	local lines = {string.format("Usunąć rozkład %s?", number)}
+	local ids = {}
+	for i, circulation in ipairs(TimetableEditor.getCirculations(file, number)) do
+		ids[i] = tostring(circulation.id)
+	end
+	if #ids > 0 then
+		table.insert(lines, string.format("Zostanie usunięty także z %s: %s.", #ids == 1 and "obiegu" or "obiegów", table.concat(ids, ", ")))
+	end
+	return lines
 end
 
 ---Returns the part of the trains a new circulation of the given timetable is of, so that the timetable may be in it too (see `TimetableFile.canShare()`):
@@ -902,6 +1051,9 @@ function TimetableEditor.renameCirculation(file, id, newID)
 	newID = _Utils.strTrim(newID)
 	local problem = TimetableEditor.getCirculationIDProblem(file, id, newID)
 	if not problem then
+		for i, change in ipairs(TimetableEditor.renameInGroupOrders(file, id, newID)) do
+			change.timetable.groupOrder = change.order
+		end
 		assert(TimetableEditor.findCirculation(file, id)).id = newID
 	end
 	return problem

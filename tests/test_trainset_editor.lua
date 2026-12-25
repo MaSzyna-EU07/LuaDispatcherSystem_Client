@@ -221,7 +221,9 @@ T.test("a trainset of no circulation has the groups whose cars no trainset gives
 	assert(#found == 2 and found[1].id == "W3" and found[2] == waiting, "not the ones starting with the locomotive L")
 	assert(groups(edited) == "— —" and problemsOf(edited) == "")
 	assert(edited:setGroup({2}, waiting) and names(waiting) == "Y,Z" and groups(edited) == "— W4" and problemsOf(edited) == "")
-	assert(edited:renameGroup(waiting, " W4a ") == nil and waiting.id == "W4a" and edited:undo() and waiting.id == "W4")
+	data.timetables.R7 = {groupOrder = {"W4", "W5"}}
+	assert(edited:renameGroup(waiting, " W4a ") == nil and waiting.id == "W4a" and data.timetables.R7.groupOrder[1] == "W4a")
+	assert(edited:undo() and waiting.id == "W4" and data.timetables.R7.groupOrder[1] == "W4")
 	assert(assert(edited:renameGroup(waiting, "W1")):find("już istnieje") and assert(edited:renameGroup(waiting, " ")):find("puste") and #edited.history == 1)
 	assert(edited:renameGroup(waiting, "W4") == nil and #edited.history == 1, "nothing has changed")
 	assert(edited:rename(2, "Y2") == nil and names(waiting) == "Y2,Z")
