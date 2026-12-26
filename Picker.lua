@@ -1,7 +1,6 @@
 local Class = require("lua.core.class")
 local PickerButton = require("PickerButton")
 local SemaphoreType = require("lua.core.Enums.SemaphoreType")
-local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 
 ---@class Picker : Class
 ---@overload fun(): Picker
@@ -319,7 +318,7 @@ function Picker:draw()
 			love.graphics.rectangle("line", tx, ty, size, size)
 		else
 			local image = category.display and category.display.image
-			_Draw.drawTile(x + self.tileMargin, y + self.tileMargin, categoryTile, self.electrified, false, false, false, 0, image, BlockadeDirection.FORWARD, self.tileScale)
+			_Draw.drawTile(x + self.tileMargin, y + self.tileMargin, _Draw.newLook(categoryTile, self.electrified, image), self.tileScale)
 		end
 	end
 
@@ -338,7 +337,7 @@ function Picker:drawDebug()
 	love.graphics.rectangle("fill", 0, 0, 500, 200)
 	for i, data in ipairs(_TileDB.tiles) do
 		local x, y = (i - 1) % 16, math.floor((i - 1) / 16)
-		_Draw.drawTile(x * 28, y * 28 + 28, i, true, false, false, false, 0, nil, 2)
+		_Draw.drawTile(x * 28, y * 28 + 28, _Draw.newLook(i, true), 2)
 	end
 end
 ]]

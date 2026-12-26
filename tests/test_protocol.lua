@@ -304,14 +304,13 @@ T.test("5.16: a track without an isolated circuit in the scenery, which the simu
 		bytes(Protocol.Op.SIM_ISOLATED_LENGTH), str("st_it1"), str("412.5"), bytes(Protocol.Op.SIM_ISOLATED_LENGTH), str("st_iz2"), str(""))
 	local withCircuit, without, unknown = assert(_Obj:getTrack("St_It1")), assert(_Obj:getTrack("St_Iz2")), assert(_Obj:getTrack("St_Iz3"))
 	assert(withCircuit.simCircuit == true and without.simCircuit == false and unknown.simCircuit == nil)
-	local Schematic = require("Schematic")
-	local schematic = setmetatable({}, {__index = Schematic})
+	local picture = setmetatable({}, {__index = require("SchematicPicture")})
 	local function color(track)
 		local tile = {x = 1, y = 1, trackID = track.id, getTrack = function() return track end}
 		for _, name in ipairs({"isTrack", "isBlockadeGenerator", "isExitPoint", "isSwitch", "isSemaphore"}) do
 			tile[name] = function() return name == "isTrack" end
 		end
-		return schematic:getTileBackgroundColor(tile)
+		return picture:getBackgroundColor(tile)
 	end
 	local mode = _Picker.highlightMode
 	_Picker.highlightMode = TileHighlightMode.TRACK
@@ -348,14 +347,13 @@ T.test("a semaphore without any event in the scenery for a signal to go on, as t
 	local without, with, unknown = assert(_Obj:getSemaphore("WWO_Tm29")), assert(_Obj:getSemaphore("WWO_Tm21")), assert(_Obj:getSemaphore("WWO_Tm23"))
 	assert(without:canShowProceed() == false and with:canShowProceed() == true and unknown:canShowProceed() == nil)
 	assert(assert(_Obj:getSemaphore("WWO_A")):canShowProceed() == true and assert(_Obj:getSemaphore("WWO_B")):canShowProceed() == false)
-	local Schematic = require("Schematic")
-	local schematic = setmetatable({}, {__index = Schematic})
+	local picture = setmetatable({}, {__index = require("SchematicPicture")})
 	local function color(semaphore)
 		local tile = {x = 1, y = 1, semaphoreID = semaphore.id}
 		for _, name in ipairs({"isTrack", "isBlockadeGenerator", "isExitPoint", "isSwitch", "isSemaphore"}) do
 			tile[name] = function() return name == "isSemaphore" end
 		end
-		return schematic:getTileBackgroundColor(tile)
+		return picture:getBackgroundColor(tile)
 	end
 	local mode = _Picker.highlightMode
 	_Picker.highlightMode = TileHighlightMode.SEMAPHORE

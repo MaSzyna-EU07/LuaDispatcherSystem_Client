@@ -45,22 +45,50 @@ function DrawUtils.getBlockadeColor(blockadeState)
 	return BlockadeColor.OFF
 end
 
----Draws tile graphics.
+---Returns the colors of both lights of a semaphore showing the given image, `nil` for a light which is off, also when it is blinking.
+---@param image string? The image of the semaphore, or `nil` if it is not known.
+---@return SemaphoreColor? light1
+---@return SemaphoreColor? light2
+function DrawUtils.getSemaphoreLights(image)
+	local data = image and SemaphoreImage[image]
+	if not data then
+		return nil, nil
+	end
+	local lit = _T % 1 < 0.5
+	return (lit or not data.blink1) and data.color1 or nil, (lit or not data.blink2) and data.color2 or nil
+end
+
+---What a tile is drawn from, see `DrawUtils.drawTile()`:
+--- - `id`: the ID of the tile in the database,
+--- - `dimmedDirs`: the bitmask of the directions in which its track is dark,
+--- - `trackColor`, `trackDark`: the color of the track, and whether it is dark now in all directions, as it flashes,
+--- - `light1`, `light2`: the colors of the lights of the semaphore, `nil` for the ones which are off,
+--- - `blockadeColor`: the color of the blockade generator,
+--- - `background`: the color of the background, drawn by `SchematicPicture`,
+--- - `x`, `y`: the position of the tile on the picture of the schematic.
+---@alias TileLook {id: string, dimmedDirs: integer, trackColor: TrackColor, trackDark: boolean, light1: SemaphoreColor?, light2: SemaphoreColor?, blockadeColor: BlockadeColor, background: TileColorEntry, x: number, y: number}
+
+---Returns the look of a tile which is not a part of a schematic, e.g. in the picker: with a clear track and a blockade set forward.
+---@param id string The ID of the tile in the database.
+---@param electrified boolean? Whether the track is electrified.
+---@param image string? The image of the semaphore.
+---@return TileLook
+function DrawUtils.newLook(id, electrified, image)
+	local light1, light2 = DrawUtils.getSemaphoreLights(image)
+	return {
+		id = id, dimmedDirs = 0, trackColor = DrawUtils.getTrackColor(electrified), trackDark = false, light1 = light1, light2 = light2,
+		blockadeColor = BlockadeColor.FORWARD, background = TileBackgroundColor.REGULAR, x = 0, y = 0
+	}
+end
+
+---Draws a tile without its background. It depends only on the given look, so that `SchematicPicture` knows when to draw it again.
 ---@param x number Top left corner X screen coordinate.
 ---@param y number Top left corner Y screen coordinate.
----@param id string Tile ID in the database.
----@param electrified boolean? Whether the track is electrified.
----@param occupied boolean? Whether the track is occupied.
----@param reserved boolean? Whether the track is reserved.
----@param alarm boolean? Whether the track should flash red (for example when a switch is forced).
----@param switchDimBits integer Bitmask of directions which should be dark on track tiles.
----@param semaphore Semaphore|string? Semaphore, or its image directly.
----@param blockade Blockade|BlockadeDirection? Blockade, or its state directly.
+---@param look TileLook What the tile is drawn from.
 ---@param scale number? Tile scale.
 ---@param opacity number? Tile opacity, from 0 to 1.
----@param held boolean? Whether the dispatcher of the server holds the track without a route (see `TrackHold`).
-function DrawUtils.drawTile(x, y, id, electrified, occupied, reserved, alarm, switchDimBits, semaphore, blockade, scale, opacity, held)
-	local data = _TileDB:getTile(id)
+function DrawUtils.drawTile(x, y, look, scale, opacity)
+	local data = _TileDB:getTile(look.id)
 	-- Background
 	love.graphics.setColor(1, 1, 1, opacity)
 	if data.background then
@@ -84,17 +112,16 @@ function DrawUtils.drawTile(x, y, id, electrified, occupied, reserved, alarm, sw
 	end
 	-- Blockade
 	if data.blockade then
-		local blockadeColor = DrawUtils.getBlockadeColor(blockade)
+		local blockadeColor = look.blockadeColor
 		love.graphics.setColor(blockadeColor[1], blockadeColor[2], blockadeColor[3], opacity)
 		DrawUtils.tracks:drawTile(data.blockade, 10, x, y, scale)
 	end
 	-- Track
-	local color = DrawUtils.getTrackColor(electrified, occupied, reserved, alarm, held)
+	local color = look.trackColor
 	love.graphics.setColor(color[1], color[2], color[3], opacity)
-	if data.tracks and not data.exit and not data.blockade then
+	if data.tracks and not data.exit and not data.blockade and not look.trackDark then
 		for i = 1, 8 do
-			local dim = _Utils.getBit(switchDimBits, i)
-			if _Utils.getBit(data.tracks, i) and not dim and (not alarm or _T % 0.4 < 0.2) then
+			if _Utils.getBit(data.tracks, i) and not _Utils.getBit(look.dimmedDirs, i) then
 				DrawUtils.tracks:drawTile(i, 2, x, y, scale)
 			end
 		end
@@ -113,16 +140,13 @@ function DrawUtils.drawTile(x, y, id, electrified, occupied, reserved, alarm, sw
 	-- Semaphore
 	if data.semaphore then
 		DrawUtils.tracks:drawTile(data.semaphore, 4, x, y, scale)
-		local image = semaphore and SemaphoreImage[type(semaphore) == "string" and semaphore or semaphore.image]
-		if image then
-			if image.color1 and (not image.blink1 or _T % 1 < 0.5) then
-				love.graphics.setColor(image.color1[1], image.color1[2], image.color1[3], opacity)
-				DrawUtils.tracks:drawTile(data.semaphore, 5, x, y, scale)
-			end
-			if image.color2 and (not image.blink2 or _T % 1 < 0.5) then
-				love.graphics.setColor(image.color2[1], image.color2[2], image.color2[3], opacity)
-				DrawUtils.tracks:drawTile(data.semaphore, 6, x, y, scale)
-			end
+		if look.light1 then
+			love.graphics.setColor(look.light1[1], look.light1[2], look.light1[3], opacity)
+			DrawUtils.tracks:drawTile(data.semaphore, 5, x, y, scale)
+		end
+		if look.light2 then
+			love.graphics.setColor(look.light2[1], look.light2[2], look.light2[3], opacity)
+			DrawUtils.tracks:drawTile(data.semaphore, 6, x, y, scale)
 		end
 	end
 end

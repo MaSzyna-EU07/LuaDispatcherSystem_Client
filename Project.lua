@@ -301,6 +301,13 @@ function Project:updateSchematicLists()
 	end
 end
 
+---Executed when the window has been resized. The pictures of the schematics are drawn again, in case the canvases have been lost.
+function Project:resize()
+	for i, schematic in ipairs(self.schematicIndex) do
+		schematic.picture:invalidate()
+	end
+end
+
 function Project:draw()
 	local schematic = self:getCurrentSchematic()
 	if schematic then

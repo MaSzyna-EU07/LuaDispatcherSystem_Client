@@ -140,6 +140,7 @@ end
 function love.resize(width, height)
 	_WWIDTH, _WHEIGHT = width, height
 	_UI:resize(width, height)
+	_Project:resize()
 end
 
 ---Executed when the LOVE2D window gains or loses focus.

@@ -2,6 +2,7 @@ local TileGrid = require("lua.core.TileGrid")
 local Tile = require("lua.core.Tile")
 local TileList = require("TileList")
 local SchematicView = require("SchematicView")
+local SchematicPicture = require("SchematicPicture")
 local SchematicOverlay = require("SchematicOverlay")
 local Tooltip = require("Tooltip")
 local RailTool = require("PickerModes.RailTool")
@@ -27,7 +28,6 @@ function Schematic:new(name, shortcut)
 	self.PROBLEM_HIGHLIGHT_TIME = 3
 	---For how many seconds the tiles found are highlighted, see `:pointAtTiles()`.
 	self.POINT_HIGHLIGHT_TIME = 3
-	self.CANVAS_MARGIN = 2
 
 	if type(name) == "table" then
 		self:deserialize(name)
@@ -67,17 +67,9 @@ function Schematic:new(name, shortcut)
 	---@type Pathfinder?
 	self.pathfinderTest = nil
 
-	self.canvas = nil
-	self:generateCanvas()
-end
-
----Generates a new canvas for all of the tiles to be drawn on.
----This should be called each time the schematic size changes.
----@private
-function Schematic:generateCanvas()
-	local w, h = self.TILE_SIZE * self.w + self.CANVAS_MARGIN * 2, self.TILE_SIZE * self.h + self.CANVAS_MARGIN * 2
-	self.canvas = love.graphics.newCanvas(w, h)
-	self.view:setSize(w, h)
+	---The picture of the tiles of this schematic.
+	self.picture = SchematicPicture(self)
+	self.view:setSize(self.picture:getSize())
 end
 
 ---Updates the Schematic's logic.
@@ -153,8 +145,8 @@ end
 ---@return number?, number?
 function Schematic:posToFullCoords(x, y)
 	local canvasX, canvasY = self.view:fromWindow(x, y)
-	local tileX = (canvasX - self.CANVAS_MARGIN) / self.TILE_SIZE + 1
-	local tileY = (canvasY - self.CANVAS_MARGIN) / self.TILE_SIZE + 1
+	local tileX = (canvasX - SchematicPicture.MARGIN) / self.TILE_SIZE + 1
+	local tileY = (canvasY - SchematicPicture.MARGIN) / self.TILE_SIZE + 1
 	if tileX >= 1 and tileY >= 1 and tileX < self.w + 1 and tileY < self.h + 1 then
 		return tileX, tileY
 	end
@@ -197,7 +189,7 @@ end
 ---@param tileY integer Tile Y coordinate.
 ---@return number, number
 function Schematic:coordsToCanvasPos(tileX, tileY)
-	return (tileX - 1) * self.TILE_SIZE + self.CANVAS_MARGIN, (tileY - 1) * self.TILE_SIZE + self.CANVAS_MARGIN
+	return (tileX - 1) * self.TILE_SIZE + SchematicPicture.MARGIN, (tileY - 1) * self.TILE_SIZE + SchematicPicture.MARGIN
 end
 
 ---Returns the specified position snapped to the tile edge or center.
@@ -543,7 +535,8 @@ function Schematic:afterSizeChange()
 	-- The tiles have moved, so the pending route start would point to a different tile.
 	self.activeX, self.activeY = nil, nil
 	self:recalculateTilePositions()
-	self:generateCanvas()
+	self.picture:resize()
+	self.view:setSize(self.picture:getSize())
 end
 
 ---Zooms the schematic in or out. The schematics opened for the first time afterwards are shown at the same zoom (see `:open()`).
@@ -1158,41 +1151,15 @@ end
 
 ---Draws the picture of the Schematic, the overlay over it and the tooltips.
 function Schematic:draw()
-	love.graphics.setCanvas(self.canvas)
-	self:drawBackground()
-	self:drawTileBackgrounds()
-	self:drawTiles()
-	love.graphics.setCanvas()
-	love.graphics.setColor(1, 1, 1)
+	self.picture:update()
 	local area = SchematicView.area
 	local x, y = self.view:getPos()
 	love.graphics.setScissor(area.x, area.y, area.w, area.h)
-	love.graphics.draw(self.canvas, x, y, 0, self.view.scale)
+	self.picture:draw(x, y, self.view.scale)
 	self.overlay:draw()
 	love.graphics.setScissor()
 	self:updateTileTooltips()
 	self:drawTileTabTooltips()
-end
-
----Draws the Schematic's background.
-function Schematic:drawBackground()
-	love.graphics.setColor(0, 1, 1)
-	if not self.synced then
-		love.graphics.setColor(1, 1, 0)
-	end
-	love.graphics.rectangle("fill", 0, 0, self.canvas:getWidth(), self.canvas:getHeight())
-end
-
----Draws the Schematic's tile backgrounds.
----@private
-function Schematic:drawTileBackgrounds()
-	self:forEachTile(function(tile) self:drawTileBackground(tile) end)
-end
-
----Draws the Schematic's tracks.
----@private
-function Schematic:drawTiles()
-	self:forEachTile(function(tile) self:drawTile(tile) end)
 end
 
 ---Updates the list of tooltips to be displayed. Also shows and hides them depending on `self.tileTooltipsEnabled`.
@@ -1319,94 +1286,6 @@ end
 ---@return number, number
 function Schematic:getTilePos(tile)
 	return self:coordsToCanvasPos(tile.x, tile.y)
-end
-
----Returns the background color to be used for the specified Tile.
----@param tile Tile The tile to be drawn.
----@return TileColorEntry
-function Schematic:getTileBackgroundColor(tile)
-	if _Picker.highlightMode == TileHighlightMode.OFF then
-		return (tile.x + tile.y) % 2 == 0 and TileBackgroundColor.REGULAR or TileBackgroundColor.REGULAR_ODD
-	end
-	local trackWarning = tile.trackID and (not tile:isTrack() and not tile:isBlockadeGenerator() and not tile:isExitPoint())
-	local switchWarning = tile.switchID and not tile:isSwitch()
-	local semaphoreWarning = tile.semaphoreID and (not tile:isSemaphore() and not tile:isExitPoint())
-	if trackWarning or switchWarning or semaphoreWarning then
-		return TileBackgroundColor.WARNING
-	end
-	if _Picker.highlightMode == TileHighlightMode.TRACK then
-		if tile.trackID then
-			-- No train is ever seen on a track without an isolated circuit in the scenery, e.g. drawn with a wrong ID.
-			local track = tile:getTrack()
-			if track and track.simCircuit == false then
-				return TileBackgroundColor.NO_CIRCUIT
-			end
-			return TileBackgroundColor.OK
-		elseif tile:isTrack() then
-			return TileBackgroundColor.MISSING
-		end
-	elseif _Picker.highlightMode == TileHighlightMode.SWITCH then
-		if tile.switchID then
-			return TileBackgroundColor.OK
-		elseif tile:isSwitch() then
-			return TileBackgroundColor.MISSING
-		end
-	elseif _Picker.highlightMode == TileHighlightMode.SEMAPHORE then
-		if tile.semaphoreID then
-			-- A semaphore without any event in the scenery for a signal to go on, e.g. drawn with a wrong ID, cannot let the trains go there.
-			local semaphore = _Obj:getSemaphore(tile.semaphoreID)
-			if semaphore and semaphore:canShowProceed(tile.semaphoreShape) == false then
-				return TileBackgroundColor.NO_CIRCUIT
-			end
-			return TileBackgroundColor.OK
-		elseif tile:isSemaphore() then
-			return TileBackgroundColor.MISSING
-		end
-	end
-	return (tile.x + tile.y) % 2 == 0 and TileBackgroundColor.REGULAR or TileBackgroundColor.REGULAR_ODD
-end
-
----Draws the specified Tile at the specified position.
----@param tile Tile The tile to be drawn.
-function Schematic:drawTile(tile)
-	local data = tile:getData()
-	local x, y = self:getTilePos(tile)
-	-- Calculate switch dim bits
-	local switchDimBits = 0
-	if data.tracks then
-		for i = 1, 8 do
-			if not tile:hasTraversibleTrackInDirection(i) then
-				switchDimBits = switchDimBits + 2 ^ (i - 1)
-			end
-		end
-	end
-	local visible = not tile:isDimmedBySwitch()
-	local occupied = visible and tile:isTrackOccupied()
-	local reserved = visible and tile:isTrackReserved()
-	local held = visible and tile:getTrackHold() ~= nil
-	local forced = tile:isSwitchForced()
-	local semaphore = tile:getSemaphore()
-	local blockade = tile:getBlockade()
-	_Draw.drawTile(x + tile.offset, y + tile.offset, tile.id, tile.electrified, occupied, reserved, forced, switchDimBits, semaphore, blockade, nil, nil, held)
-end
-
----Draws the specified Tile's background.
----@param tile Tile The tile to be drawn.
-function Schematic:drawTileBackground(tile)
-	local x, y = self:getTilePos(tile)
-	local color = self:getTileBackgroundColor(tile)
-	if color.fill then
-		love.graphics.setColor(color.fill)
-		love.graphics.rectangle("fill", x, y, tile.size, tile.size)
-	end
-	if color.border then
-		love.graphics.setColor(color.border)
-		love.graphics.setLineWidth(1)
-		love.graphics.rectangle("line", x + 0.5, y + 0.5, tile.size - 1, tile.size - 1)
-	end
-	if not color.fill and not color.border then
-		_Draw.drawTileBackground(x, y)
-	end
 end
 
 --####################################--

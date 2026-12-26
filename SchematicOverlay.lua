@@ -1,6 +1,5 @@
 local Class = require("lua.core.class")
 local PathMode = require("lua.core.Enums.PathMode")
-local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
 local Protocol = require("lua.core.Protocol")
 local TrainStatusView = require("TrainStatusView")
 
@@ -226,7 +225,7 @@ function SchematicOverlay:drawTileGhost()
 	local x, y = schematic:coordsToCanvasPos(schematic.hoverX, schematic.hoverY)
 	local category = _Picker:getSelectedCategory()
 	local image = category.display and category.display.image or "s1"
-	_Draw.drawTile(x, y, _Picker:getSelectedTileID(), _Picker.electrified, false, false, false, 0, image, BlockadeDirection.FORWARD, 1, 0.5)
+	_Draw.drawTile(x, y, _Draw.newLook(_Picker:getSelectedTileID(), _Picker.electrified, image), 1, 0.5)
 end
 
 ---Draws the highlights of the tiles, see `Schematic:highlightTile()`.

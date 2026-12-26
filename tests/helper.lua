@@ -35,6 +35,7 @@ _Log = {write = function() end}
 _MapIndex = require("lua.core.MapIndex")()
 _VehicleCatalog = require("lua.core.VehicleCatalog")()
 require("main_enums")
+_Draw = require("utils.DrawUtils")
 -- The objects of the client, as `main.lua` makes them; a test may put its own in their place.
 _Obj = require("Objects")()
 _WWIDTH, _WHEIGHT = 1600, 900
