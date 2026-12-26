@@ -35,7 +35,7 @@ local function file()
 			{id = "W2", part = "cars", start = {track = "A_1"}, vehicles = {"C"}, timetables = {"R1"}},
 			{id = "W3", part = "cars", start = {track = "A_2"}, vehicles = {"A"}, timetables = {"R1"}},
 		},
-		trainsets = {trainset(node("SM42", 0, "headdriver"))},
+		trainsets = {(trainset(node("SM42", 0, "headdriver")):gsub("t1", "t2"))},
 		shunting = {{id = "S", locomotive = "sm42", tasks = {}}},
 	}
 end
@@ -144,7 +144,7 @@ T.test("the names given twice are told and given free ones, a group keeping the 
 	local left = edited:check()
 	assert(#left == 2 and left[2].key == "trainset.noGroup" and #edited.history == 1, "several drivers, and the second one of the name is in no group now")
 	-- The cars standing without a locomotive need no driver.
-	data.trainsets[2] = trainset(node("X", 3), node("Y", 3))
+	data.trainsets[2] = trainset(node("X", 3), node("Y", 3)):gsub("t1", "t3")
 	assert(#TrainsetEditor(data, {index = 2}):check() == 0)
 	data.trainsets[3] = "trainset x t1 0 0 node -1 0 a dynamic b endtrainset"
 	assert(not TrainsetEditor(data, {index = 3}):isReadable())
@@ -172,6 +172,43 @@ local function problemsOf(edited)
 	end
 	return table.concat(lines, "\n")
 end
+
+---Makes `_VehicleCatalog` know the vehicles of the tests, `x` in the folder `pkp\\x`, each 20 m long and of 40 t, until the function returned is called.
+local function knowVehicles()
+	local loadFile = _Utils.loadFile
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.loadFile = function(path)
+		return path == "sim/data/load_weights.txt" and "{ }" or path == "sim/dynamic/pkp/x/type.fiz"
+			and "Param. M=40000 Vmax=120\nDimensions: L=20\nLoad: MaxLoad=50 LoadQ=tonns LoadAccepted=coal" or loadFile(path)
+	end
+	_VehicleCatalog:init("sim/")
+	return function() _Utils.loadFile, _VehicleCatalog = loadFile, require("lua.core.VehicleCatalog")() end
+end
+
+T.test("the length and the mass are told if the simulator is known, a part is put behind the trainset, and one in its way is told", function()
+	local data = file()
+	assert(TrainsetEditor.describeMeasure(assert(Trainset.parse(data.trainsets[1])).vehicles) == "1 poj.")
+	local forget = knowVehicles()
+	data.circulations[1].start.trainset = data.circulations[1].start.trainset:gsub("t1 0 0", "t1 200 0")
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	assert(edited:setLoad({4}, 30, "coal"))
+	local vehicles = edited:getTrainset().vehicles
+	assert(TrainsetEditor.describeMeasure(vehicles) == "4 poj., 80 m, 190 t, Vmax 120 km/h", TrainsetEditor.describeMeasure(vehicles))
+	assert(select(2, edited:getRow(4)):find("\nDługość: 20.0 m, masa: 70.0 t, w tym ładunek: 30.0 t\n", 1, true), select(2, edited:getRow(4)))
+	-- The two vehicles left stand from 160 to 200.
+	local index, _, placed = edited:split({3, 4})
+	assert(index == 2 and placed and assert(Trainset.parse(data.trainsets[index])).offset == "150.0", data.trainsets[index])
+	assert(not problemsOf(edited):find("nachodzi"), problemsOf(edited))
+	data.trainsets[index] = assert(data.trainsets[index]):gsub("150%.0", "170")
+	assert(problemsOf(edited):find("nachodzi na pojazdy w składzie nr 2 z listy, zmień jego tor albo odległość", 1, true)
+		and problemsOf(TrainsetEditor(data, {index = index})):find("nachodzi na pojazdy w składzie obiegu L", 1, true), problemsOf(edited))
+	-- A disabled circulation is not put on the tracks.
+	data.circulations[1].disabled = true
+	assert(not problemsOf(edited):find("nachodzi"))
+	edited:getTrainset().vehicles[2].type = "none"
+	assert(problemsOf(edited):find("w folderze symulatora nie ma pojazdów: A", 1, true) and TrainsetEditor.describeMeasure(edited:getTrainset().vehicles):find("20 m, 40 t, Vmax 120 km/h, bez 1 nieznanych"))
+	forget()
+end)
 
 T.test("the vehicles are put in another group of cars or in none, with what is wrong with the groups told", function()
 	local data = file()
@@ -208,7 +245,7 @@ T.test("a group without names has the rest of the cars, and gets the names of th
 	assert(names(data.circulations[2]) == "A,B" and names(added[1]) == "C" and added[1].timetables ~= data.circulations[2].timetables and groups(edited) == "lokomotywa W W W_2")
 	assert(edited:undo() and #data.circulations == 2 and names(data.circulations[2]) == "-" and not edited:undo())
 	-- The cars given by their own circulation, without a locomotive.
-	data.circulations[2].start.trainset = trainset(node("X", 3), node("Y", 3))
+	data.circulations[2].start.trainset = trainset(node("X", 3), node("Y", 3)):gsub("t1", "t3")
 	edited = TrainsetEditor(data, {circulation = data.circulations[2]})
 	assert(groups(edited) == "(W) (W)" and problemsOf(edited) == "")
 	assert(#assert(edited:addGroup({2})) == 1 and names(data.circulations[2]) == "X" and names(data.circulations[3]) == "Y" and groups(edited) == "W W_2" and problemsOf(edited) == "", problemsOf(edited))
@@ -267,7 +304,7 @@ end)
 
 T.test("a trainset of no circulation has the groups whose cars no trainset gives, keeping the ones they have from elsewhere", function()
 	local data = file()
-	data.trainsets = {trainset(node("X", 3), node("Y", 3)), trainset(node("Z", 3))}
+	data.trainsets = {(trainset(node("X", 3), node("Y", 3)):gsub("t1", "t2")), (trainset(node("Z", 3)):gsub("t1", "t3"))}
 	local waiting = {id = "W4", part = "cars", start = {track = "A_7"}, vehicles = {"Z"}, timetables = {"R7"}}
 	table.insert(data.circulations, waiting)
 	local edited = TrainsetEditor(data, {index = 1})

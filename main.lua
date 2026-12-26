@@ -19,6 +19,7 @@ local Picker = require("Picker")
 local TileDatabase = require("lua.core.TileDatabase")
 local Communication = require("Communication.Communication")
 local MapIndex = require("lua.core.MapIndex")
+local VehicleCatalog = require("lua.core.VehicleCatalog")
 
 _WWIDTH, _WHEIGHT = 1600, 900
 _MouseX, _MouseY = 0, 0
@@ -39,6 +40,7 @@ _ProjectManager = ProjectManager()
 _Project = Project()
 _Picker = Picker()
 _TileDB = TileDatabase()
+_VehicleCatalog = VehicleCatalog()
 
 function love.load()
 	_Settings:load()
@@ -46,6 +48,7 @@ function love.load()
 	love.resize(love.graphics.getDimensions())
 	if _Settings.simPath then
 		_Com:init(_Settings.simPath, true)
+		_VehicleCatalog:init(_Settings.simPath)
 	end
 	if _Settings.project then
 		_Project:load(_Settings.project)

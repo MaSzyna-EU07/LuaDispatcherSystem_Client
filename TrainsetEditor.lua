@@ -658,11 +658,12 @@ function TrainsetEditor:remove(places)
 end
 
 ---Moves the vehicles of the given places, with their units, to a new trainset at the end of the list of the trainsets of no circulation, with
----the header of this one, so in the same place until it is changed there. They leave the groups of cars of this trainset. Without a driver,
----the new trainset stands.
+---the header of this one, behind it if it is known how long it is (see `VehicleCatalog:placeBehind()`), and otherwise in the same place. They leave
+---the groups of cars of this trainset. Without a driver, the new trainset stands.
 ---@param places integer[] The places.
 ---@return integer? index The place of the new trainset in the list, or `nil` if it cannot be done, as no vehicle would be left here.
 ---@return string[]? groups The IDs of the circulations of the groups which have lost any vehicle.
+---@return boolean? placed Whether the new trainset has been put behind this one.
 function TrainsetEditor:split(places)
 	local part = self:getTrainset():copyPart(places, true)
 	local removed = self:getTrainset():removeVehicles(places)
@@ -672,6 +673,7 @@ function TrainsetEditor:split(places)
 	if #part:getDriven() == 0 then
 		part.velocity = "0"
 	end
+	local placed = _VehicleCatalog:placeBehind(part, self:getTrainset())
 	local groups = self:leaveGroups(removed)
 	local trainsets = self.file.trainsets
 	if type(trainsets) == "table" then
@@ -680,7 +682,7 @@ function TrainsetEditor:split(places)
 		self:set(self.file, "trainsets", {part:render()})
 	end
 	self:finishChange()
-	return #self.file.trainsets, groups
+	return #self.file.trainsets, groups, placed
 end
 
 ---Returns the text of a trainset of the vehicles of the given places, with their units, or of the whole one if there are none, for the clipboard.
@@ -872,7 +874,28 @@ function TrainsetEditor.describeMember(member)
 	return member.locomotive and "lokomotywa" or "—"
 end
 
----Returns the cells of the row of the vehicle of the given place, and its tip: the vehicle as it is written, and what its coupling joins.
+---Returns how many vehicles are given, and their length, mass and greatest speed, as far as they are known (see `VehicleCatalog:measure()`),
+---e.g. `"10 poj., 237 m, 456 t, Vmax 125 km/h"`.
+---@param vehicles TrainsetVehicle[] The vehicles.
+---@return string
+function TrainsetEditor.describeMeasure(vehicles)
+	local parts = {string.format("%d poj.", #vehicles)}
+	local measure = _VehicleCatalog:measure(vehicles)
+	if #measure.unknown < #vehicles then
+		table.insert(parts, string.format("%d m", math.floor(measure.length + 0.5)))
+		table.insert(parts, string.format("%d t", math.floor(measure.mass / 1000 + 0.5)))
+		if measure.maxSpeed then
+			table.insert(parts, string.format("Vmax %d km/h", measure.maxSpeed))
+		end
+		if #measure.unknown > 0 then
+			table.insert(parts, string.format("bez %d nieznanych", #measure.unknown))
+		end
+	end
+	return table.concat(parts, ", ")
+end
+
+---Returns the cells of the row of the vehicle of the given place, and its tip: the vehicle as it is written, its length and mass, and what its
+---coupling joins.
 ---@param index integer The place.
 ---@param members TrainsetMember[]? What the vehicles belong to (see `TrainsetEditor:getMembers()`), if it has been found already, e.g. for all of them.
 ---@return string[] cells
@@ -900,6 +923,12 @@ function TrainsetEditor:getRow(index, members)
 		TrainsetEditor.describeMember(member),
 	}
 	local lines = {Trainset.renderVehicle(vehicle)}
+	local definition = _VehicleCatalog:getDefinition(vehicle)
+	if definition then
+		local loadMass = _VehicleCatalog:getLoadMass(vehicle)
+		table.insert(lines, string.format("Długość: %.1f m, masa: %.1f t", definition.length, (definition.mass + loadMass) / 1000)
+			.. (loadMass > 0 and string.format(", w tym ładunek: %.1f t", loadMass / 1000) or ""))
+	end
 	if offset ~= 0 and offset ~= -1 then
 		table.insert(lines, string.format("Odstęp od poprzedniego pojazdu: %s m", vehicle.offset))
 	end
@@ -1002,7 +1031,28 @@ function TrainsetEditor:checkGroups()
 	return problems, places
 end
 
----Returns what is wrong with the trainset: the names given twice, no driver or several of them, and the vehicles not coupled; and the places of
+---Returns the places where this trainset overlaps other ones (see `TimetableFile.getPlaceProblem()`), if it is put on the tracks at all.
+---@return Message[]
+function TrainsetEditor:checkPlace()
+	local problems = {}
+	local placed = TimetableFile.getPlacedTrainsets(self.file)
+	local own = nil
+	for i, other in ipairs(placed) do
+		if other.circulation == self.place.circulation and other.index == self.place.index then
+			own = other
+		end
+	end
+	for i, other in ipairs(placed) do
+		local problem = own and other ~= own and TimetableFile.getPlaceProblem(own.trainset, other, _VehicleCatalog)
+		if problem then
+			table.insert(problems, problem)
+		end
+	end
+	return problems
+end
+
+---Returns what is wrong with the trainset: the names given twice, no driver or several of them, the vehicles not coupled, the ones the simulator
+---does not have, and another trainset in its place; and the places of
 ---the vehicles with a name given twice, and of the ones with a wrong group (see `TrainsetEditor:checkGroups()`). The trainsets of no circulation may have no driver, e.g. of cars standing on a track.
 ---@return Message[] problems
 ---@return table<integer, true> places
@@ -1022,6 +1072,11 @@ function TrainsetEditor:check()
 	local circulation = self.place.circulation
 	local needsDriver = circulation ~= nil and TimetableFile.getPart(circulation) ~= "cars"
 	_Utils.tableAddInplace(problems, self:getTrainset():check(needsDriver))
+	local unknown = _VehicleCatalog:measure(self:getTrainset().vehicles).unknown
+	if _VehicleCatalog:isAvailable() and #unknown > 0 then
+		table.insert(problems, Message("trainset.unknownVehicles", {vehicles = table.concat(unknown, ", ")}))
+	end
+	_Utils.tableAddInplace(problems, self:checkPlace())
 	local groupProblems, groupPlaces = self:checkGroups()
 	_Utils.tableAddInplace(problems, groupProblems)
 	return problems, places, groupPlaces

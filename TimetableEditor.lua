@@ -924,7 +924,7 @@ end
 ---@return Message[]
 function TimetableEditor.checkFile(file)
 	local getStation = _MapIndex and function(trackID) return _MapIndex:getStationForTrack(trackID) end or nil
-	return TimetableFile.check(file, {getStationForTrack = getStation})
+	return TimetableFile.check(file, {getStationForTrack = getStation, vehicles = _VehicleCatalog})
 end
 
 ---Returns what is wrong with the given circulation: its problems in the file (see `checkFile()`), and, if the places of the project
@@ -1264,7 +1264,7 @@ function TimetableEditor.getTrainsetLines(file)
 	local problems = {}
 	local checked = {}
 	TimetableFile.checkTrainsetVehicles(file, checked)
-	TimetableFile.checkTrainsetPlaces(file, checked)
+	TimetableFile.checkTrainsetPlaces(file, checked, _VehicleCatalog)
 	for i, problem in ipairs(checked) do
 		if problem.key == "trainsets.problem" then
 			local index = problem.values.index

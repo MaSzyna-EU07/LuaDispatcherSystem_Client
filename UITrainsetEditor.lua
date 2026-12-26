@@ -1,6 +1,7 @@
 local Class = require("lua.core.class")
 local Message = require("lua.core.Message")
 local Trainset = require("lua.core.Trainset")
+local VehicleCatalog = require("lua.core.VehicleCatalog")
 local TimetableFile = require("lua.core.TimetableFile")
 local TrainsetEditor = require("TrainsetEditor")
 local EditorForm = require("EditorForm")
@@ -23,8 +24,10 @@ local UITrainsetEditor = Class:derive("UITrainsetEditor")
 
 ---The size of the window, in units, with its title bar.
 local WIDTH, HEIGHT = 64, 37
----The rows of the window: the buttons, the table, the fields of the vehicles selected, and the problems.
-local BUTTONS_Y, TABLE_Y, FIELDS_Y, GROUP_Y, COUPLING_Y, PARTS_Y, PROBLEMS_Y = 0, 1, 25, 26, 27, 28, 30
+---The rows of the window: the buttons, the table, how long and heavy the trainset is, the fields of the vehicles selected, and the problems.
+local BUTTONS_Y, TABLE_Y, MEASURE_Y, FIELDS_Y, GROUP_Y, COUPLING_Y, PARTS_Y, PROBLEMS_Y = 0, 1, 24, 25, 26, 27, 28, 30
+---Where the length and the mass of the vehicles selected begin.
+local SELECTED_X = 32
 ---Where the buttons of the groups of cars begin, the widths of the first and the last one, the most a button of a group has, where the name
 ---of the group begins, and the width of the button which removes it.
 local GROUP_X, NO_GROUP_WIDTH, NEW_GROUP_WIDTH, GROUP_WIDTH, GROUP_NAME_X, REMOVE_GROUP_WIDTH = 5, 5, 6, 8, 43, 6
@@ -74,13 +77,15 @@ function UITrainsetEditor:new(editor)
 	self.lastRowID = 0
 	local content = self.window.content
 	self:buildButtons()
-	self.table = content:add(Table({left = 0, top = TABLE_Y, right = 0, height = FIELDS_Y - TABLE_Y}, TrainsetEditor.COLUMNS, function() self:refreshFields() end,
+	self.table = content:add(Table({left = 0, top = TABLE_Y, right = 0, height = MEASURE_Y - TABLE_Y}, TrainsetEditor.COLUMNS, function() self:refreshFields() end,
 		function() self.editor.ui.root:setFocus(self.nameInput) end), "list")
 	self.table.list.multiple = true
 	local onKeyPressed = self.table.list.onKeyPressed
 	self.table.list.onKeyPressed = function(list, key, modifiers)
 		return self:onListKey(key, modifiers or {}) or onKeyPressed(list, key, modifiers)
 	end
+	self.measureLabel = content:add(Widgets.Label({left = 0, top = MEASURE_Y, width = SELECTED_X, height = 1}), "measure")
+	self.selectedLabel = content:add(Widgets.Label({left = SELECTED_X, top = MEASURE_Y, right = 0, height = 1}), "measureSelected")
 	self:buildFields()
 	self.problemsLabel = content:add(Widgets.Label({left = 0, top = PROBLEMS_Y, right = 0, bottom = 0}), "problems")
 	self.problemsLabel.color = EditorForm.PROBLEM_COLOR
@@ -107,7 +112,7 @@ function UITrainsetEditor:buildButtons()
 	---@type GuiButton[]
 	self.selectionButtons = {
 		add("duplicate", 4, "Powiel", "Wstaw kopie zaznaczonych pojazdów za ostatnim z nich (Ctrl+D).\nKopie dostają wolne nazwy, są bez maszynisty i należą do tych samych grup wagonów.", function() self:duplicate() end),
-		add("split", 4, "Wydziel", "Przenieś zaznaczone pojazdy do nowego składu w zakładce „Składy”.\nJego tor i odległość trzeba tam zmienić, bo na początku są takie jak w tym składzie.", function() self:split() end),
+		add("split", 4, "Wydziel", "Przenieś zaznaczone pojazdy do nowego składu w zakładce „Składy”.\nNowo utworzony skład stanie za końcem tego składu. Jego tor i odległość można tam zmienić.", function() self:split() end),
 		add("remove", 4, "Usuń", "Usuń zaznaczone pojazdy (Delete).", function() self:remove() end),
 		add("up", 1, "^", "Przesuń zaznaczone pojazdy w stronę początku składu (Ctrl+góra).", function() self:move(-1) end, "move_up"),
 		add("down", 1, "v", "Przesuń zaznaczone pojazdy w stronę końca składu (Ctrl+dół).", function() self:move(1) end, "move_down"),
@@ -296,6 +301,7 @@ function UITrainsetEditor:refresh()
 		items[i] = {id = self:getRowID(vehicle), cells = cells, tip = tip, value = vehicle, color = (wrong[i] or wrongGroup[i]) and EditorForm.PROBLEM_COLOR or nil}
 	end
 	self.table:setItems(items)
+	self.measureLabel:setText("Cały skład: " .. TrainsetEditor.describeMeasure(edited:getTrainset().vehicles))
 	local texts = {}
 	for i, problem in ipairs(problems) do
 		texts[i] = Message.toText(problem, "pl")
@@ -382,6 +388,7 @@ function UITrainsetEditor:refreshFields()
 	for i, button in ipairs(self.selectionButtons) do
 		button.enabled = any
 	end
+	self.selectedLabel:setText(any and "Zaznaczone: " .. TrainsetEditor.describeMeasure(vehicles) or "")
 	self.nameInput.enabled = #vehicles == 1
 	self.nameInput:setText(#vehicles == 1 and vehicles[1].name or "")
 	local loads, loadTypes, parameters, drivers = {}, {}, {}, {}
@@ -575,9 +582,10 @@ function UITrainsetEditor:split()
 		return
 	end
 	local first = self.edited:getTrainset():extendToUnits(places)[1]
-	local index, groups = self.edited:split(places)
+	local index, groups, placed = self.edited:split(places)
 	if self:onTaken(index ~= nil, first, groups) then
-		_Notifications:post(string.format("Utworzono skład nr %d. Zmień jego tor albo odległość w zakładce „Składy”.", index), NotificationColor.ORANGE)
+		_Notifications:post(placed and string.format("Utworzono skład nr %d w zakładce „Składy”, %d m za końcem tego składu.", index, VehicleCatalog.GAP)
+			or string.format("Utworzono skład nr %d. Zmień jego tor albo odległość w zakładce „Składy”.", index), placed and NotificationColor.GREEN or NotificationColor.ORANGE)
 	end
 end
 

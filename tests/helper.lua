@@ -33,6 +33,7 @@ _Dir = require("lua.core.Utils.DirUtils")
 _TileDB = require("lua.core.TileDatabase")()
 _Log = {write = function() end}
 _MapIndex = require("lua.core.MapIndex")()
+_VehicleCatalog = require("lua.core.VehicleCatalog")()
 require("main_enums")
 -- The objects of the client, as `main.lua` makes them; a test may put its own in their place.
 _Obj = require("Objects")()
