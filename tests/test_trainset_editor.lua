@@ -175,14 +175,16 @@ end
 
 ---Makes `_VehicleCatalog` know the vehicles of the tests, `x` in the folder `pkp\\x`, each 20 m long and of 40 t, until the function returned is called.
 local function knowVehicles()
-	local loadFile = _Utils.loadFile
+	local loadFile, fileExists = _Utils.loadFile, _Utils.fileExists
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.fileExists = function() return true end
 	---@diagnostic disable-next-line: duplicate-set-field
 	_Utils.loadFile = function(path)
 		return path == "sim/data/load_weights.txt" and "{ }" or path == "sim/dynamic/pkp/x/type.fiz"
 			and "Param. M=40000 Vmax=120\nDimensions: L=20\nLoad: MaxLoad=50 LoadQ=tonns LoadAccepted=coal" or loadFile(path)
 	end
 	_VehicleCatalog:init("sim/")
-	return function() _Utils.loadFile, _VehicleCatalog = loadFile, require("lua.core.VehicleCatalog")() end
+	return function() _Utils.loadFile, _Utils.fileExists, _VehicleCatalog = loadFile, fileExists, require("lua.core.VehicleCatalog")() end
 end
 
 T.test("the length and the mass are told if the simulator is known, a part is put behind the trainset, and one in its way is told", function()
@@ -212,7 +214,9 @@ end)
 
 ---Makes `_VehicleCatalog` know a locomotive, a coach and a wagon, each of the type of its name, until the function returned is called.
 local function knowKinds()
-	local loadFile = _Utils.loadFile
+	local loadFile, fileExists = _Utils.loadFile, _Utils.fileExists
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.fileExists = function() return true end
 	local definitions = {
 		loco = "Param. M=80000\nDimensions: L=16\nLoad: MaxLoad=52 LoadQ=pieces LoadAccepted=pantstate\nBuffCoupl. AllowedFlag=99",
 		coach = "Param. M=40000\nDimensions: L=24\nLoad: MaxLoad=80 LoadQ=pieces LoadAccepted=passengers\nBuffCoupl. AllowedFlag=115",
@@ -223,7 +227,7 @@ local function knowKinds()
 		return path == "sim/data/load_weights.txt" and "{ }" or definitions[path:match("^sim/dynamic/pkp/x/(%a+)%.fiz$")] or loadFile(path)
 	end
 	_VehicleCatalog:init("sim/")
-	return function() _Utils.loadFile, _VehicleCatalog = loadFile, require("lua.core.VehicleCatalog")() end
+	return function() _Utils.loadFile, _Utils.fileExists, _VehicleCatalog = loadFile, fileExists, require("lua.core.VehicleCatalog")() end
 end
 
 ---Returns the text of a vehicle of a kind of `knowKinds()`, whose name begins with the first letter of the kind.
@@ -480,6 +484,32 @@ T.test("the window is shown in the place of the editor of the timetables, with t
 	_Project = previous
 end)
 
+T.test("a double click on a circulation edits its trainset, or the one of the whole train for a group, and tells if there is none", function()
+	local previous = _Project
+	local data = file()
+	data.circulations[4] = {id = "X", timetables = {}}
+	local editor, ui = newWindow(data)
+	local list = editor.circulationsTab.table.list
+	for i, id in ipairs({"X", "W1", "L"}) do
+		T.notifications = {}
+		editor:show()
+		editor:showTab("circulations")
+		ui.root:updateLayout()
+		local row = assert(list.rows:find(id))
+		for j = 1, 2 do
+			ui.root:mousepressed(row.x + 5, row.y + 5, 1)
+			ui.root:mousereleased(row.x + 5, row.y + 5, 1)
+		end
+		local window = editor.trainsetEditor.window
+		assert(window.visible == (id ~= "X") and #T.notifications == (id == "X" and 1 or 0) and (id == "X" or window.title == "Edytor składu - Obieg L"), id .. " " .. window.title)
+		if window.visible then
+			window.closeAction()
+			window:hide()
+		end
+	end
+	_Project = previous
+end)
+
 T.test("the window pastes, tells the names changed, and shows the fields of several vehicles", function()
 	local previous, clipboard = _Project, TextInput.clipboard
 	local data = file()
@@ -563,6 +593,75 @@ T.test("the window lets only the couplings allowed be joined, and a load be chos
 	window.loadTypeInput:edit("piasek (sand)", 1)
 	assert(window.loadInput.text == "30" and data.circulations[1].start.trainset:find("30 sand"))
 	forget()
+	_Project = previous
+end)
+
+T.test("the window shows the pictures of the vehicles over the table, selected together with its rows, only with the simulator", function()
+	local previous, forget = _Project, knowKinds()
+	local loadFile, newImage = _Utils.loadFile, love.graphics.newImage
+	local other = nil
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.loadFile = function(path, binary)
+		if path == "sim/dynamic/pkp/x/textures.txt" then
+			return "!=B,Kind\nskin.mat=coach,Kind,Own//v1,own"
+		end
+		-- The picture of the vehicle itself is not there, so the one of its kind is shown.
+		return (path == "sim/textures/mini/Kind.bmp" or path == other) and binary and "bytes" or loadFile(path)
+	end
+	---@diagnostic disable-next-line: duplicate-set-field
+	love.graphics.newImage = function() return {getWidth = function() return 100 end, getHeight = function() return 30 end, setFilter = function() end} end
+	local data = file()
+	local loco = known("L", 0, "headdriver"):gsub("pkp\\x", "pkp\\y")
+	data.circulations[1].start.trainset = trainset(loco, known("C1", 3), known("W1", 0))
+	local editor, ui = newWindow(data)
+	editor:editTrainset({circulation = data.circulations[1]})
+	local window = editor.trainsetEditor
+	local strip, list = window.strip, window.table.list
+	ui.root:updateLayout()
+	local pictures = strip.children --[[@as GuiPicture[] ]]
+	assert(strip.visible and #pictures == 3 and window.table.layout.top == 3 and window.table.y >= strip.y + strip.h)
+	-- One not known has a box as the picture of these is not there, and stands apart as it is not coupled.
+	assert(not pictures[1].item.image and pictures[1].item.text == "loco" and pictures[1].w == 80 and pictures[2].item.image and pictures[2].w == 100)
+	assert(pictures[2].x == pictures[1].x + 88 and pictures[3].x == pictures[2].x + 100 and pictures[2].tip == list.items[2].tip)
+	other, window.pictures.images = "sim/textures/mini/other.bmp", {}
+	window:refresh()
+	assert(pictures[1].item.image and pictures[1].item.width == 100)
+	pictures[2]:onClick()
+	assert(#list:getSelectedItems() == 1 and window.nameInput.text == "C1" and strip.scroll == 0)
+	window:turn()
+	assert(strip.children[2] == pictures[2] and pictures[2].item.mirrored and not pictures[3].item.mirrored)
+	-- A longer one is scrolled to what is selected, and by the wheel.
+	list:pick(list.items[3].id, false, false)
+	for i = 1, 5 do
+		window:duplicate()
+		window:apply(function(edited) list:setSelection({list.items[1].id, list.items[2].id, list.items[3].id}) return false end)
+	end
+	ui.root:updateLayout()
+	assert(strip.contentWidth > strip.w, strip.contentWidth)
+	list:pick(list.items[#list.items].id, false, false)
+	ui.root:updateLayout()
+	local last = strip.children[#strip.children]
+	assert(strip.scroll > 0 and last.x + last.w <= strip.x + strip.w + 1)
+	assert(strip:onWheel(0, 100) and strip.scroll == 0)
+	-- The scroll bar: its thumb dragged to the end, also with the mouse out of it, and a click beside it.
+	ui.root:updateLayout()
+	local thumb = assert(strip:getThumb())
+	local selected = #list:getSelectedItems()
+	ui.root:update(0, thumb.x + 5, thumb.y + 2)
+	ui.root:mousepressed(thumb.x + 5, thumb.y + 2, 1)
+	ui.root:update(0, thumb.x + 5000, thumb.y + 200)
+	assert(strip.scroll == strip.contentWidth - strip.w and strip.dragOffset, strip.scroll)
+	ui.root:mousereleased(thumb.x + 5000, thumb.y + 200, 1)
+	ui.root:update(0, strip.x + 5, thumb.y + 2)
+	assert(not strip.dragOffset and strip.scroll > 0 and assert(strip:getThumb()).x > strip.x + 5)
+	ui.root:mousepressed(strip.x + 5, thumb.y + 2, 1)
+	ui.root:mousereleased(strip.x + 5, thumb.y + 2, 1)
+	assert(strip.scroll == math.max(0, strip.contentWidth - strip.w * 2) and #list:getSelectedItems() == selected)
+	_Utils.loadFile, love.graphics.newImage = loadFile, newImage
+	forget()
+	editor:editTrainset({circulation = data.circulations[1]})
+	ui.root:updateLayout()
+	assert(not window.strip.visible and window.table.layout.top == 1)
 	_Project = previous
 end)
 

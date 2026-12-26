@@ -4,7 +4,9 @@ local Trainset = require("lua.core.Trainset")
 local VehicleCatalog = require("lua.core.VehicleCatalog")
 local TimetableFile = require("lua.core.TimetableFile")
 local TrainsetEditor = require("TrainsetEditor")
+local VehiclePictures = require("VehiclePictures")
 local EditorForm = require("EditorForm")
+local PictureStrip = require("gui.PictureStrip")
 local Widgets = require("gui.Widgets")
 local Window = require("gui.Window")
 local Table = require("gui.Table")
@@ -12,7 +14,7 @@ local TextInput = require("gui.TextInput")
 local Checkbox = require("gui.Checkbox")
 
 ---The window of the editor of a trainset (see `TrainsetEditor`), opened from the tabs "Obiegi" and "Składy" of the editor of the timetables, in whose
----place it is shown: the table of the vehicles from the front of the trainset, of which several can be selected, the buttons which change them,
+---place it is shown: the pictures and the table of the vehicles from the front of the trainset, of which several can be selected, the buttons which change them,
 ---the fields of the ones selected with their group of cars, and what is wrong with the trainset. Each change is written at once, and can be undone until the window
 ---is closed. The vehicles are put in from the clipboard, where the starter of the simulator copies its trains.
 ---
@@ -26,6 +28,10 @@ local UITrainsetEditor = Class:derive("UITrainsetEditor")
 local WIDTH, HEIGHT = 64, 37
 ---The rows of the window: the buttons, the table, how long and heavy the trainset is, the fields of the vehicles selected, and the problems.
 local BUTTONS_Y, TABLE_Y, MEASURE_Y, FIELDS_Y, GROUP_Y, COUPLING_Y, PARTS_Y, PROBLEMS_Y = 0, 1, 24, 25, 26, 27, 28, 30
+---The height of the strip of the pictures of the vehicles, over the table, which is lower then.
+local STRIP_HEIGHT = 2
+---The width of a vehicle without a picture, for each meter of its length, as the pictures have it, and of one whose length is not known.
+local PIXELS_PER_METER, UNKNOWN_WIDTH = 5.8, 80
 ---Where the length and the mass of the vehicles selected begin.
 local SELECTED_X = 32
 ---Where the buttons of the groups of cars begin, the widths of the first and the last one, the most a button of a group has, where the name
@@ -77,9 +83,12 @@ function UITrainsetEditor:new(editor)
 	self.lastRowID = 0
 	local content = self.window.content
 	self:buildButtons()
+	---The pictures of the vehicles read from the folder of the simulator.
+	self.pictures = VehiclePictures()
 	self.table = content:add(Table({left = 0, top = TABLE_Y, right = 0, height = MEASURE_Y - TABLE_Y}, TrainsetEditor.COLUMNS, function() self:refreshFields() end,
 		function() self.editor.ui.root:setFocus(self.nameInput) end), "list")
 	self.table.list.multiple = true
+	self.strip = content:add(PictureStrip({left = 0, top = TABLE_Y, right = 0, height = STRIP_HEIGHT}, self.table.list), "pictures")
 	local onKeyPressed = self.table.list.onKeyPressed
 	self.table.list.onKeyPressed = function(list, key, modifiers)
 		return self:onListKey(key, modifiers or {}) or onKeyPressed(list, key, modifiers)
@@ -118,7 +127,7 @@ function UITrainsetEditor:buildButtons()
 		add("down", 1, "v", "Przesuń zaznaczone pojazdy w stronę końca składu (Ctrl+dół).", function() self:move(1) end, "move_down"),
 		add("turn", 4, "Obróć", "Obróć każdy z zaznaczonych pojazdów w miejscu.\nMaszynista zostaje w tym samym miejscu składu, w drugiej kabinie pojazdu.", function() self:turn() end),
 	}
-	add("turnPart", 9, "Odwróć kolejność", "Odwróć kolejność pojazdów od pierwszego do ostatniego zaznaczonego i obróć każdy z nich, jak po przejeździe przez trójkąt.\nBez zaznaczenia albo z jednym zaznaczonym pojazdem: cały skład.",
+	add("turnPart", 9, "Odwróć kolejność", "Odwróć kolejność pojazdów od pierwszego do ostatniego zaznaczonego i obróć każdy z nich.\nMaszynista zostaje w swojej lokomotywie, ale przechodzi do drugiej kabiny.\nBez zaznaczenia albo z jednym zaznaczonym pojazdem: cały skład.",
 		function() self:turnPart() end)
 	self.fixButton = add("fixNames", 7, "Popraw nazwy", "Nadaj wolne nazwy pojazdom, których nazwy się powtarzają w tym składzie albo są zajęte w innych.", function() self:fixNames() end)
 	self.undoButton = add("undo", 4, "Cofnij", "Cofnij ostatnią zmianę (Ctrl+Z).\nMożna cofnąć wszystkie zmiany od otwarcia okna.", function() self:undo() end)
@@ -221,6 +230,10 @@ function UITrainsetEditor:show(place)
 	self.tabCirculation = self.editor.circulationsTab:getCirculation()
 	self.rowIDs = {}
 	self.table.list:setSelection({})
+	-- Without the simulator there are no pictures.
+	self.strip.visible = _VehicleCatalog:isAvailable()
+	local top = self.strip.visible and TABLE_Y + STRIP_HEIGHT or TABLE_Y
+	self.table:setLayout({left = 0, top = top, right = 0, height = MEASURE_Y - top})
 	self.window:show()
 	self:refresh()
 	self.editor.ui.root:setFocus(self.table.list)
@@ -291,7 +304,19 @@ function UITrainsetEditor:select(vehicles)
 	self:refreshFields()
 end
 
----Shows the trainset as it is now: the title, the vehicles, the fields and the problems.
+---Returns what the strip of the pictures shows for the given vehicle.
+---@param vehicle TrainsetVehicle The vehicle.
+---@param tip string? The tip of its row.
+---@return GuiPictureItem
+function UITrainsetEditor:getPictureItem(vehicle, tip)
+	local image = self.pictures:get(vehicle)
+	local definition = _VehicleCatalog:getDefinition(vehicle)
+	local width = image and image:getWidth() or definition and definition.length * PIXELS_PER_METER or UNKNOWN_WIDTH
+	return {id = self:getRowID(vehicle), image = image, width = width, mirrored = Trainset.isTurned(vehicle), text = vehicle.type, tip = tip,
+		apart = Trainset.getCoupling(vehicle) == 0}
+end
+
+---Shows the trainset as it is now: the title, the pictures, the vehicles, the fields and the problems.
 function UITrainsetEditor:refresh()
 	local edited = self.edited
 	if not edited then
@@ -300,12 +325,14 @@ function UITrainsetEditor:refresh()
 	self.window.title = "Edytor składu - " .. edited:getTitle()
 	local problems, wrong, wrongGroup = edited:check()
 	local members = edited:getMembers()
-	local items = {}
+	local items, pictures = {}, {}
 	for i, vehicle in ipairs(edited:getTrainset().vehicles) do
 		local cells, tip = edited:getRow(i, members)
+		pictures[i] = self:getPictureItem(vehicle, tip)
 		items[i] = {id = self:getRowID(vehicle), cells = cells, tip = tip, value = vehicle, color = (wrong[i] or wrongGroup[i]) and EditorForm.PROBLEM_COLOR or nil}
 	end
 	self.table:setItems(items)
+	self.strip:setItems(pictures)
 	self.measureLabel:setText("Cały skład: " .. TrainsetEditor.describeMeasure(edited:getTrainset().vehicles))
 	local texts = {}
 	for i, problem in ipairs(problems) do
@@ -387,6 +414,7 @@ function UITrainsetEditor:refreshFields()
 	if not edited then
 		return
 	end
+	self.strip:showSelected()
 	local vehicles, places = self:getSelectedVehicles(), self:getSelectedPlaces()
 	local count = #edited:getTrainset().vehicles
 	local any = #vehicles > 0

@@ -47,7 +47,8 @@ function UICirculationsTab:new(editor, container)
 	remove.tip = "Usuń zaznaczony obieg. Jego rozkłady zostają."
 	local import = container:add(Widgets.Button({left = 8, top = 0, width = 8, height = 1}, "Importuj ze schowka", function() self:importCommands() end), "import")
 	import.tip = "Dodaj rozkłady, obiegi i składy z bloku poleceń w schowku (`st`, `ttd`, `spe`),\nkażdy rozkład w obiegu ze składem podanym tuż przed nim."
-	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, TimetableEditor.CIRCULATION_COLUMNS, function(item) self:select(item and item.id) end), "list")
+	self.table = container:add(Table({left = 0, top = 1, width = LIST_WIDTH, bottom = 0}, TimetableEditor.CIRCULATION_COLUMNS, function(item) self:select(item and item.id) end,
+		function() self:editTrainset() end), "list")
 	self.form = container:add(Element({left = LIST_WIDTH, top = 0, right = 0, bottom = 0}), "form")
 	self.form.transparent = true
 	---The ID of the circulation selected, or `nil` if there is none.
