@@ -69,6 +69,16 @@ T.test("the list of the schematics selects one, saves its name, shortcut and len
 	assert(#list.schematics.items == 3)
 	list.schematics:activate()
 	assert(calls[4] == "go Su" and not list.window.visible)
+	-- Scrolled to the current one when shown, if there are more of them than fit.
+	for i = 1, 30 do
+		local shortcut = "X" .. i
+		table.insert(schematics, {shortcut = shortcut, name = shortcut, getFullName = function() return shortcut end})
+	end
+	_Project.currentSchematicID = "X30"
+	list:show()
+	ui.root:updateLayout()
+	local box, last = list.schematics, assert(list.schematics.rows:find("X30"))
+	assert(box.scroll > 0 and last.y >= box.y and last.y + last.h <= box.y + box.h)
 	_Project = previous
 end)
 

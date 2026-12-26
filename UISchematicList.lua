@@ -59,9 +59,10 @@ function UISchematicList:updateList()
 	self.schematics:setItems(items)
 end
 
----Selects the current schematic of the project.
+---Selects the current schematic of the project, and scrolls the list to it.
 function UISchematicList:selectCurrentSchematic()
 	self:select(_Project.currentSchematicID)
+	self.schematics:showSelected()
 end
 
 ---Selects the given schematic, and shows its name, shortcut and length in the fields.
