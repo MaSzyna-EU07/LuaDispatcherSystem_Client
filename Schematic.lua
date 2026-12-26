@@ -24,6 +24,8 @@ function Schematic:new(name, shortcut)
 	self.TILE_SIZE = 14
 	---For how many seconds a tile with a problem with a route is highlighted, see `:highlightTile()`.
 	self.PROBLEM_HIGHLIGHT_TIME = 3
+	---For how many seconds the tiles found are highlighted, see `:pointAtTiles()`.
+	self.POINT_HIGHLIGHT_TIME = 3
 	self.CANVAS_MARGIN = 2
 
 	if type(name) == "table" then
@@ -471,8 +473,9 @@ end
 ---@param x integer X coordinate of the tile that should be highlighted.
 ---@param y integer Y coordinate of the tile that should be highlighted.
 ---@param type integer The highlight type, see `Protocol.HighlightType`: a problem with a route is shown for longer.
-function Schematic:highlightTile(x, y, type)
-	local duration = type == Protocol.HighlightType.PROBLEM and self.PROBLEM_HIGHLIGHT_TIME or 1
+---@param duration number? For how long, in seconds, if not for the time of the type.
+function Schematic:highlightTile(x, y, type, duration)
+	duration = duration or (type == Protocol.HighlightType.PROBLEM and self.PROBLEM_HIGHLIGHT_TIME or 1)
 	table.insert(self.tileHighlights, {x = x, y = y, t = 0, type = type, duration = duration})
 end
 
@@ -571,6 +574,21 @@ end
 function Schematic:showTile(x, y)
 	local canvasX, canvasY = self:coordsToCanvasPos(x, y)
 	self.view:show(canvasX, canvasY, self.TILE_SIZE, self.TILE_SIZE)
+end
+
+---Moves the view of this schematic to the given tiles, unless all of them can be seen already, and highlights them for a while.
+---@param tiles Tile[] The tiles. If there are none, nothing is done.
+function Schematic:pointAtTiles(tiles)
+	if #tiles == 0 then
+		return
+	end
+	local x1, y1, x2, y2 = tiles[1].x, tiles[1].y, tiles[1].x, tiles[1].y
+	for i, tile in ipairs(tiles) do
+		x1, y1, x2, y2 = math.min(x1, tile.x), math.min(y1, tile.y), math.max(x2, tile.x), math.max(y2, tile.y)
+		self:highlightTile(tile.x, tile.y, Protocol.HighlightType.FLASH, self.POINT_HIGHLIGHT_TIME)
+	end
+	local canvasX, canvasY = self:coordsToCanvasPos(x1, y1)
+	self.view:show(canvasX, canvasY, (x2 - x1 + 1) * self.TILE_SIZE, (y2 - y1 + 1) * self.TILE_SIZE)
 end
 
 ---Returns the first found tile with the specified warp ID on this schematic.
@@ -1279,7 +1297,7 @@ function Schematic:drawTileHighlights()
 			-- A problem with a route pulses in red, twice a second.
 			love.graphics.setColor(1, 0, 0, 0.3 + 0.3 * math.cos(highlight.t * math.pi * 4))
 		else
-			love.graphics.setColor(1, 1, 1, _Utils.mapc(1, 0, 0, 0.4, highlight.t))
+			love.graphics.setColor(1, 1, 1, _Utils.mapc(1, 0, 0, 0.4, highlight.t / highlight.duration))
 		end
 		love.graphics.rectangle("fill", x, y, self.TILE_SIZE, self.TILE_SIZE)
 	end

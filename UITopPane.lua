@@ -13,6 +13,7 @@ UITopPane.BUTTONS = {
 	{id = "save", text = "Zapisz", width = 4, action = function(pane) pane:saveProject() end},
 	{id = "load", text = "Wczytaj", width = 4, action = function(pane) pane:loadProject() end},
 	{id = "sync", text = "Synchronizuj schemat", width = 8, action = function(pane) pane:syncSchematic() end},
+	{id = "search", text = "Szukaj", width = 4, tip = "Znajdź tor, rozjazd, semafor, stację, schemat, pociąg lub pojazd (Ctrl+F).", action = function(pane) pane.ui:showSearch() end},
 	{id = "lines", text = "Szlaki", width = 4, tip = "Pokaż listę pociągów czekających na wyjazd na szlak.", action = function(pane) pane.ui:showLineQueues() end},
 	{id = "trains", text = "Pociągi", width = 4, tip = "Pokaż listę wszystkich pociągów.", action = function(pane) pane.ui:showTrains() end},
 	{id = "shunting", text = "Manewry", width = 4, tip = "Pokaż programy manewrów serwera.", action = function(pane) pane.ui:showShunting() end},

@@ -12,6 +12,7 @@ local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
 local UITrainPane = require("UITrainPane")
 local UITimetablePane = require("UITimetablePane")
+local UISearchWindow = require("UISearchWindow")
 local UIBottomPane = require("UIBottomPane")
 local SchematicView = require("SchematicView")
 local GuiRoot = require("gui.Root")
@@ -81,6 +82,7 @@ function UI:setup()
 
 	self.projectList = UIProjectList(self)
 	self.schematicList = UISchematicList(self)
+	self.search = UISearchWindow(self)
 	self.lineQueues = UITrainList(self, "lq", "Lista szlaków i pociągów czekających na wjazd", LineQueueView.COLUMNS, LineQueueView.getWindowLines)
 	self.trains = UITrainList(self, "tr", "Lista pociągów - Najdłużej czekające na górze", TrainStatusView.COLUMNS, TrainStatusView.getWindowLines)
 	self.shunting = UIShuntingWindow(self)
@@ -103,6 +105,7 @@ end
 function UI:hideWindows()
 	self.projectList:hide()
 	self.schematicList:hide()
+	self.search:hide()
 	self.lineQueues:hide()
 	self.trains:hide()
 	self.shunting:hide()
@@ -119,6 +122,12 @@ end
 function UI:showSchematicList()
 	self:hideWindows()
 	self.schematicList:show()
+end
+
+---Shows the window of the search, see `UISearchWindow`.
+function UI:showSearch()
+	self:hideWindows()
+	self.search:show()
 end
 
 ---Shows the window of the lines, see `LineQueueView`.
@@ -228,6 +237,11 @@ function UI:keypressed(key)
 		else
 			_Notifications:post("Wczytano grafiki interfejsu.")
 		end
+		return
+	end
+	-- Not over a question, which is to be answered first.
+	if key == "f" and _Utils.isCtrlPressed() and not self.dialog:isShown() then
+		self:showSearch()
 		return
 	end
 	self.root:setFocus(self:getFocus())
