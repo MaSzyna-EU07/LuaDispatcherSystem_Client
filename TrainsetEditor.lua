@@ -612,18 +612,12 @@ function TrainsetEditor:move(places, step)
 	return self:getTrainset():move(places, step) and self:finishChange()
 end
 
----Removes the vehicles of the given places, with their units, also from the groups of cars of the trainset.
----@param places integer[] The places.
----@return string[]? names The names of the vehicles removed, or `nil` if it cannot be done, as none would be left.
----@return string[]? groups The IDs of the circulations of the groups which have lost any.
-function TrainsetEditor:remove(places)
-	local removed = self:getTrainset():removeVehicles(places)
-	if not removed then
-		return nil
-	end
-	local names, gone, groups = {}, {}, {}
+---Takes the names of the given vehicles, which have left this trainset, out of its groups of cars, as a part of the change being made.
+---@param removed TrainsetVehicle[] The vehicles.
+---@return string[] #The IDs of the circulations of the groups which have lost any.
+function TrainsetEditor:leaveGroups(removed)
+	local gone, groups = {}, {}
 	for i, vehicle in ipairs(removed) do
-		names[i] = vehicle.name
 		gone[vehicle.name:lower()] = true
 	end
 	-- A name given twice stays with the vehicle which has not been removed.
@@ -642,8 +636,97 @@ function TrainsetEditor:remove(places)
 			table.insert(groups, tostring(circulation.id))
 		end
 	end
+	return groups
+end
+
+---Removes the vehicles of the given places, with their units, also from the groups of cars of the trainset.
+---@param places integer[] The places.
+---@return string[]? names The names of the vehicles removed, or `nil` if it cannot be done, as none would be left.
+---@return string[]? groups The IDs of the circulations of the groups which have lost any.
+function TrainsetEditor:remove(places)
+	local removed = self:getTrainset():removeVehicles(places)
+	if not removed then
+		return nil
+	end
+	local names = {}
+	for i, vehicle in ipairs(removed) do
+		names[i] = vehicle.name
+	end
+	local groups = self:leaveGroups(removed)
 	self:finishChange()
 	return names, groups
+end
+
+---Moves the vehicles of the given places, with their units, to a new trainset at the end of the list of the trainsets of no circulation, with
+---the header of this one, so in the same place until it is changed there. They leave the groups of cars of this trainset. Without a driver,
+---the new trainset stands.
+---@param places integer[] The places.
+---@return integer? index The place of the new trainset in the list, or `nil` if it cannot be done, as no vehicle would be left here.
+---@return string[]? groups The IDs of the circulations of the groups which have lost any vehicle.
+function TrainsetEditor:split(places)
+	local part = self:getTrainset():copyPart(places, true)
+	local removed = self:getTrainset():removeVehicles(places)
+	if not removed or #removed == 0 then
+		return nil
+	end
+	if #part:getDriven() == 0 then
+		part.velocity = "0"
+	end
+	local groups = self:leaveGroups(removed)
+	local trainsets = self.file.trainsets
+	if type(trainsets) == "table" then
+		self:set(trainsets, #trainsets + 1, part:render())
+	else
+		self:set(self.file, "trainsets", {part:render()})
+	end
+	self:finishChange()
+	return #self.file.trainsets, groups
+end
+
+---Returns the text of a trainset of the vehicles of the given places, with their units, or of the whole one if there are none, for the clipboard.
+---@param places integer[] The places.
+---@return string
+function TrainsetEditor:copy(places)
+	local trainset = self:getTrainset()
+	return (#places > 0 and trainset:copyPart(places, true) or trainset):render(true)
+end
+
+---Puts copies of the vehicles of the given places, with their units, after the last one of them, under free names and without drivers. Each one is in
+---the group of cars which names the vehicle it is a copy of.
+---@param places integer[] The places.
+---@return TrainsetVehicle[] #The copies.
+function TrainsetEditor:duplicate(places)
+	local trainset = self:getTrainset()
+	places = trainset:extendToUnits(places)
+	if #places == 0 then
+		return {}
+	end
+	local members = self:getMembers()
+	local part = trainset:copyPart(places, false)
+	local copies = part.vehicles
+	self:giveFreeNames(copies)
+	---@type table<TrainsetVehicle, table?>
+	local groupOf = {}
+	for i, place in ipairs(places) do
+		groupOf[copies[i]] = not members[place].rest and members[place].group or nil
+	end
+	trainset:insert(part, places[#places])
+	for i, group in ipairs(self:getGroups()) do
+		local named, own = {}, {}
+		for j, name in ipairs(TimetableFile.isNameList(group.vehicles) and group.vehicles or {}) do
+			named[name:lower()] = true
+		end
+		local any = false
+		for j, vehicle in ipairs(trainset.vehicles) do
+			own[j] = named[vehicle.name:lower()] or groupOf[vehicle] == group or nil
+			any = any or groupOf[vehicle] == group
+		end
+		if any then
+			self:setMembers(group, own)
+		end
+	end
+	self:finishChange()
+	return copies
 end
 
 ---Turns the vehicles of the given places where they stand, see `Trainset:turn()`.
@@ -674,20 +757,27 @@ function TrainsetEditor:paste(text, index)
 	if not pasted or #pasted.vehicles == 0 or pasted:hasUnknownVehicles() then
 		return nil
 	end
+	local vehicles = pasted.vehicles
+	local renamed = self:giveFreeNames(vehicles)
+	local places, withoutDriver = self:getTrainset():insert(pasted, index)
+	self:finishChange()
+	return {vehicles = vehicles, renamed = renamed, withoutDriver = withoutDriver}
+end
+
+---Gives each of the given vehicles, which are not in this trainset yet, the first free name if its own is taken (see `Trainset.getFreeName()`).
+---@param vehicles TrainsetVehicle[] The vehicles.
+---@return {old: string, new: string}[] #The names changed.
+function TrainsetEditor:giveFreeNames(vehicles)
 	local taken, renamed = self:getTakenNames(), {}
-	local names = {}
-	for i, vehicle in ipairs(pasted.vehicles) do
+	for i, vehicle in ipairs(vehicles) do
 		local new = Trainset.getFreeName(vehicle.name, taken)
 		if new ~= vehicle.name then
 			table.insert(renamed, {old = vehicle.name, new = new})
 			vehicle.name = new
 		end
 		taken[new:lower()] = Message("trainsets.sameTrainset")
-		names[i] = vehicle
 	end
-	local places, withoutDriver = self:getTrainset():insert(pasted, index)
-	self:finishChange()
-	return {vehicles = names, renamed = renamed, withoutDriver = withoutDriver}
+	return renamed
 end
 
 ---Sets the couplings of the vehicles of the given places to the next ones.

@@ -630,19 +630,13 @@ function TimetableEditor.setField(data, field, text, number)
 	end
 end
 
----Returns a number for a new timetable which no timetable of the file has: the given one, or it with the lowest number after it.
+---Returns a number for a new timetable which no timetable of the file has: the given one, or it with the first free number after it
+---(see `utils.getFreeName()`).
 ---@param file table The data of the file.
 ---@param base string The number wanted, e.g. `"NOWY"`.
 ---@return string
 function TimetableEditor.getFreeNumber(file, base)
-	if not file.timetables[base] then
-		return base
-	end
-	local i = 2
-	while file.timetables[base .. "_" .. i] do
-		i = i + 1
-	end
-	return base .. "_" .. i
+	return _Utils.getFreeName(base, file.timetables)
 end
 
 ---Adds a new timetable to the file, with two stations without names, and returns its number.
@@ -1001,19 +995,17 @@ function TimetableEditor.getCirculationLines(file, places)
 	return lines
 end
 
----Returns an ID for a new circulation which no circulation of the file has: the given one, or it with the lowest number after it.
+---Returns an ID for a new circulation which no circulation of the file has: the given one, or it with the first free number after it
+---(see `utils.getFreeName()`).
 ---@param file table The data of the file.
 ---@param base string The ID wanted.
 ---@return string
 function TimetableEditor.getFreeCirculationID(file, base)
-	if not TimetableEditor.findCirculation(file, base) then
-		return base
+	local taken = {}
+	for i, circulation in ipairs(file.circulations) do
+		taken[tostring(circulation.id)] = true
 	end
-	local i = 2
-	while TimetableEditor.findCirculation(file, base .. "_" .. i) do
-		i = i + 1
-	end
-	return base .. "_" .. i
+	return _Utils.getFreeName(base, taken)
 end
 
 ---Adds a new circulation to the file, of the given timetable if one is given, and of the given part of the trains, and returns its ID.
@@ -1264,13 +1256,15 @@ function TimetableEditor.formatTrainset(trainset)
 end
 
 ---Returns the lines of the list of the trainsets of no circulation: each one with its place, its description and its text, in red the ones
----with a problem, e.g. the name of a vehicle given again (see `TimetableFile.checkTrainsetVehicles()`), which their tips tell first.
+---with a problem, which their tips tell first: the name of a vehicle given again (see `TimetableFile.checkTrainsetVehicles()`), or a place taken
+---(see `TimetableFile.checkTrainsetPlaces()`).
 ---@param file table The data of the file.
 ---@return UITrainListLine[]
 function TimetableEditor.getTrainsetLines(file)
 	local problems = {}
 	local checked = {}
 	TimetableFile.checkTrainsetVehicles(file, checked)
+	TimetableFile.checkTrainsetPlaces(file, checked)
 	for i, problem in ipairs(checked) do
 		if problem.key == "trainsets.problem" then
 			local index = problem.values.index

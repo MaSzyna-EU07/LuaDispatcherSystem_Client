@@ -15,8 +15,8 @@ local Checkbox = require("gui.Checkbox")
 ---the fields of the ones selected with their group of cars, and what is wrong with the trainset. Each change is written at once, and can be undone until the window
 ---is closed. The vehicles are put in from the clipboard, where the starter of the simulator copies its trains.
 ---
----The keys, while the table has the focus, which it has when nothing else does: Delete, Ctrl+Up and Ctrl+Down move, Ctrl+V and Ctrl+Z; Enter goes
----to the name.
+---The keys, while the table has the focus, which it has when nothing else does: Delete, Ctrl+Up and Ctrl+Down move, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D
+---duplicates, and Ctrl+Z; Enter goes to the name.
 ---@class UITrainsetEditor : Class
 ---@overload fun(editor: UITimetableEditor): UITrainsetEditor
 local UITrainsetEditor = Class:derive("UITrainsetEditor")
@@ -101,9 +101,13 @@ function UITrainsetEditor:buildButtons()
 	add("paste", 9, "Doklej ze schowka", "Doklej pojazdy składu ze schowka, np. skopiowanego w starterze, za zaznaczonymi pojazdami,\nalbo na końcu, gdy nic nie jest zaznaczone (Ctrl+V).\nZajęte nazwy są zmieniane, a nagłówek składu ze schowka jest pomijany.",
 		function() self:paste() end)
 	add("pasteFront", 9, "Doklej na początku", "Doklej pojazdy składu ze schowka przed pierwszym pojazdem.", function() self:paste(0) end)
+	add("copy", 4, "Kopiuj", "Kopiuj zaznaczone pojazdy do schowka, a bez zaznaczenia cały skład (Ctrl+C).\nMożna je dokleić do innego składu albo wkleić jako nowy.\nCtrl+X kopiuje zaznaczone pojazdy i usuwa je ze składu.",
+		function() self:copy() end)
 	---The buttons which need vehicles selected.
 	---@type GuiButton[]
 	self.selectionButtons = {
+		add("duplicate", 4, "Powiel", "Wstaw kopie zaznaczonych pojazdów za ostatnim z nich (Ctrl+D).\nKopie dostają wolne nazwy, są bez maszynisty i należą do tych samych grup wagonów.", function() self:duplicate() end),
+		add("split", 4, "Wydziel", "Przenieś zaznaczone pojazdy do nowego składu w zakładce „Składy”.\nJego tor i odległość trzeba tam zmienić, bo na początku są takie jak w tym składzie.", function() self:split() end),
 		add("remove", 4, "Usuń", "Usuń zaznaczone pojazdy (Delete).", function() self:remove() end),
 		add("up", 1, "^", "Przesuń zaznaczone pojazdy w stronę początku składu (Ctrl+góra).", function() self:move(-1) end, "move_up"),
 		add("down", 1, "v", "Przesuń zaznaczone pojazdy w stronę końca składu (Ctrl+dół).", function() self:move(1) end, "move_down"),
@@ -471,6 +475,12 @@ function UITrainsetEditor:onListKey(key, modifiers)
 		self:move(-1)
 	elseif modifiers.ctrl and key == "down" then
 		self:move(1)
+	elseif modifiers.ctrl and key == "c" then
+		self:copy()
+	elseif modifiers.ctrl and key == "x" then
+		self:cut()
+	elseif modifiers.ctrl and key == "d" then
+		self:duplicate()
 	elseif modifiers.ctrl and key == "v" then
 		self:paste()
 	elseif modifiers.ctrl and key == "z" then
@@ -524,25 +534,82 @@ function UITrainsetEditor:paste(index)
 	end
 end
 
----Removes the vehicles selected, and selects the one which has come in their place.
-function UITrainsetEditor:remove()
-	local edited = self.edited
-	local places = self:getSelectedPlaces()
-	if not edited or #places == 0 then
+---Copies the vehicles selected, or the whole trainset if there are none, to the clipboard.
+function UITrainsetEditor:copy()
+	if not self.edited then
 		return
 	end
-	local first = edited:getTrainset():extendToUnits(places)[1]
-	local names, groups = edited:remove(places)
-	if not names then
-		_Notifications:post("W składzie musi zostać co najmniej jeden pojazd.", NotificationColor.RED)
+	local places = self:getSelectedPlaces()
+	local trainset = self.edited:getTrainset()
+	local count = #places > 0 and #trainset:extendToUnits(places) or #trainset.vehicles
+	TextInput.clipboard.set(self.edited:copy(places))
+	_Notifications:post(string.format("Skopiowano pojazdów: %d.", count), NotificationColor.GREEN)
+end
+
+---Copies the vehicles selected to the clipboard, and removes them, if any would be left.
+function UITrainsetEditor:cut()
+	local places = self:getSelectedPlaces()
+	if self.edited and #places > 0 then
+		local text = self.edited:copy(places)
+		if self:remove() then
+			TextInput.clipboard.set(text)
+		end
+	end
+end
+
+---Puts copies of the vehicles selected after them, and selects the copies.
+function UITrainsetEditor:duplicate()
+	local places = self:getSelectedPlaces()
+	if self.edited and #places > 0 then
+		local copies = self.edited:duplicate(places)
+		self:onChanged()
+		self:select(copies)
+		self.table.list:showSelected()
+	end
+end
+
+---Moves the vehicles selected to a new trainset of no circulation, and tells where it is.
+function UITrainsetEditor:split()
+	local places = self:getSelectedPlaces()
+	if not self.edited or #places == 0 then
 		return
+	end
+	local first = self.edited:getTrainset():extendToUnits(places)[1]
+	local index, groups = self.edited:split(places)
+	if self:onTaken(index ~= nil, first, groups) then
+		_Notifications:post(string.format("Utworzono skład nr %d. Zmień jego tor albo odległość w zakładce „Składy”.", index), NotificationColor.ORANGE)
+	end
+end
+
+---Removes the vehicles selected, and selects the one which has come in their place. Returns whether it could be done.
+---@return boolean
+function UITrainsetEditor:remove()
+	local places = self:getSelectedPlaces()
+	if not self.edited or #places == 0 then
+		return false
+	end
+	local first = self.edited:getTrainset():extendToUnits(places)[1]
+	local names, groups = self.edited:remove(places)
+	return self:onTaken(names ~= nil, first, groups)
+end
+
+---Shows the trainset after vehicles have been taken out of it, with the one which has come in their place selected, or tells that it could not be done.
+---@param taken boolean Whether it could be done.
+---@param first integer The place of the first one of them.
+---@param groups string[]? The IDs of the circulations of the groups of cars which have lost any.
+---@return boolean #Whether it could be done.
+function UITrainsetEditor:onTaken(taken, first, groups)
+	if not taken then
+		_Notifications:post("W składzie musi zostać co najmniej jeden pojazd.", NotificationColor.RED)
+		return false
 	end
 	self:onChanged()
-	local vehicles = edited:getTrainset().vehicles
+	local vehicles = assert(self.edited):getTrainset().vehicles
 	self:select({vehicles[math.min(first, #vehicles)]})
 	if groups and #groups > 0 then
 		_Notifications:post("Usunięto pojazdy także z grup wagonów obiegów: " .. table.concat(groups, ", "), NotificationColor.ORANGE)
 	end
+	return true
 end
 
 ---Moves the vehicles selected.

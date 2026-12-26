@@ -73,6 +73,7 @@ T.test("timetables are added, copied, renamed and removed, also in their circula
 	local number = TimetableEditor.addTimetable(data)
 	assert(number == "NOWY" and TimetableEditor.addTimetable(data) == "NOWY_2" and #data.timetables.NOWY.stations == 2)
 	local copy = TimetableEditor.copyTimetable(data, "R1")
+	assert(TimetableEditor.copyTimetable(data, copy) == "R1_3", "a copy of a copy")
 	assert(copy == "R1_2" and data.timetables.R1_2.stations ~= data.timetables.R1.stations, "a copy of its own")
 	data.timetables.R1_2.stations[1].name = "X"
 	assert(data.timetables.R1.stations[1].name == "Warszawa Wschodnia")

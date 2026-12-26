@@ -77,6 +77,60 @@ T.test("the vehicles from the clipboard get free names, and no second driver", f
 	assert(not edited:paste("ttd A R1", 0) and not edited:paste("trainset x t1 0 0 endtrainset", 0) and #edited.history == 1)
 end)
 
+T.test("the vehicles are duplicated under free names, without drivers, in the groups naming them", function()
+	local data = file()
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	local copies = edited:duplicate({2, 3})
+	assert(#copies == 2 and short(data.circulations[1].start.trainset) == "L 3 A 115 B 115 A_2 115 B_2 99 C 0", short(data.circulations[1].start.trainset))
+	assert(table.concat(data.circulations[2].vehicles, ",") == "A,B,A_2,B_2" and table.concat(data.circulations[3].vehicles, ",") == "C")
+	-- The last vehicle is coupled to its copy as it has been to the one before it, and the locomotive has no driver twice.
+	edited:duplicate({6})
+	edited:duplicate({1})
+	assert(short(data.circulations[1].start.trainset) == "L 3 L_2 3 A 115 B 115 A_2 115 B_2 99 C 99 C_2 0", short(data.circulations[1].start.trainset))
+	assert(#edited:getTrainset():getDriven() == 1 and edited:getTrainset():getDriven()[1] == 1 and table.concat(data.circulations[3].vehicles, ",") == "C,C_2")
+	assert(edited:undo() and edited:undo() and edited:undo() and #data.circulations[2].vehicles == 2 and data.circulations[3].vehicles[1] == "C")
+	-- The copies of copies are numbered on, one by one and together with the vehicle itself.
+	edited:duplicate({2})
+	edited:duplicate({3})
+	edited:duplicate({3, 4})
+	assert(table.concat(data.circulations[2].vehicles, ",") == "A,A_2,A_3,A_4,A_5,B", table.concat(data.circulations[2].vehicles, ","))
+	assert(edited:undo() and edited:undo() and edited:undo())
+	-- A group having the rest of the cars stays so.
+	data.circulations[3].vehicles = nil
+	edited:duplicate({4})
+	assert(data.circulations[3].vehicles == nil and edited:getMembers()[5].group == data.circulations[3])
+end)
+
+T.test("a part of a trainset becomes a new one in the list, leaving the groups, and all of it is undone", function()
+	local data = file()
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	local index, groups = edited:split({3, 4})
+	assert(index == 2 and table.concat(assert(groups), ",") == "W1,W2" and short(data.circulations[1].start.trainset) == "L 3 A 0")
+	local part = assert(Trainset.parse(data.trainsets[2]))
+	assert(part.vehicles[1].name == "B" and part.vehicles[2].name == "C" and part.vehicles[1].coupling == "99" and part.track == "t1")
+	assert(#data.circulations[2].vehicles == 1 and data.circulations[3].vehicles == nil)
+	assert(edited:undo() and #data.trainsets == 1 and #data.circulations[2].vehicles == 2 and short(data.circulations[1].start.trainset) == "L 3 A 115 B 99 C 0")
+	assert(not edited:split({1, 2, 3, 4}) and #edited.history == 0 and #data.trainsets == 1)
+	-- The first one in the list, standing without a driver; and one of the list itself.
+	data.trainsets = nil
+	data.circulations[1].start.trainset = data.circulations[1].start.trainset:gsub("t1 0 0", "t1 0 40")
+	edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	assert(edited:split({2}) == 1 and assert(Trainset.parse(data.trainsets[1])).velocity == "0" and assert(Trainset.parse(data.circulations[1].start.trainset)).velocity == "40")
+	assert(edited:undo() and data.trainsets == nil)
+	data.trainsets = {trainset(node("X", 3), node("Y", 3))}
+	edited = TrainsetEditor(data, {index = 1})
+	assert(edited:split({2}) == 2 and #data.trainsets == 2 and edited:undo() and #data.trainsets == 1 and short(data.trainsets[1]) == "X 3 Y 3")
+end)
+
+T.test("the vehicles copied are read again as a trainset, the whole one without any given", function()
+	local data = file()
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	assert(short(edited:copy({2, 3})) == "A 115 B 115" and short(edited:copy({})) == "L 3 A 115 B 99 C 0" and #edited.history == 0)
+	local other = TrainsetEditor(data, {index = 1})
+	local pasted = assert(other:paste(edited:copy({2, 3}), 1))
+	assert(#pasted.renamed == 2 and short(data.trainsets[1]) == "SM42 3 A_2 115 B_2 0", short(data.trainsets[1]))
+end)
+
 T.test("the names given twice are told and given free ones, a group keeping the first vehicle of the name", function()
 	local data = file()
 	data.circulations[1].start.trainset = trainset(node("L", 3, "headdriver"), node("A", 3), node("a", 3), node("SM42", 0, "reardriver"))
@@ -360,6 +414,49 @@ T.test("the window pastes, tells the names changed, and shows the fields of seve
 	editor:editTrainset({index = 1})
 	assert(T.notifications[1]:find("Nie można edytować") and editor:isShown())
 	_Project = previous
+end)
+
+T.test("the window copies, cuts, duplicates and splits with its buttons and keys", function()
+	local previous, clipboard = _Project, TextInput.clipboard
+	local copied = nil
+	TextInput.clipboard = {get = function() return copied end, set = function(text) copied = text end}
+	local data = file()
+	local editor, ui = newWindow(data)
+	editor:editTrainset({circulation = data.circulations[1]})
+	local window = editor.trainsetEditor
+	local list = window.table.list
+	local function text() return short(data.circulations[1].start.trainset) end
+	local function button(id) return window.window.content:find(id) --[[@as GuiButton]] end
+	assert(button("copy").enabled and not button("duplicate").enabled and not button("split").enabled)
+	ui.root:setFocus(list)
+	ui.root:keypressed("c", {ctrl = true})
+	assert(copied and short(copied) == text())
+	list:pick(list.items[3].id, false, false)
+	ui.root:keypressed("d", {ctrl = true})
+	assert(text() == "L 3 A 115 B 115 B_2 99 C 0" and window:getSelectedPlaces()[1] == 4, text())
+	-- Cut and pasted elsewhere, with its name.
+	ui.root:keypressed("x", {ctrl = true})
+	assert(short(copied) == "B_2 115" and text() == "L 3 A 115 B 99 C 0", text())
+	window:paste(0)
+	assert(text() == "B_2 3 L 3 A 115 B 99 C 0", text())
+	window:undo()
+	-- Split, the new one red in the list until it is put elsewhere.
+	T.notifications = {}
+	list:pick(list.items[4].id, false, false)
+	button("split"):onClick()
+	assert(text() == "L 3 A 115 B 0" and #data.trainsets == 2 and T.notifications[2]:find("skład nr 2"), table.concat(T.notifications, "|"))
+	local TimetableEditor = require("TimetableEditor")
+	local lines = TimetableEditor.getTrainsetLines(data)
+	assert(lines[2].color and lines[2].tip:find("jego tor i odległość są już podane w składzie obiegu L"), lines[2].tip)
+	data.trainsets[2] = TimetableEditor.setTrainsetField(data.trainsets[2], "offset", "100")
+	assert(not TimetableEditor.getTrainsetLines(data)[2].color)
+	-- All of them cannot go, and the clipboard is left as it is then.
+	copied = "before"
+	ui.root:keypressed("a", {ctrl = true})
+	ui.root:keypressed("x", {ctrl = true})
+	button("split"):onClick()
+	assert(copied == "before" and text() == "L 3 A 115 B 0" and #data.trainsets == 2)
+	TextInput.clipboard, _Project = clipboard, previous
 end)
 
 T.test("the window puts the cars in groups with its buttons, and asks before it splits a circulation of the whole train", function()
