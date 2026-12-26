@@ -372,7 +372,7 @@ function Picker:mousepressed(x, y, button)
 end
 
 function Picker:wheelmoved(x, y)
-	if not _Utils.isCtrlPressed() then
+	if not _Utils.isCtrlPressed() and not _UI:isMouseInUI() then
 		self:rotateSelection(-y)
 	end
 end

@@ -51,10 +51,7 @@ function love.load()
 		_VehicleCatalog:init(_Settings.simPath)
 	end
 	if _Settings.project then
-		_Project:load(_Settings.project)
-	end
-	if _Settings.schematic then
-		_Project:setCurrentSchematic(_Settings.schematic)
+		_Project:load(_Settings.project, _Settings.schematic)
 	end
 end
 

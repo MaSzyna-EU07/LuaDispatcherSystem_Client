@@ -38,10 +38,13 @@ end
 ---Updates the project.
 ---@param dt number Time delta in seconds.
 function Project:update(dt)
-	-- Maybe we need updating all schematics?
 	local schematic = self:getCurrentSchematic()
 	if schematic then
 		schematic:update(dt)
+	end
+	-- The highlights go out on the schematics not shown too, so that opening one does not show the old ones.
+	for i, other in ipairs(self.schematicIndex) do
+		other:updateTileHighlights(dt)
 	end
 end
 
@@ -441,7 +444,8 @@ end
 
 ---Loads a project from the specified name.
 ---@param name string The project name to be loaded from.
-function Project:load(name)
+---@param shortcut string? The shortcut of the schematic to be shown. The first one is shown if it is not given or the project has no such schematic.
+function Project:load(name, shortcut)
 	local previousName = self.name
 	self.name = name
 	-- `loadJson` throws on malformed JSON.
@@ -459,7 +463,8 @@ function Project:load(name)
 	self.timetablesUnsaved = false
 	self:loadTimetables()
 	self:index()
-	self:setCurrentSchematic(self.schematicIndex[1] and self.schematicIndex[1].shortcut)
+	local schematic = self:getSchematic(shortcut) or self.schematicIndex[1]
+	self:setCurrentSchematic(schematic and schematic.shortcut)
 	self:resetStateFlags()
 	_UI.topPane:update()
 end

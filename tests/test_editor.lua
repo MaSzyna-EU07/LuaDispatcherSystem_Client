@@ -446,6 +446,74 @@ T.test("a project loaded instead of one with unsaved changes is saved and asked 
 	assert(not p.unsaved and not p.synced and not p.saveDialogBypass, "the flags of the project before")
 end)
 
+T.test("a project is opened on the given schematic, or on its first one if it has no such schematic", function()
+	local loadJson = _Utils.loadJson
+	-- Stands in for the project file, and is put back below.
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.loadJson = function()
+		local stations = {}
+		for _, id in ipairs({"A", "B"}) do
+			stations[id] = {name = id, shortcut = id, w = 1, h = 1, tiles = {}}
+		end
+		return {version = 6, stationIndex = {"A", "B"}, stations = stations}
+	end
+	local shown = {}
+	for i, shortcut in ipairs({"B", "Gone"}) do
+		local p = projectWith({"Old", {}})
+		p:load("Other", shortcut)
+		shown[i] = p.currentSchematicID
+	end
+	_Utils.loadJson = loadJson
+	assert(shown[1] == "B" and shown[2] == "A", tostring(shown[1]) .. ", " .. tostring(shown[2]))
+end)
+
+T.test("the highlights of the schematics not shown go out too", function()
+	local p = projectWith({"A", {}})
+	local other = Schematic("Other", "O")
+	table.insert(p.schematicIndex, other)
+	other:highlightTile(1, 1, 0)
+	p.getCurrentSchematic = function() return nil end
+	p:update(0.5)
+	assert(#other.tileHighlights == 1)
+	p:update(0.6)
+	assert(#other.tileHighlights == 0)
+end)
+
+T.test("Ctrl and the wheel zoom the schematic only when the mouse is not over the interface", function()
+	local isCtrlPressed, isMouseInUI, scale = _Utils.isCtrlPressed, _UI.isMouseInUI, _Settings.scale
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.isCtrlPressed = function() return true end
+	local st = Schematic("Test", "T")
+	_Settings.scale = 2
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.isMouseInUI = function() return true end
+	st:wheelmoved(0, 1)
+	local overWindow = _Settings.scale
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.isMouseInUI = function() return false end
+	st:wheelmoved(0, 1)
+	local overSchematic = _Settings.scale
+	_Utils.isCtrlPressed, _UI.isMouseInUI, _Settings.scale = isCtrlPressed, isMouseInUI, scale
+	assert(overWindow == 2 and overSchematic == 2.25, overWindow .. ", " .. overSchematic)
+end)
+
+T.test("the wheel turns the tile picked only when the mouse is not over the interface", function()
+	local isCtrlPressed, isMouseInUI = _Utils.isCtrlPressed, _UI.isMouseInUI
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.isCtrlPressed = function() return false end
+	local turned = {}
+	local picker = setmetatable({rotateSelection = function(_, notches) table.insert(turned, notches) end}, {__index = require("Picker")})
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.isMouseInUI = function() return true end
+	picker:wheelmoved(0, 1)
+	local overWindow = #turned
+	---@diagnostic disable-next-line: duplicate-set-field
+	_UI.isMouseInUI = function() return false end
+	picker:wheelmoved(0, 1)
+	_Utils.isCtrlPressed, _UI.isMouseInUI = isCtrlPressed, isMouseInUI
+	assert(overWindow == 0 and #turned == 1 and turned[1] == -1)
+end)
+
 T.test("a new project has one schematic and the state of a project just opened", function()
 	local p = projectWith({"A", {}})
 	p.unsaved, p.saveDialogBypass = true, true

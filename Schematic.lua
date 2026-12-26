@@ -119,15 +119,6 @@ function Schematic:update(dt)
 		end
 	end
 
-	-- Update the tile highlights.
-	for i, highlight in ipairs(self.tileHighlights) do
-		highlight.t = highlight.t + dt
-		if highlight.t >= highlight.duration then
-			highlight.delQueue = true
-		end
-	end
-	_Utils.removeDeadObjects(self.tileHighlights)
-
 	-- Update the pathfinder test.
 	if self.pathfinderTest then
 		local tile = self.pathfinderTest:getNextUnexploredTile()
@@ -145,6 +136,18 @@ function Schematic:update(dt)
 			print(result and "SUCCESS" or "FAILURE")
 		end
 	end
+end
+
+---Updates the highlights of the tiles (see `:highlightTile()`) and removes the ones which have gone out.
+---@param dt number Time delta in seconds.
+function Schematic:updateTileHighlights(dt)
+	for i, highlight in ipairs(self.tileHighlights) do
+		highlight.t = highlight.t + dt
+		if highlight.t >= highlight.duration then
+			highlight.delQueue = true
+		end
+	end
+	_Utils.removeDeadObjects(self.tileHighlights)
 end
 
 ---Returns the full display name of this schematic.
@@ -1119,7 +1122,7 @@ end
 ---@param x integer The X movement.
 ---@param y integer The Y movement.
 function Schematic:wheelmoved(x, y)
-	if _Utils.isCtrlPressed() then
+	if _Utils.isCtrlPressed() and not _UI:isMouseInUI() then
 		self:zoom(y)
 	end
 end
