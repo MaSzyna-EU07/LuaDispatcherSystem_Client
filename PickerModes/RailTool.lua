@@ -178,8 +178,9 @@ function RailTool:drawHover()
 	end
 end
 
----Sets the frame colors for the affected tiles if the rail tool is active.
-function RailTool:setTileFrameColors()
+---Adds the frames of the affected tiles to the given overlay if the rail tool is active.
+---@param overlay SchematicOverlay The overlay of the schematic.
+function RailTool:addFrames(overlay)
 	if _Picker.mode ~= PickerMode.RAILS then
 		return
 	end
@@ -188,7 +189,7 @@ function RailTool:setTileFrameColors()
 		local tiles = self:getAffectedDragTiles()
 		for i, tile in ipairs(tiles) do
 			if tile.tile.id ~= tile.newID then
-				self.schematic:setTileFrameColor(tile.tile, tile.newID and TileFrameColor.RAILDRAG_AFFECTED or TileFrameColor.RAILDRAG_CONFLICT)
+				overlay:setFrame(tile.tile, tile.newID and TileFrameColor.RAILDRAG_AFFECTED or TileFrameColor.RAILDRAG_CONFLICT)
 			end
 		end
 	end

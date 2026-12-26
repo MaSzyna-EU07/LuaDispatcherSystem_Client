@@ -2,6 +2,7 @@ local TileGrid = require("lua.core.TileGrid")
 local Tile = require("lua.core.Tile")
 local TileList = require("TileList")
 local SchematicView = require("SchematicView")
+local SchematicOverlay = require("SchematicOverlay")
 local Tooltip = require("Tooltip")
 local RailTool = require("PickerModes.RailTool")
 local Pathfinder = require("lua.core.Pathfinder.Pathfinder")
@@ -56,10 +57,8 @@ function Schematic:new(name, shortcut)
 	---@alias TileHighlight {x: integer, y: integer, type: integer, t: number, duration: number, delQueue: boolean?}
 	---@type TileHighlight[]
 	self.tileHighlights = {}
-	---@type table<Tile, TileColorEntry>
-	self.tileFrameColors = {}
-	---The time the frames of the trains marked pulse by, in seconds, see `:drawFrameTrains()`.
-	self.markPulseTime = 0
+	---What is shown over the picture of this schematic.
+	self.overlay = SchematicOverlay(self)
 	---@type table<Tile, Tooltip>
 	self.tileTooltips = {}
 	self.tileTooltipsEnabled = false
@@ -97,7 +96,7 @@ function Schematic:update(dt)
 		end
 	end
 	self.railTool:update(dt)
-	self.markPulseTime = self.markPulseTime + dt
+	self.overlay:update(dt)
 
 	-- Update the tooltip.
 	local hoveredTile = self:getHoveredTile()
@@ -980,7 +979,6 @@ end
 
 ---Returns whether a route can be asked for from the semaphore chosen before to the given tile: it is a target for the chosen mode,
 ---and it does not need the W24 sign if that semaphore has none (see `Tile.semaphoreNoW24`), as the server does not lead a route there.
----@private
 ---@param tile Tile The tile.
 ---@return boolean
 function Schematic:isRouteTarget(tile)
@@ -1158,34 +1156,19 @@ end
 ---------------- D R A W I N G ---------------
 --##########################################--
 
----Draws the Schematic's components.
+---Draws the picture of the Schematic, the overlay over it and the tooltips.
 function Schematic:draw()
-	self:resetTileFrameColors()
-	-- The trains marked first, so that the frames of the editor go over them.
-	self:drawFrameTrains()
-	self:drawFrameHover()
-	self:drawFrameSelection()
-	self:drawFrameActive()
-	self:drawFrameClickable()
-	self.railTool:setTileFrameColors()
 	love.graphics.setCanvas(self.canvas)
 	self:drawBackground()
 	self:drawTileBackgrounds()
 	self:drawTiles()
-	self:drawTileFrameBackgrounds()
-	self:drawTileFrames()
-	self:drawRectSelection()
-	self:drawSizeToolHover()
-	self.railTool:drawHover()
-	self:drawTileGhost()
-	self:drawTileHighlights()
-	self:drawTilePathTest()
 	love.graphics.setCanvas()
 	love.graphics.setColor(1, 1, 1)
 	local area = SchematicView.area
 	local x, y = self.view:getPos()
 	love.graphics.setScissor(area.x, area.y, area.w, area.h)
 	love.graphics.draw(self.canvas, x, y, 0, self.view.scale)
+	self.overlay:draw()
 	love.graphics.setScissor()
 	self:updateTileTooltips()
 	self:drawTileTabTooltips()
@@ -1206,124 +1189,10 @@ function Schematic:drawTileBackgrounds()
 	self:forEachTile(function(tile) self:drawTileBackground(tile) end)
 end
 
----Draws the Schematic's tile frames.
----@private
-function Schematic:drawTileFrames()
-	self:forEachTile(function(tile) self:drawTileFrame(tile) end)
-end
-
----Draws the Schematic's tile frame backgrounds.
----@private
-function Schematic:drawTileFrameBackgrounds()
-	self:forEachTile(function(tile) self:drawTileFrameBackground(tile) end)
-end
-
 ---Draws the Schematic's tracks.
 ---@private
 function Schematic:drawTiles()
 	self:forEachTile(function(tile) self:drawTile(tile) end)
-end
-
----Draws the picker's tile ghost.
----@private
-function Schematic:drawTileGhost()
-	if _Picker.mode ~= PickerMode.TILE or not self.hoverX or not self.hoverY then
-		return
-	end
-	local x, y = self:coordsToCanvasPos(self.hoverX, self.hoverY)
-	local category = _Picker:getSelectedCategory()
-	local image = category.display and category.display.image or "s1"
-	_Draw.drawTile(x, y, _Picker:getSelectedTileID(), _Picker.electrified, false, false, false, 0, image, BlockadeDirection.FORWARD, 1, 0.5)
-end
-
----Draws hover helpers when adding/removing rows.
----@private
-function Schematic:drawSizeToolHover()
-	if not self.hoverX or not self.hoverY or not self.hoverLineX or not self.hoverLineY then
-		return
-	end
-	if _Picker.mode == PickerMode.ADD_COLUMN then
-		local x1, y1 = self:coordsToCanvasPos(self.hoverLineX, 1)
-		local x2, y2 = self:coordsToCanvasPos(self.hoverLineX, self.h + 1)
-		love.graphics.setColor(0, 1, 0)
-		love.graphics.setLineWidth(2)
-		love.graphics.line(x1, y1, x2, y2)
-	elseif _Picker.mode == PickerMode.ADD_ROW then
-		local x1, y1 = self:coordsToCanvasPos(1, self.hoverLineY)
-		local x2, y2 = self:coordsToCanvasPos(self.w + 1, self.hoverLineY)
-		love.graphics.setColor(0, 1, 0)
-		love.graphics.setLineWidth(2)
-		love.graphics.line(x1, y1, x2, y2)
-	elseif _Picker.mode == PickerMode.DEL_COLUMN then
-		local x, y = self:coordsToCanvasPos(self.hoverX, 1)
-		local w, h = self.TILE_SIZE, self.TILE_SIZE * self.h
-		love.graphics.setColor(1, 0, 0, 0.5)
-		love.graphics.rectangle("fill", x, y, w, h)
-		love.graphics.setColor(1, 0, 0)
-		love.graphics.setLineWidth(2)
-		love.graphics.rectangle("line", x, y, w, h)
-	elseif _Picker.mode == PickerMode.DEL_ROW then
-		local x, y = self:coordsToCanvasPos(1, self.hoverY)
-		local w, h = self.TILE_SIZE * self.w, self.TILE_SIZE
-		love.graphics.setColor(1, 0, 0, 0.5)
-		love.graphics.rectangle("fill", x, y, w, h)
-		love.graphics.setColor(1, 0, 0)
-		love.graphics.setLineWidth(2)
-		love.graphics.rectangle("line", x, y, w, h)
-	end
-end
-
----Draws the rectangular selection frame.
----@private
-function Schematic:drawRectSelection()
-	if not self.dragX or not self.dragY or not self.hoverX or not self.hoverY then
-		return
-	end
-	local x1, y1 = assert(math.min(self.dragX, self.hoverX)), assert(math.min(self.dragY, self.hoverY))
-	local x2, y2 = assert(math.max(self.dragX, self.hoverX)) + 1, assert(math.max(self.dragY, self.hoverY)) + 1
-	x1, y1 = self:coordsToCanvasPos(x1, y1)
-	x2, y2 = self:coordsToCanvasPos(x2, y2)
-	love.graphics.setColor(0, 1, 0)
-	love.graphics.setLineWidth(2)
-	love.graphics.rectangle("line", x1, y1, x2 - x1, y2 - y1)
-end
-
----Draws the currently active tile highlights.
----@private
-function Schematic:drawTileHighlights()
-	for i, highlight in ipairs(self.tileHighlights) do
-		local x, y = self:coordsToCanvasPos(highlight.x, highlight.y)
-		if highlight.type == Protocol.HighlightType.PROBLEM then
-			-- A problem with a route pulses in red, twice a second.
-			love.graphics.setColor(1, 0, 0, 0.3 + 0.3 * math.cos(highlight.t * math.pi * 4))
-		else
-			love.graphics.setColor(1, 1, 1, _Utils.mapc(1, 0, 0, 0.4, highlight.t / highlight.duration))
-		end
-		love.graphics.rectangle("fill", x, y, self.TILE_SIZE, self.TILE_SIZE)
-	end
-end
-
----Draws the test path, if it exists.
----@private
-function Schematic:drawTilePathTest()
-	if not self.pathTest then
-		return
-	end
-	love.graphics.setColor(1, 0, 0)
-	love.graphics.setLineWidth(2)
-	for i, node in ipairs(self.pathTest) do
-		if node.tile.schematic == self then
-			local x, y = self:coordsToCanvasPos(node.tile.x + 0.5, node.tile.y + 0.5)
-			if node.dir1 then
-				local x1, y1 = self:coordsToCanvasPos(node.tile.x + 0.5 + _Dir.DIRS[node.dir1].x * 0.5, node.tile.y + 0.5 + _Dir.DIRS[node.dir1].y * 0.5)
-				love.graphics.line(x1, y1, x, y)
-			end
-			if node.dir2 then
-				local x2, y2 = self:coordsToCanvasPos(node.tile.x + 0.5 + _Dir.DIRS[node.dir2].x * 0.5, node.tile.y + 0.5 + _Dir.DIRS[node.dir2].y * 0.5)
-				love.graphics.line(x, y, x2, y2)
-			end
-		end
-	end
 end
 
 ---Updates the list of tooltips to be displayed. Also shows and hides them depending on `self.tileTooltipsEnabled`.
@@ -1497,87 +1366,6 @@ function Schematic:getTileBackgroundColor(tile)
 	return (tile.x + tile.y) % 2 == 0 and TileBackgroundColor.REGULAR or TileBackgroundColor.REGULAR_ODD
 end
 
----Sets the frame color for the specified tile.
----@param tile Tile The tile for which to change the frame color.
----@param color TileColorEntry The frame color to be applied.
-function Schematic:setTileFrameColor(tile, color)
-	self.tileFrameColors[tile] = color
-end
-
----Returns the frame color for the specified tile, or `nil` if the tile has no frame.
----@param tile Tile The tile for which to change the frame color.
----@return TileColorEntry?
-function Schematic:getTileFrameColor(tile)
-	return self.tileFrameColors[tile]
-end
-
----Resets the tile frame colors.
-function Schematic:resetTileFrameColors()
-	_Utils.emptyTable(self.tileFrameColors)
-end
-
----Sets the frame color for all selected tiles.
----@private
-function Schematic:drawFrameSelection()
-	for i, tile in ipairs(self.selectedTiles:getItems()) do
-		self:setTileFrameColor(tile, TileFrameColor.SELECTION)
-	end
-end
-
----Sets the frame color for the currently active tile.
----@private
-function Schematic:drawFrameActive()
-	if not self.activeX or not self.activeY then
-		return
-	end
-	local color = self.activeMode == PathMode.SHUNT and TileFrameColor.ACTIVE_SHUNT or TileFrameColor.ACTIVE
-	if self.activeSubstitute then
-		color = TileFrameColor.ACTIVE_SUBSTITUTE
-	end
-	self:setTileFrameColor(self:assertGetActiveTile(), color)
-end
-
----Sets the frame color for the clickable tiles.
----@private
-function Schematic:drawFrameClickable()
-	if self.activeX and self.activeY then
-		for i, column in ipairs(self.tiles) do
-			for j, tile in ipairs(column) do
-				if self:isRouteTarget(tile) then
-					self:setTileFrameColor(tile, TileFrameColor.CLICKABLE)
-				end
-			end
-		end
-	end
-end
-
----Sets the frame color for the tiles of the tracks of the trains marked (see `TrainStatusView.getMarkedTracks()`): the color of the status
----of the train, the red one pulsing slowly, once in two seconds, so that a problem is seen.
----@private
-function Schematic:drawFrameTrains()
-	local marked = TrainStatusView.getMarkedTracks()
-	if not next(marked) then
-		return
-	end
-	local pulse = 0.2 + 0.15 * math.cos(self.markPulseTime * math.pi)
-	self:forEachTile(function(tile)
-		local color = tile.trackID and marked[_Utils.deviceKey(tile.trackID)]
-		if color then
-			local alpha = color == TrainStatusView.COLORS.PROBLEM and pulse or 0.2
-			self:setTileFrameColor(tile, {border = color, fill = {color[1], color[2], color[3], alpha}})
-		end
-	end)
-end
-
----Sets the frame color for the currently hovered tile.
----@private
-function Schematic:drawFrameHover()
-	local hoveredTile = self:getHoveredTile()
-	if hoveredTile and (_Picker.mode == PickerMode.TILE or _Picker.mode == PickerMode.PROPERTIES or _Picker.mode == PickerMode.ELECTRIFY or _Picker.mode == PickerMode.DEELECTRIFY) then
-		self:setTileFrameColor(hoveredTile, TileFrameColor.HOVER)
-	end
-end
-
 ---Draws the specified Tile at the specified position.
 ---@param tile Tile The tile to be drawn.
 function Schematic:drawTile(tile)
@@ -1618,29 +1406,6 @@ function Schematic:drawTileBackground(tile)
 	end
 	if not color.fill and not color.border then
 		_Draw.drawTileBackground(x, y)
-	end
-end
-
----Draws the specified Tile's frame.
----@param tile Tile The tile to be drawn.
-function Schematic:drawTileFrame(tile)
-	local x, y = self:getTilePos(tile)
-	local color = self:getTileFrameColor(tile)
-	if color and color.border then
-		love.graphics.setColor(color.border)
-		love.graphics.setLineWidth(1)
-		love.graphics.rectangle("line", x + 0.5, y + 0.5, tile.size - 1, tile.size - 1)
-	end
-end
-
----Draws the specified Tile's frame background.
----@param tile Tile The tile to be drawn.
-function Schematic:drawTileFrameBackground(tile)
-	local x, y = self:getTilePos(tile)
-	local color = self:getTileFrameColor(tile)
-	if color and color.fill then
-		love.graphics.setColor(color.fill)
-		love.graphics.rectangle("fill", x, y, tile.size, tile.size)
 	end
 end
 

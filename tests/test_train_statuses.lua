@@ -187,9 +187,9 @@ T.test("the tracks of a train marked are its tracks with its driver and its cons
 	end
 	_Com = {time = Time.hm(10, 30)}
 	TrainStatusView.updateMarks(1)
-	station:drawFrameTrains()
-	local frame = station:getTileFrameColor(station:assertGetTile(1, 1))
-	assert(frame and frame.border == C.PROBLEM and station:getTileFrameColor(station:assertGetTile(3, 1)) == nil)
+	station.overlay:collectFrames()
+	local frame = station.overlay:getFrame(station:assertGetTile(1, 1))
+	assert(frame and frame.border == C.PROBLEM and station.overlay:getFrame(station:assertGetTile(3, 1)) == nil)
 end)
 
 T.test("a train of a circulation of the timetables of the project shows the timetable coming next, or that it is the last one", function()
