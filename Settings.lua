@@ -17,7 +17,7 @@ function Settings:new()
 	---Shortcut of the schematic to open within the project when opening the program. If not specified, no schematic will be selected.
 	---@type string?
 	self.schematic = nil
-	---Scale to draw schematics in.
+	---The scale used last for a schematic, for the ones opened for the first time, see `Schematic:open()`.
 	---@type number
 	self.scale = 1.5
 	---Scale of the interface: `"auto"` for the one of the size of the window (see `GuiRoot.getAutoScale()`), or a number, e.g. `1.25`.

@@ -12,6 +12,7 @@ local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
 local UITrainPane = require("UITrainPane")
 local UIBottomPane = require("UIBottomPane")
+local SchematicView = require("SchematicView")
 local GuiRoot = require("gui.Root")
 local GuiTheme = require("gui.Theme")
 
@@ -39,13 +40,18 @@ function UI:unfocus()
 end
 
 ---Takes the new size of the window: the tree of the interface is placed again at the scale following from it, and the picker of the tiles
----is moved under the top pane, which grows with the scale, with its buttons at the right pane.
+---is moved under the top pane, which grows with the scale, with its buttons at the right pane. The schematic is shown between them.
 ---@param width number The width of the window, in pixels.
 ---@param height number The height of the window, in pixels.
 function UI:resize(width, height)
 	self.root:setSize(width, height)
 	if _Picker and _Picker.setPosition then
-		_Picker:setPosition(10, self.root.unit + 5, width - UIRightPane.WIDTH * self.root.unit)
+		local unit = self.root.unit
+		local right = width - UIRightPane.WIDTH * unit
+		_Picker:setPosition(10, unit + 5, right)
+		-- From under the tiles of the picker to the bottom pane, with the train pane in the corner.
+		local top = _Picker.boxY + _Picker.boxH + 2
+		SchematicView.setArea(0, top, right, height - unit - top, UITrainPane.WIDTH * unit, UITrainPane.HEIGHT * unit)
 	end
 end
 

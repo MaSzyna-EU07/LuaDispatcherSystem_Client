@@ -129,7 +129,7 @@ T.test("the window shows the lines in a table, the headers as its groups, keeps 
 	local highlighted = nil
 	---@diagnostic disable-next-line: duplicate-set-field
 	LineQueueView.findTrain = function(timetableID)
-		return {x = 3, y = 4}, {shortcut = "Rem", highlightTile = function(_, x, y) highlighted = timetableID .. "@" .. x .. "," .. y end}
+		return {x = 3, y = 4}, {shortcut = "Rem", showTile = function() end, highlightTile = function(_, x, y) highlighted = timetableID .. "@" .. x .. "," .. y end}
 	end
 	local previous = _Project
 	_Project = {setCurrentSchematic = function() end}

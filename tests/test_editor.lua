@@ -484,15 +484,15 @@ T.test("Ctrl and the wheel zoom the schematic only when the mouse is not over th
 	---@diagnostic disable-next-line: duplicate-set-field
 	_Utils.isCtrlPressed = function() return true end
 	local st = Schematic("Test", "T")
-	_Settings.scale = 2
+	st.view.scale = 2
 	---@diagnostic disable-next-line: duplicate-set-field
 	_UI.isMouseInUI = function() return true end
 	st:wheelmoved(0, 1)
-	local overWindow = _Settings.scale
+	local overWindow = st.view.scale
 	---@diagnostic disable-next-line: duplicate-set-field
 	_UI.isMouseInUI = function() return false end
 	st:wheelmoved(0, 1)
-	local overSchematic = _Settings.scale
+	local overSchematic = st.view.scale
 	_Utils.isCtrlPressed, _UI.isMouseInUI, _Settings.scale = isCtrlPressed, isMouseInUI, scale
 	assert(overWindow == 2 and overSchematic == 2.25, overWindow .. ", " .. overSchematic)
 end)

@@ -74,8 +74,8 @@ function love.update(dt)
 end
 
 function love.draw()
-	_Picker:draw()
 	_Project:draw()
+	_Picker:draw()
 	_UI:draw()
 	_Tooltip:draw()
 	_Notifications:draw()
@@ -145,10 +145,10 @@ end
 ---Executed when the LOVE2D window gains or loses focus.
 ---@param focused boolean Whether the focus was gained (`true`) or lost (`false`).
 function love.focus(focused)
-	-- Key release events do not arrive while the window is unfocused, so a held Tab would keep the tooltips on.
+	-- Release events do not arrive while the window is unfocused, so a held Tab would keep the tooltips on.
 	local schematic = not focused and _Project:getCurrentSchematic()
 	if schematic then
-		schematic.tileTooltipsEnabled = false
+		schematic:releaseInput()
 	end
 end
 

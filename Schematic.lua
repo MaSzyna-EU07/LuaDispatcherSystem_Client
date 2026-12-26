@@ -1,6 +1,7 @@
 local TileGrid = require("lua.core.TileGrid")
 local Tile = require("lua.core.Tile")
 local TileList = require("TileList")
+local SchematicView = require("SchematicView")
 local Tooltip = require("Tooltip")
 local RailTool = require("PickerModes.RailTool")
 local Pathfinder = require("lua.core.Pathfinder.Pathfinder")
@@ -34,7 +35,8 @@ local Schematic = TileGrid:derive("Schematic")
 
 function Schematic:new(name, shortcut)
 	TileGrid.new(self, shortcut)
-	self.x, self.y = 5, 61
+	---Where this schematic is on the screen and how much it is zoomed. Kept until the program is closed.
+	self.view = SchematicView()
 	self.TILE_SIZE = 14
 	---For how many seconds a tile with a problem with a route is highlighted, see `:highlightTile()`.
 	self.PROBLEM_HIGHLIGHT_TIME = 3
@@ -88,16 +90,19 @@ end
 ---This should be called each time the schematic size changes.
 ---@private
 function Schematic:generateCanvas()
-	self.canvas = love.graphics.newCanvas(self.TILE_SIZE * self.w + self.CANVAS_MARGIN * 2, self.TILE_SIZE * self.h + self.CANVAS_MARGIN * 2)
+	local w, h = self.TILE_SIZE * self.w + self.CANVAS_MARGIN * 2, self.TILE_SIZE * self.h + self.CANVAS_MARGIN * 2
+	self.canvas = love.graphics.newCanvas(w, h)
+	self.view:setSize(w, h)
 end
 
 ---Updates the Schematic's logic.
 ---@param dt number Time delta in seconds.
 function Schematic:update(dt)
+	self.view:update(_MouseX, _MouseY)
 	self.hoverX, self.hoverY = nil, nil
 	self.hoverPartX, self.hoverPartY = nil, nil
 	self.hoverLineX, self.hoverLineY = nil, nil
-	if not _UI:isMouseInUI() then
+	if not _UI:isMouseInUI() and SchematicView.isInArea(_MouseX, _MouseY) then
 		self.hoverX, self.hoverY = self:posToCoords(_MouseX, _MouseY)
 		self.hoverPartX, self.hoverPartY = self:posToPartCoords(_MouseX, _MouseY)
 		if self.hoverX and self.hoverY and self.hoverPartX and self.hoverPartY then
@@ -162,8 +167,9 @@ end
 ---@param y number Global Y position within the window.
 ---@return number?, number?
 function Schematic:posToFullCoords(x, y)
-	local tileX = (x - self.x - self.CANVAS_MARGIN * _Settings.scale) / (self.TILE_SIZE * _Settings.scale) + 1
-	local tileY = (y - self.y - self.CANVAS_MARGIN * _Settings.scale) / (self.TILE_SIZE * _Settings.scale) + 1
+	local canvasX, canvasY = self.view:fromWindow(x, y)
+	local tileX = (canvasX - self.CANVAS_MARGIN) / self.TILE_SIZE + 1
+	local tileY = (canvasY - self.CANVAS_MARGIN) / self.TILE_SIZE + 1
 	if tileX >= 1 and tileY >= 1 and tileX < self.w + 1 and tileY < self.h + 1 then
 		return tileX, tileY
 	end
@@ -198,8 +204,7 @@ end
 ---@param tileY integer Tile Y coordinate.
 ---@return number, number
 function Schematic:coordsToPos(tileX, tileY)
-	local canvasX, canvasY = self:coordsToCanvasPos(tileX, tileY)
-	return self.x + canvasX * _Settings.scale, self.y + canvasY * _Settings.scale
+	return self.view:toWindow(self:coordsToCanvasPos(tileX, tileY))
 end
 
 ---Returns the on-canvas position of the top left corner of the specified tile.
@@ -555,10 +560,33 @@ function Schematic:afterSizeChange()
 	self:generateCanvas()
 end
 
----Zooms the schematic in or out.
----@param steps integer Positive values increase the zoom, negative ones decrease it.
-function Schematic:zoom(steps)
-	_Settings.scale = _Utils.clamp(_Settings.scale + steps * 0.25, 1, 4)
+---Zooms the schematic in or out. The schematics opened for the first time afterwards are shown at the same zoom (see `:open()`).
+---@param steps number Positive values increase the zoom, negative ones decrease it.
+---@param x number? The point of the window which still shows the same place, the center of the view by default.
+---@param y number?
+function Schematic:zoom(steps, x, y)
+	self.view:zoom(steps, x, y)
+	_Settings.scale = self.view.scale
+end
+
+---Prepares this schematic for being shown: for the first time at the zoom used last, or at a smaller one if it would not fit.
+function Schematic:open()
+	self.view:open(_Settings.scale)
+end
+
+---Ends what is being done with the keys and the mouse held, when this schematic stops being shown or the window loses the focus:
+---their release goes elsewhere then.
+function Schematic:releaseInput()
+	self.tileTooltipsEnabled = false
+	self.view:endDrag()
+end
+
+---Moves the view of this schematic to the given tile, unless it can be seen already.
+---@param x integer The X coordinate of the tile.
+---@param y integer The Y coordinate of the tile.
+function Schematic:showTile(x, y)
+	local canvasX, canvasY = self:coordsToCanvasPos(x, y)
+	self.view:show(canvasX, canvasY, self.TILE_SIZE, self.TILE_SIZE)
 end
 
 ---Returns the first found tile with the specified warp ID on this schematic.
@@ -1006,6 +1034,7 @@ function Schematic:followWarp(tile)
 	local targetTile = schematic:getTileWithWarpID(tile.warpTargetID)
 	if targetTile then
 		schematic:selectTile(targetTile.x, targetTile.y)
+		schematic:showTile(targetTile.x, targetTile.y)
 	else
 		_Notifications:post(string.format("Nie znaleziono punktu końcowego: %s:%s", tile.warp, tile.warpTargetID), NotificationColor.RED)
 	end
@@ -1066,6 +1095,8 @@ function Schematic:keypressed(key)
 			self:zoom(1)
 		elseif key == "kp-" then
 			self:zoom(-1)
+		elseif key == "home" then
+			self.view:fit()
 		elseif key == "delete" then
 			if not self.selectedTiles:isEmpty() then
 				self:clearSelectedTiles()
@@ -1092,7 +1123,7 @@ end
 ---Executed when a mouse button is pressed.
 ---@param x integer The X coordinate of mouse position.
 ---@param y integer The Y coordinate of mouse position.
----@param button integer The mouse button.
+---@param button integer The mouse button. The middle one moves the view when the mouse is dragged, and picks the tile when it is only clicked.
 function Schematic:mousepressed(x, y, button)
 	if _UI:isMouseInUI() or _Picker:isMouseInUI() then
 		return
@@ -1101,8 +1132,8 @@ function Schematic:mousepressed(x, y, button)
 		self:handleLeftClick()
 	elseif button == 2 then
 		self:handleRightClick()
-	elseif button == 3 then
-		self:handleMiddleClick()
+	elseif button == 3 and SchematicView.isInArea(x, y) then
+		self.view:startDrag(x, y)
 	end
 end
 
@@ -1115,6 +1146,8 @@ function Schematic:mousereleased(x, y, button)
 		self:handleLeftUnclick()
 	elseif button == 2 then
 		self:handleRightUnclick()
+	elseif button == 3 and self.view:endDrag() then
+		self:handleMiddleClick()
 	end
 end
 
@@ -1122,8 +1155,8 @@ end
 ---@param x integer The X movement.
 ---@param y integer The Y movement.
 function Schematic:wheelmoved(x, y)
-	if _Utils.isCtrlPressed() and not _UI:isMouseInUI() then
-		self:zoom(y)
+	if _Utils.isCtrlPressed() and not _UI:isMouseInUI() and SchematicView.isInArea(_MouseX, _MouseY) then
+		self:zoom(y, _MouseX, _MouseY)
 	end
 end
 
@@ -1155,7 +1188,11 @@ function Schematic:draw()
 	self:drawTilePathTest()
 	love.graphics.setCanvas()
 	love.graphics.setColor(1, 1, 1)
-	love.graphics.draw(self.canvas, self.x, self.y, 0, _Settings.scale)
+	local area = SchematicView.area
+	local x, y = self.view:getPos()
+	love.graphics.setScissor(area.x, area.y, area.w, area.h)
+	love.graphics.draw(self.canvas, x, y, 0, self.view.scale)
+	love.graphics.setScissor()
 	self:updateTileTooltips()
 	self:drawTileTabTooltips()
 	self:drawTimetable()
@@ -1303,10 +1340,12 @@ function Schematic:updateTileTooltips()
 		return
 	end
 	self:forEachTile(function(tile, x, y)
-		if tile:isSemaphore() and tile.semaphoreID then
+		local posX, posY = self:coordsToPos(x + 0.5, y + 0.5)
+		-- A tooltip is always drawn within the window, so the ones of the semaphores out of sight would pile up at its edges.
+		if tile:isSemaphore() and tile.semaphoreID and SchematicView.isInArea(posX, posY) then
 			local tooltip = Tooltip()
 			local id = _Utils.strSplit(tile.semaphoreID, "_")
-			tooltip:setPos(self:coordsToPos(x + 0.5, y + 0.5))
+			tooltip:setPos(posX, posY)
 			tooltip:setAnchor(0.5, 0.5)
 			tooltip:setMargin(2, 1)
 			tooltip:setText(id[#id])

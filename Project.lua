@@ -142,14 +142,15 @@ end
 function Project:setCurrentSchematic(shortcut)
 	local oldSchematic = self:getCurrentSchematic()
 	if oldSchematic then
-		-- The key release event goes to the new schematic, so the old one would keep its tooltips on.
-		oldSchematic.tileTooltipsEnabled = false
+		-- The release events go to the new schematic, so the old one would keep its tooltips on.
+		oldSchematic:releaseInput()
 	end
 	self.currentSchematicID = shortcut
 	_UI.rightPane:update()
 	-- Show the values of the new schematic's selected tiles, so that editing them does not use the old schematic's values.
 	local newSchematic = self:getCurrentSchematic()
 	if newSchematic then
+		newSchematic:open()
 		_UI:onSelectedTilesChanged(newSchematic.selectedTiles)
 	end
 end

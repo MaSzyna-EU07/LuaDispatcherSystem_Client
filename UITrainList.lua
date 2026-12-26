@@ -67,6 +67,7 @@ function UITrainList.showTrain(timetableID)
 		return false
 	end
 	_Project:setCurrentSchematic(schematic.shortcut)
+	schematic:showTile(tile.x, tile.y)
 	schematic:highlightTile(tile.x, tile.y, Protocol.HighlightType.FLASH)
 	return true
 end

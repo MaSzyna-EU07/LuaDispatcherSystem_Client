@@ -6,12 +6,15 @@ local TextInput = require("gui.TextInput")
 ---@overload fun(ui): UITrainPane
 local UITrainPane = Class:derive("UITrainPane")
 
+---The size of the pane, in units.
+UITrainPane.WIDTH, UITrainPane.HEIGHT = 10, 18
+
 ---Constructs the UI train pane, above the bottom pane and on the left of the right pane, in the layer of the panes of the tree
 ---of the interface of the given UI.
 ---@param ui UI UI which owns this pane.
 function UITrainPane:new(ui)
 	self.ui = ui
-	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = 10, height = 18}), "train")
+	local pane = ui.root.panes:add(Widgets.Panel({right = 14, bottom = 1, width = UITrainPane.WIDTH, height = UITrainPane.HEIGHT}), "train")
 	self.pane = pane
 	local function button(id, x, y, text, action)
 		return pane:add(Widgets.Button({left = x, top = y, width = 5, height = 1}, text, action), id)
