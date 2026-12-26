@@ -142,13 +142,14 @@ function UITrainsetEditor:buildFields()
 		self.driverButtons[definition.driver] = button
 	end
 	content:add(Widgets.Label({left = 35, top = FIELDS_Y, width = 4, height = 1}, "Ładunek"))
-	self.loadInput = content:add(TextInput({left = 39, top = FIELDS_Y, width = 4, height = 1}, "", nil, function() self:setLoad() end), "load")
+	self.loadInput = content:add(TextInput({left = 39, top = FIELDS_Y, width = 4, height = 1}, "", nil, function(text) self:setLoadAmount(text) end), "load")
 	self.loadInput.filter = function(char) return char:find("[%d%.]") ~= nil end
-	self.loadInput.placeholder = "0"
-	self.loadInput.tip = "Ilość ładunku zaznaczonych pojazdów. Puste albo 0: bez ładunku.\nŁadunek zapisuje się, gdy podane są jego ilość i rodzaj."
-	self.loadTypeInput = content:add(TextInput({left = 43, top = FIELDS_Y, width = 8, height = 1}, "", nil, function() self:setLoad() end), "loadType")
-	self.loadTypeInput.filter = function(char) return not char:find('[%s"]') end
-	self.loadTypeInput.tip = "Rodzaj ładunku, jak w symulatorze, np. coal."
+	self.loadTypeInput = content:add(TextInput({left = 43, top = FIELDS_Y, width = 8, height = 1}, "", function(text) self:onLoadTypeChanged(text) end,
+		function(text) self:setLoadType(text) end), "loadType")
+	self.loadTypeInput.filter = function(char) return char ~= '"' end
+	self.loadTypeInput.placeholder = TrainsetEditor.NO_LOAD
+	self.loadTypeInput.suggest = function(text) return TrainsetEditor.suggestLoads(self:getSelectedVehicles(), text) end
+	self.loadTypeInput.tip = "Rodzaj ładunku. Lista ma te, które przyjmują wszystkie zaznaczone pojazdy.\nPusty wagon jest ładowany do pełna."
 	content:add(Widgets.Label({left = 52, top = FIELDS_Y, width = 5, height = 1}, "Ustawienia"))
 	self.parametersInput = content:add(TextInput({left = 57, top = FIELDS_Y, right = 0, height = 1}, "", nil, function(text)
 		self:apply(function(edited, places) return edited:setParameters(places, text) end)
@@ -185,10 +186,14 @@ function UITrainsetEditor:buildFields()
 		local button = content:add(Widgets.Button({left = x, top = COUPLING_Y, width = width, height = 1}, preset.text, function()
 			self:apply(function(edited, places) return edited:setCoupling(places, preset.coupling) end)
 		end), "preset_" .. preset.coupling)
-		button.tip = string.format("Sprzęg %d między każdym z zaznaczonych pojazdów a następnym.", preset.coupling)
+		button.tip = string.format("Sprzęg %d między każdym z zaznaczonych pojazdów a następnym,\nbez połączeń, na które te pojazdy nie pozwalają.", preset.coupling)
 		self.presetButtons[i] = button
 		x = x + width
 	end
+	self.fullButton = content:add(Widgets.Button({left = x, top = COUPLING_Y, width = 4, height = 1}, "Pełny", function()
+		self:apply(function(edited, places) return edited:setFullCoupling(places) end)
+	end), "fullCoupling")
+	self.fullButton.tip = "Połącz zaznaczone pojazdy z następnymi wszystkim, na co pozwalają."
 	---@type GuiCheckbox[]
 	self.partBoxes = {}
 	for i, part in ipairs(TrainsetEditor.COUPLING_PARTS) do
@@ -394,13 +399,14 @@ function UITrainsetEditor:refreshFields()
 	local loads, loadTypes, parameters, drivers = {}, {}, {}, {}
 	for i, vehicle in ipairs(vehicles) do
 		loads[i] = vehicle.loadType and vehicle.load or ""
-		loadTypes[i] = vehicle.loadType or ""
+		loadTypes[i] = vehicle.loadType and TrainsetEditor.describeLoad(vehicle.loadType) or ""
 		parameters[i] = vehicle.parameters or ""
 		drivers[Trainset.DRIVERS[vehicle.driver] and vehicle.driver or "nobody"] = true
 	end
 	self.loadInput.enabled, self.loadTypeInput.enabled, self.parametersInput.enabled = any, any, any
 	showValues(self.loadInput, loads)
 	showValues(self.loadTypeInput, loadTypes)
+	self:refreshLoadTip(vehicles)
 	showValues(self.parametersInput, parameters)
 	for driver, button in pairs(self.driverButtons) do
 		button.enabled = any
@@ -433,8 +439,12 @@ function UITrainsetEditor:refreshFields()
 			table.insert(couplings, Trainset.getCoupling(vehicles[i]))
 		end
 	end
+	self.fullButton.enabled = false
+	for i, place in ipairs(places) do
+		self.fullButton.enabled = self.fullButton.enabled or edited:getTrainset():getAllowedCoupling(place) ~= nil
+	end
 	for i, button in ipairs(self.presetButtons) do
-		button.enabled = #couplings > 0
+		button.enabled = edited:canCouple(places, TrainsetEditor.COUPLING_PRESETS[i].coupling)
 		button.selected = #couplings > 0
 		for j, coupling in ipairs(couplings) do
 			button.selected = button.selected and coupling == TrainsetEditor.COUPLING_PRESETS[i].coupling
@@ -445,7 +455,10 @@ function UITrainsetEditor:refreshFields()
 		for j, coupling in ipairs(couplings) do
 			joined = joined + (Trainset.hasBit(coupling, TrainsetEditor.COUPLING_PARTS[i].bit) and 1 or 0)
 		end
-		box.enabled = #couplings > 0
+		local allowed = edited:canCouple(places, TrainsetEditor.COUPLING_PARTS[i].bit)
+		-- One which is not allowed can be parted.
+		box.enabled = allowed or joined > 0
+		box.tip = TrainsetEditor.COUPLING_PARTS[i].tip .. (#couplings > 0 and not allowed and "\nZaznaczone pojazdy nie mają takiego połączenia z następnymi." or "")
 		box:setValue(joined > 0 and (joined == #couplings or "mixed"))
 	end
 end
@@ -682,16 +695,83 @@ function UITrainsetEditor:fixNames()
 	end
 end
 
----Writes the load entered to the vehicles selected. A field standing for several differing values leaves the ones of each vehicle.
-function UITrainsetEditor:setLoad()
-	local amount, loadType = nil, nil
-	if not self.loadInput.mixed then
-		amount = self.loadInput.text == "" and 0 or tonumber(self.loadInput.text)
+---Shows how much load the given vehicles, the ones selected, take: in the empty field of the amount, and in its tip.
+---@param vehicles TrainsetVehicle[] The vehicles.
+function UITrainsetEditor:refreshLoadTip(vehicles)
+	local loads = _VehicleCatalog:getCommonLoads(vehicles)
+	local most = #loads > 0 and TrainsetEditor.getCommonMaxLoad(vehicles) or nil
+	self.loadInput.placeholder = "0"
+	self.loadInput.tip = "Ilość ładunku zaznaczonych pojazdów. Puste albo 0: bez ładunku."
+	if #loads == 1 and loads[1] == Trainset.PANTOGRAPHS then
+		self.loadInput.tip = "Podniesione pantografy: 1 - przedni, 2 - tylny, 3 - oba. Puste albo 0: żaden."
+	elseif most then
+		self.loadInput.placeholder = string.format("maks. %g", most)
+		self.loadInput.tip = self.loadInput.tip .. string.format("\nŁadowność: %g.", most)
 	end
-	if not self.loadTypeInput.mixed and self.loadTypeInput.text ~= "" then
-		loadType = self.loadTypeInput.text
+end
+
+---Returns whether any of the vehicles selected has a load.
+---@return boolean
+function UITrainsetEditor:hasLoad()
+	for i, vehicle in ipairs(self:getSelectedVehicles()) do
+		if vehicle.loadType then
+			return true
+		end
 	end
-	self:apply(function(edited, places) return edited:setLoad(places, amount, loadType) end)
+	return false
+end
+
+---Sets the load of the vehicles selected (see `TrainsetEditor:setLoad()`), and tells which ones do not take it.
+---@param amount number? How much of it, 0 for none, or `nil` for as much as each one has.
+---@param loadType string? Its type, or `nil` for the one each one has.
+function UITrainsetEditor:setLoad(amount, loadType)
+	self:apply(function(edited, places)
+		local changed, refusing = edited:setLoad(places, amount, loadType)
+		if #refusing > 0 then
+			_Notifications:post("Tego ładunku nie przyjmują: " .. table.concat(refusing, ", "), NotificationColor.RED)
+		end
+		return changed
+	end)
+end
+
+---Sets how much load the vehicles selected have, as entered. The ones without a load get the type entered, if there is one.
+---@param text string The text entered.
+function UITrainsetEditor:setLoadAmount(text)
+	local amount = text == "" and 0 or tonumber(text)
+	local loadType = not self:hasLoad() and TrainsetEditor.readLoad(self.loadTypeInput.text) or nil
+	if amount then
+		self:setLoad(amount, loadType ~= "" and loadType or nil)
+	end
+	-- Without a type yet, the amount stays entered.
+	if amount == 0 or self:hasLoad() then
+		self:refreshFields()
+	end
+end
+
+---Sets the type of the load of the vehicles selected, as chosen or entered. The ones without a load get the amount entered, if there is one.
+---@param text string The text entered.
+function UITrainsetEditor:setLoadType(text)
+	local loadType = TrainsetEditor.readLoad(text)
+	local amount = not self:hasLoad() and not self.loadInput.mixed and tonumber(self.loadInput.text) or nil
+	if not loadType then
+		_Notifications:post("Nie ma takiego ładunku: " .. text, NotificationColor.RED)
+	elseif loadType == "" then
+		self:setLoad(0, nil)
+	else
+		self:setLoad(amount ~= 0 and amount or nil, loadType)
+	end
+	-- Without an amount, the type stays entered.
+	if not loadType or loadType == "" or self:hasLoad() then
+		self:refreshFields()
+	end
+end
+
+---Sets the type of the load at once when one from the list has been chosen.
+---@param text string The text of the field.
+function UITrainsetEditor:onLoadTypeChanged(text)
+	if text ~= "" and TrainsetEditor.suggestLoads(self:getSelectedVehicles(), text)[1] == text then
+		self:setLoadType(text)
+	end
 end
 
 ---Puts the vehicles selected in the given group of cars, or in none.

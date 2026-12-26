@@ -210,6 +210,75 @@ T.test("the length and the mass are told if the simulator is known, a part is pu
 	forget()
 end)
 
+---Makes `_VehicleCatalog` know a locomotive, a coach and a wagon, each of the type of its name, until the function returned is called.
+local function knowKinds()
+	local loadFile = _Utils.loadFile
+	local definitions = {
+		loco = "Param. M=80000\nDimensions: L=16\nLoad: MaxLoad=52 LoadQ=pieces LoadAccepted=pantstate\nBuffCoupl. AllowedFlag=99",
+		coach = "Param. M=40000\nDimensions: L=24\nLoad: MaxLoad=80 LoadQ=pieces LoadAccepted=passengers\nBuffCoupl. AllowedFlag=115",
+		wagon = "Param. M=20000\nDimensions: L=14\nLoad: MaxLoad=58 LoadQ=tonns LoadAccepted=coal,sand,odd_load",
+	}
+	---@diagnostic disable-next-line: duplicate-set-field
+	_Utils.loadFile = function(path)
+		return path == "sim/data/load_weights.txt" and "{ }" or definitions[path:match("^sim/dynamic/pkp/x/(%a+)%.fiz$")] or loadFile(path)
+	end
+	_VehicleCatalog:init("sim/")
+	return function() _Utils.loadFile, _VehicleCatalog = loadFile, require("lua.core.VehicleCatalog")() end
+end
+
+---Returns the text of a vehicle of a kind of `knowKinds()`, whose name begins with the first letter of the kind.
+local function known(name, coupling, driver)
+	local kinds = {L = "loco", C = "coach", W = "wagon"}
+	return (node(name, coupling, driver):gsub("type", kinds[name:sub(1, 1)]))
+end
+
+T.test("the vehicles are coupled only by what both of them have, the ones which meet by all of it", function()
+	local forget = knowKinds()
+	local data = file()
+	data.circulations = {{id = "P", start = {track = "A_1", trainset = trainset(known("L", 99, "headdriver"), known("C1", 115), known("C2", 0))}, timetables = {"R1"}}}
+	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
+	local function text() return short(data.circulations[1].start.trainset) end
+	assert(edited:setCoupling({1, 2}, 3) and text() == "L 3 C1 3 C2 0" and edited:setCoupling({1, 2}, 115) and text() == "L 99 C1 115 C2 0", text())
+	assert(edited:canCouple({1}, 64) and not edited:canCouple({1}, 16) and edited:canCouple({1, 2}, 16) and not edited:canCouple({3}, 1) and edited:canCouple({1}, 128))
+	assert(not edited:setCouplingBit({1, 2}, 4, true) and edited:setCouplingBit({1, 2}, 16, false) and edited:setCouplingBit({1, 2}, 16, true) and text() == "L 99 C1 115 C2 0")
+	assert(edited:setCoupling({1, 2}, 0) and edited:setFullCoupling({1, 2, 3}) and text() == "L 99 C1 115 C2 0")
+	-- The ones pasted get all they can have on both sides.
+	assert(edited:paste("trainset x t 0 0 " .. known("W1", 0) .. " endtrainset", 2) and text() == "L 99 C1 3 W1 3 C2 0", text())
+	assert(edited:remove({3}) and text() == "L 99 C1 115 C2 0" and problemsOf(edited) == "", problemsOf(edited))
+	-- One written before which is too much is told.
+	data.circulations[1].start.trainset = trainset(known("L", 115, "headdriver"), known("C1", 115), known("C2", 0))
+	assert(problemsOf(TrainsetEditor(data, {circulation = data.circulations[1]})) == "sprzęg 115 między L a C1 jest niedozwolony, te pojazdy można połączyć najwyżej sprzęgiem 99")
+	forget()
+end)
+
+T.test("the loads the vehicles take are suggested with their names, an empty one is filled, and the ones it does not take are refused", function()
+	local forget = knowKinds()
+	local data = file()
+	data.circulations = {}
+	data.trainsets = {trainset(known("W1", 3), known("W2", 3), known("C1", 0))}
+	local edited = TrainsetEditor(data, {index = 1})
+	local vehicles = edited:getTrainset().vehicles
+	local wagons = {vehicles[1], vehicles[2]}
+	assert(table.concat(TrainsetEditor.suggestLoads(wagons, ""), "|") == "bez ładunku|węgiel (coal)|piasek (sand)|odd_load")
+	assert(table.concat(TrainsetEditor.suggestLoads(wagons, "piasek (sand)"), "|") == "piasek (sand)|bez ładunku|węgiel (coal)|odd_load")
+	assert(table.concat(TrainsetEditor.suggestLoads(wagons, "SAND"), "|") == "piasek (sand)" and #TrainsetEditor.suggestLoads(vehicles, "") == 0)
+	assert(TrainsetEditor.readLoad("piasek (sand)") == "sand" and TrainsetEditor.readLoad("piasek") == "sand" and TrainsetEditor.readLoad("odd_load") == "odd_load")
+	assert(TrainsetEditor.readLoad("bez ładunku") == "" and TrainsetEditor.readLoad(" ") == "" and TrainsetEditor.readLoad("what is it") == nil)
+	local changed, refusing = edited:setLoad({1, 2, 3}, nil, "coal")
+	assert(changed and table.concat(refusing, ",") == "C1" and vehicles[1].load == "58" and not vehicles[3].loadType)
+	assert(edited:setLoad({1}, 90, nil) == false and edited:setLoad({1}, 20, nil) and edited:setLoad({1, 2}, nil, "sand") and vehicles[1].load == "20" and vehicles[2].load == "58")
+	assert(edited:setLoad({1}, 0, nil) and not vehicles[1].loadType and problemsOf(edited) == "", problemsOf(edited))
+	-- The settings may change how much it takes.
+	assert(edited:setParameters({1}, "BP.L70") and edited:setLoad({1}, nil, "coal") and vehicles[1].load == "70")
+	data.trainsets[1] = data.trainsets[1]:gsub("58 sand", "99 passengers"):gsub("70 coal", "71 coal")
+	assert(problemsOf(TrainsetEditor(data, {index = 1})) == "ładunku passengers nie przyjmują i będą puste: W2\nwięcej ładunku, niż wynosi ich ładowność, mają: W1", problemsOf(TrainsetEditor(data, {index = 1})))
+	-- The pantographs are not a load: the front one, unless another amount is given.
+	data.trainsets[1] = trainset(known("L", 0, "headdriver"))
+	edited = TrainsetEditor(data, {index = 1})
+	assert(edited:setLoad({1}, nil, "pantstate") and edited:getTrainset().vehicles[1].load == "1" and edited:setLoad({1}, 3, nil) and problemsOf(edited) == "")
+	forget()
+end)
+
 T.test("the vehicles are put in another group of cars or in none, with what is wrong with the groups told", function()
 	local data = file()
 	local edited = TrainsetEditor(data, {circulation = data.circulations[1]})
@@ -349,7 +418,7 @@ T.test("the couplings, the drivers and the loads of several vehicles are set at 
 	assert(edited:setCouplingBit({1, 2}, 64, true) and short(text()) == "L 67 A 67 B 3 C 0" and edited:setCouplingBit({1, 2, 3}, 64, false) and short(text()) == "L 3 A 3 B 3 C 0")
 	assert(edited:setLoad({2, 3}, 30, "coal") and edited:setLoad({2}, 40, nil) and edited:setLoad({2, 3}, nil, "sand"))
 	local cells = edited:getRow(2)
-	assert(cells[8] == "40 sand" and edited:getRow(3)[8] == "30 sand" and cells[5] == "3 (towarowy)" and edited:getRow(1)[7] == "przód" and edited:getRow(4)[5] == "")
+	assert(cells[8] == "40 piasek" and edited:getRow(3)[8] == "30 piasek" and cells[5] == "3 (towarowy)" and edited:getRow(1)[7] == "przód" and edited:getRow(4)[5] == "")
 	assert(edited:setDriver({1}, "reardriver") and edited:getRow(1)[7] == "tył" and #edited.history == 7)
 	assert(select(2, edited:getRow(2)):find("^node %-1 0 A dynamic pkp\\x skin type 0 nobody 3 40 sand enddynamic\nSprzęg z następnym: mechaniczny, przewód główny$"), select(2, edited:getRow(2)))
 	-- The additional settings stay with their vehicle, also when its coupling changes.
@@ -432,7 +501,7 @@ T.test("the window pastes, tells the names changed, and shows the fields of seve
 	assert(#window:getSelectedPlaces() == 5 and window.partBoxes[5].value == "mixed" and not window.driverButtons.headdriver.selected and not window.nameInput.enabled)
 	window.loadInput:edit("20", 2)
 	window.loadTypeInput:edit("coal", 4)
-	window:setLoad()
+	window.loadTypeInput:onSubmit()
 	local count = select(2, data.circulations[1].start.trainset:gsub(" 20 coal ", ""))
 	assert(count == 5, count)
 	-- The additional settings are left as they are by a field which has not been changed.
@@ -450,6 +519,50 @@ T.test("the window pastes, tells the names changed, and shows the fields of seve
 	data.trainsets[1] = "trainset x"
 	editor:editTrainset({index = 1})
 	assert(T.notifications[1]:find("Nie można edytować") and editor:isShown())
+	_Project = previous
+end)
+
+T.test("the window lets only the couplings allowed be joined, and a load be chosen from the list", function()
+	local previous, forget = _Project, knowKinds()
+	local data = file()
+	data.circulations[1].start.trainset = trainset(known("L", 99, "headdriver"), known("C1", 3), known("W1", 0), known("W2", 0))
+	local editor, ui = newWindow(data)
+	editor:editTrainset({circulation = data.circulations[1]})
+	local window = editor.trainsetEditor
+	local list = window.table.list
+	list:pick(list.items[1].id, false, false)
+	-- The gangway, the preset with it, and a permanent coupling.
+	assert(not window.partBoxes[5].enabled and window.partBoxes[5].tip:find("nie mają takiego połączenia") and window.partBoxes[8].enabled and window.partBoxes[7].enabled)
+	assert(window.presetButtons[3].enabled and not window.presetButtons[4].enabled and window.fullButton.enabled)
+	assert(window.loadInput.tip:find("pantografy") and window.loadInput.placeholder == "0")
+	-- The last one has no next one.
+	list:pick(list.items[4].id, false, false)
+	assert(not window.fullButton.enabled and not window.presetButtons[1].enabled and not window.partBoxes[1].enabled and window.loadInput.placeholder == "maks. 58")
+	list:pick(list.items[3].id, false, true)
+	window.fullButton:onClick()
+	assert(short(data.circulations[1].start.trainset) == "L 99 C1 3 W1 3 W2 0")
+	-- Chosen from the list, for both wagons.
+	ui.root:setFocus(window.loadTypeInput)
+	local suggestions = assert(window.loadTypeInput.suggestions)
+	assert(suggestions.items[2] == "węgiel (coal)")
+	suggestions:move(1)
+	ui.root:keypressed("return", {})
+	assert(window.loadInput.text == "58" and window.loadTypeInput.text == "węgiel (coal)" and select(2, data.circulations[1].start.trainset:gsub("58 coal", "")) == 2)
+	window.loadInput:edit("70", 2)
+	window.loadInput:onSubmit()
+	assert(window.loadInput.text == "58", "not more than they take")
+	T.notifications = {}
+	window.loadTypeInput:edit("passengers", 10)
+	window.loadTypeInput:onSubmit()
+	assert(T.notifications[1] == "Tego ładunku nie przyjmują: W1, W2" and window.loadTypeInput.text == "węgiel (coal)", T.notifications[1])
+	window.loadTypeInput:edit("bez ładunku", 1)
+	assert(window.loadTypeInput.text == "" and window.loadInput.text == "" and not data.circulations[1].start.trainset:find("coal"))
+	-- The amount entered first.
+	window.loadInput:edit("30", 2)
+	window.loadInput:onSubmit()
+	window.loadTypeInput:edit("piasek (sand)", 1)
+	assert(window.loadInput.text == "30" and data.circulations[1].start.trainset:find("30 sand"))
+	forget()
 	_Project = previous
 end)
 

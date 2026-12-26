@@ -53,6 +53,23 @@ TrainsetEditor.COUPLING_PRESETS = {
 	{coupling = 115, text = "Osobowy z przejściem"},
 }
 
+---The names of the loads used most, by their names in the simulator.
+---@type table<string, string>
+TrainsetEditor.LOAD_NAMES = {
+	pantstate = "pantografy", passengers = "pasażerowie", luggage = "bagaż", workers = "pracownicy",
+	coal = "węgiel", coal_duff = "miał węglowy", coke = "koks", lignite = "węgiel brunatny", iron_ore = "ruda żelaza", sulfur = "siarka", scrap_metal = "złom",
+	sand = "piasek", gravel = "żwir", aggregate = "kruszywo", ballast = "tłuczeń", cement = "cement",
+	logs = "kłody", logs_3m = "kłody 3 m", logs_4m = "kłody 4 m", logs_5m = "kłody 5 m", planks = "deski", sawdust = "trociny", biomass = "biomasa", corn = "kukurydza",
+	rails = "szyny", slabs = "slaby", steel_coils = "kręgi stali", steel_beams = "belki stalowe", sheet_piles = "grodzice",
+	crude_oil = "ropa naftowa", diesel_fuel = "olej napędowy", heating_oil = "olej opałowy", petrol = "benzyna", aviation_fuel = "paliwo lotnicze",
+	ethanol = "etanol", methanol = "metanol", water = "woda", molasses = "melasa", liquid_fertilizer = "nawóz płynny", molten_sulfur = "siarka płynna",
+	sulphuric_acid = "kwas siarkowy", hydrochloric_acid = "kwas solny", propane = "propan", butane = "butan",
+	["20ft"] = "kontener 20 stóp", ["20ft+20ft"] = "2 kontenery 20 stóp", ["20ft_tank"] = "cysterna 20 stóp", ["40fthc"] = "kontener 40 stóp", ["40ft_tank"] = "cysterna 40 stóp",
+	["45fthc"] = "kontener 45 stóp", goods = "towary", fertilizer = "nawóz",
+}
+---What is chosen for a vehicle without a load.
+TrainsetEditor.NO_LOAD = "bez ładunku"
+
 ---The names of the drivers, see `Trainset.DRIVERS`.
 TrainsetEditor.DRIVER_NAMES = {headdriver = "przód", reardriver = "tył"}
 
@@ -72,7 +89,7 @@ function TrainsetEditor:new(file, place)
 	end
 	---The trainset, or `nil` if its text cannot be read.
 	---@type Trainset?
-	self.trainset = Trainset.parse(self.owner[self.field])
+	self.trainset = Trainset.parse(self.owner[self.field], _VehicleCatalog)
 	---The changes made since the editor was created, each with what it has written, in the order of writing.
 	---@type {object: table, field: string|integer, value: any}[][]
 	self.history = {}
@@ -140,7 +157,7 @@ function TrainsetEditor:undo()
 	for i = #change, 1, -1 do
 		change[i].object[change[i].field] = change[i].value
 	end
-	self.trainset = Trainset.parse(self.owner[self.field])
+	self.trainset = Trainset.parse(self.owner[self.field], _VehicleCatalog)
 	return true
 end
 
@@ -787,18 +804,44 @@ end
 ---@param coupling integer The coupling.
 ---@return boolean #Whether any has changed.
 function TrainsetEditor:setCoupling(places, coupling)
-	self:getTrainset():setCouplings(places, function() return coupling end)
+	local trainset = self:getTrainset()
+	trainset:setCouplings(places, function(_, index) return trainset:limitCoupling(index, coupling) end)
 	return self:finishChange()
 end
 
+---Couples the vehicles of the given places to the next ones by all they can be coupled by (see `Trainset:getAllowedCoupling()`), if it is known.
+---@param places integer[] The places.
+---@return boolean #Whether any has changed.
+function TrainsetEditor:setFullCoupling(places)
+	local trainset = self:getTrainset()
+	trainset:setCouplings(places, function(coupling, index) return trainset:getAllowedCoupling(index) or coupling end)
+	return self:finishChange()
+end
+
+---Returns whether any vehicle of the given places can be coupled to the next one by all of the given coupling. The vehicles not known can.
+---@param places integer[] The places.
+---@param coupling integer The coupling.
+---@return boolean
+function TrainsetEditor:canCouple(places, coupling)
+	local trainset = self:getTrainset()
+	for i, index in ipairs(places) do
+		if trainset.vehicles[index + 1] and trainset:limitCoupling(index, coupling) == coupling then
+			return true
+		end
+	end
+	return false
+end
+
 ---Joins or parts the given bit of the couplings of the vehicles of the given places to the next ones, see `TrainsetEditor.COUPLING_PARTS`.
+---The vehicles which cannot be coupled by it are left as they are.
 ---@param places integer[] The places.
 ---@param bit integer The bit.
 ---@param value boolean Whether it is joined.
 ---@return boolean #Whether any has changed.
 function TrainsetEditor:setCouplingBit(places, bit, value)
-	self:getTrainset():setCouplings(places, function(coupling)
-		if Trainset.hasBit(coupling, bit) == value then
+	local trainset = self:getTrainset()
+	trainset:setCouplings(places, function(coupling, index)
+		if Trainset.hasBit(coupling, bit) == value or value and trainset:limitCoupling(index, bit) ~= bit then
 			return coupling
 		end
 		return value and coupling + bit or coupling - bit
@@ -821,20 +864,122 @@ function TrainsetEditor:setDriver(places, driver)
 	return self:finishChange()
 end
 
----Sets the load of the vehicles of the given places. One which would have a load without a type is left as it is.
+---Returns how much of the given load the given vehicle gets, if it is to have the given amount: not more than it takes; and as much as it takes
+---if no amount is given, while it has none, or while it has the pantographs in the place of a load. 0 if it is not known how much it takes.
+---@param vehicle TrainsetVehicle The vehicle.
+---@param amount number? The amount, or `nil` for as much as it has.
+---@param loadType string The load.
+---@return number
+function TrainsetEditor.getLoadAmount(vehicle, amount, loadType)
+	local pantographs = loadType == Trainset.PANTOGRAPHS
+	local own = vehicle.loadType and (vehicle.loadType:lower() == Trainset.PANTOGRAPHS) == pantographs and tonumber(vehicle.load) or 0
+	amount = amount or own ~= 0 and own or nil
+	if pantographs then
+		return amount or 1
+	end
+	local most = _VehicleCatalog:getMaxLoad(vehicle)
+	-- The simulator reads whole numbers.
+	return math.min(amount or math.floor(most or 0), most or math.huge)
+end
+
+---Sets the load of the vehicles of the given places, see `TrainsetEditor.getLoadAmount()`. One which would have a load without a type,
+---or does not take it, is left as it is.
 ---@param places integer[] The places.
----@param amount number? How much of it, or `nil` for as much as each one has.
+---@param amount number? How much of it, 0 for no load, or `nil` for as much as each one has.
 ---@param loadType string? Its type, or `nil` for the one each one has.
----@return boolean #Whether any has changed.
+---@return boolean changed Whether any has changed.
+---@return string[] refusing The names of the vehicles which do not take it.
 function TrainsetEditor:setLoad(places, amount, loadType)
+	local refusing = {}
 	for i, index in ipairs(places) do
 		local vehicle = self:getTrainset().vehicles[index]
-		local newAmount, newType = amount or tonumber(vehicle.load) or 0, loadType or vehicle.loadType
-		if newAmount == 0 or newType then
-			Trainset.setLoad(vehicle, newAmount, newType or "")
+		local newType = loadType or vehicle.loadType
+		if amount == 0 then
+			Trainset.setLoad(vehicle, 0, "")
+		elseif newType and _VehicleCatalog:takesLoad(vehicle, newType) == false then
+			table.insert(refusing, vehicle.name)
+		elseif newType then
+			local newAmount = TrainsetEditor.getLoadAmount(vehicle, amount, newType:lower())
+			if newAmount > 0 then
+				Trainset.setLoad(vehicle, newAmount, newType)
+			end
 		end
 	end
-	return self:finishChange()
+	return self:finishChange(), refusing
+end
+
+---Returns the given load as it is shown, e.g. `"piasek (sand)"`, or only its name in the simulator if it has no other one.
+---@param load string The load.
+---@return string
+function TrainsetEditor.describeLoad(load)
+	local name = TrainsetEditor.LOAD_NAMES[load:lower()]
+	return name and string.format("%s (%s)", name, load) or load
+end
+
+---Returns the load of the given text, as it is shown (see `TrainsetEditor.describeLoad()`) or as it is named in the simulator: an empty text for
+---no load, or `nil` if it cannot be the name of one.
+---@param text string The text.
+---@return string?
+function TrainsetEditor.readLoad(text)
+	text = _Utils.strTrim(text)
+	if text == TrainsetEditor.NO_LOAD then
+		return ""
+	end
+	local load = text:match("%(([^%s()]+)%)$") or text
+	for name, description in pairs(TrainsetEditor.LOAD_NAMES) do
+		if description == text then
+			load = name
+		end
+	end
+	return not load:find("%s") and load or nil
+end
+
+---Returns the loads to choose from for the given vehicles, as they are shown, with none among them: all of them for an empty text and for one of them,
+---which is the first one then, and otherwise the ones with the text. Empty if the vehicles take none, or are not known.
+---@param vehicles TrainsetVehicle[] The vehicles.
+---@param text string The text entered.
+---@return string[]
+function TrainsetEditor.suggestLoads(vehicles, text)
+	local loads = _VehicleCatalog:getCommonLoads(vehicles)
+	if #loads == 0 then
+		return {}
+	end
+	local all, found = {TrainsetEditor.NO_LOAD}, {}
+	for i, load in ipairs(loads) do
+		table.insert(all, TrainsetEditor.describeLoad(load))
+	end
+	if text ~= "" and not _Utils.isValueInTable(all, text) then
+		for i, name in ipairs(all) do
+			if name:find(text:lower(), 1, true) then
+				table.insert(found, name)
+			end
+		end
+		return found
+	end
+	if text ~= "" then
+		table.insert(found, text)
+	end
+	for i, name in ipairs(all) do
+		if name ~= text then
+			table.insert(found, name)
+		end
+	end
+	return found
+end
+
+---Returns how much load each of the given vehicles takes, or `nil` if they differ or it is not known.
+---@param vehicles TrainsetVehicle[] The vehicles.
+---@return number?
+function TrainsetEditor.getCommonMaxLoad(vehicles)
+	local most = nil
+	for i, vehicle in ipairs(vehicles) do
+		local own = _VehicleCatalog:getMaxLoad(vehicle)
+		if not own or most and own ~= most then
+			return nil
+		end
+		most = own
+	end
+	return most
 end
 
 ---Sets the additional settings of the vehicles of the given places, see `Trainset.setParameters()`.
@@ -919,7 +1064,7 @@ function TrainsetEditor:getRow(index, members)
 		last and coupling == 0 and "" or TrainsetEditor.describeCoupling(coupling),
 		vehicle.parameters or "",
 		TrainsetEditor.DRIVER_NAMES[vehicle.driver] or "",
-		vehicle.loadType and vehicle.load .. " " .. vehicle.loadType or "",
+		vehicle.loadType and vehicle.load .. " " .. (TrainsetEditor.LOAD_NAMES[vehicle.loadType:lower()] or vehicle.loadType) or "",
 		TrainsetEditor.describeMember(member),
 	}
 	local lines = {Trainset.renderVehicle(vehicle)}
