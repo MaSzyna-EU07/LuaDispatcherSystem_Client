@@ -3,10 +3,10 @@ local ScrollBox = require("gui.ScrollBox")
 local Widgets = require("gui.Widgets")
 
 ---An item of a list: its ID, its text, or its cells in the columns of a table (see `GuiTable`), the color of its text (the one of the theme
----by default), its tip, and whether it is a header, e.g. of a group of the rows of a table, drawn across the whole width with the slice
+---by default) and the ones of its cells, by their columns, which are of another color, its tip, and whether it is a header, e.g. of a group of the rows of a table, drawn across the whole width with the slice
 ---`header`, which cannot be selected.
 ---The value is anything the owner of the list keeps with the item, e.g. the train of a row.
----@alias GuiListItem {id: string, text: string?, cells: string[]?, color: number[]?, tip: string?, header: boolean?, value: any?}
+---@alias GuiListItem {id: string, text: string?, cells: string[]?, color: number[]?, cellColors: table<integer, number[]>?, tip: string?, header: boolean?, value: any?}
 
 ---A list of items, one in a row, scrolled up and down (see `GuiScrollBox`): an item is selected by a click, or by the arrows, Page Up,
 ---Page Down, Home and End while the list has the focus, and activated by a double click or Enter. The rows are drawn with the slices
@@ -75,13 +75,15 @@ function Row:draw(root)
 		names = {"list_entry"}
 	end
 	root.theme:drawSlice(names, self.x, self.y, self.w, self.h, root:getPixelScale())
-	love.graphics.setColor(item.color or root.theme:getColor("text"))
+	local color = item.color or root.theme:getColor("text")
+	love.graphics.setColor(color)
 	local anyCut = false
 	local spans = not item.header and item.cells and self.list:getSpans(self.w) or nil
 	if spans then
 		for i, cell in ipairs(item.cells) do
 			local span = spans[i]
 			if span then
+				love.graphics.setColor(item.cellColors and item.cellColors[i] or color)
 				anyCut = Widgets.drawText(root, cell, self.x + span.x, self.y, span.w, self.h, "left") or anyCut
 			end
 		end
@@ -277,6 +279,18 @@ function List:showSelected()
 	if root and row then
 		root:updateLayout()
 		self:scrollIntoView(row)
+	end
+end
+
+---Scrolls so that the item of the given ID is at the top, or as near to it as it can be.
+---@param id string The ID.
+function List:scrollToItem(id)
+	local root = self:getRoot()
+	local row = self.rows:find(id)
+	if root and row then
+		root:updateLayout()
+		local _, y = self:getInner()
+		self:setScroll(self.scroll + row.y - y)
 	end
 end
 

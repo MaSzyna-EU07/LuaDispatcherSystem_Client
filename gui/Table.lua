@@ -3,7 +3,7 @@ local Widgets = require("gui.Widgets")
 local List = require("gui.List")
 local ScrollBox = require("gui.ScrollBox")
 
----A column of a table: its title, its width in units, or none for the column which takes the rest, and whether the table can be sorted by it
+---A column of a table: its title, its width in units, or none for the columns which share the rest equally, and whether the table can be sorted by it
 ---(by default it can).
 ---@alias GuiTableColumn {title: string, width: number?, sortable: boolean?}
 
@@ -88,7 +88,6 @@ function Table:new(layout, columns, onSelect, onActivate)
 	self.transparent = true
 	-- The titles above the rows, touching them.
 	self.childMargin = 0
-	self.columns = columns
 	---The column the rows are sorted by, if any, and whether the other way.
 	---@type integer?
 	self.sortColumn = nil
@@ -101,28 +100,52 @@ function Table:new(layout, columns, onSelect, onActivate)
 	self.spans = {}
 	-- The titles each draw their own part of the header.
 	self.header = self:add(Element({left = 0, top = 0, right = 0, height = 1}), "header")
+	self.list = self:add(List({left = 0, top = 1, right = 0, bottom = 0}, onSelect, onActivate), "list")
+	self.list.spansFunction = function() return self.spans end
+	self:setColumns(columns)
+end
+
+---Sets the columns. The rows are removed, as their cells are the ones of the columns before, and are not sorted any more.
+---@param columns GuiTableColumn[] The columns.
+function Table:setColumns(columns)
+	self.columns = columns
+	self.sortColumn, self.sortDescending = nil, false
+	self.header:clear()
+	---The titles of the columns.
+	---@type GuiTableTitle[]
 	self.titles = {}
 	for i = 1, #columns do
 		self.titles[i] = self.header:add(Title(self, i), "title" .. i)
 	end
-	self.list = self:add(List({left = 0, top = 1, right = 0, bottom = 0}, onSelect, onActivate), "list")
-	self.list.spansFunction = function() return self.spans end
+	self:setItems({})
 end
 
----Returns the spans of the given columns in a row of the given width, in pixels: the fixed ones of their widths, and the one without a width
----taking the rest.
+---Returns the spans of the given columns in a row of the given width, in pixels: the fixed ones of their widths, and the ones without a width
+---sharing the rest equally.
 ---@param columns GuiTableColumn[] The columns.
 ---@param width number The width of a row, in pixels.
 ---@param unit number The size of a unit, in pixels.
 ---@return {x: number, w: number}[]
 function Table.getSpans(columns, width, unit)
-	local fixed = 0
+	local rest, sharing = width, 0
 	for i, column in ipairs(columns) do
-		fixed = fixed + (column.width and math.floor(column.width * unit + 0.5) or 0)
+		if column.width then
+			rest = rest - math.floor(column.width * unit + 0.5)
+		else
+			sharing = sharing + 1
+		end
 	end
 	local spans, x = {}, 0
 	for i, column in ipairs(columns) do
-		local w = column.width and math.floor(column.width * unit + 0.5) or math.max(width - fixed, unit)
+		local w
+		if column.width then
+			w = math.floor(column.width * unit + 0.5)
+		else
+			-- Rounded one after another, so that the last one ends where the rest does.
+			w = math.floor(rest / sharing + 0.5)
+			rest, sharing = rest - w, sharing - 1
+			w = math.max(w, unit)
+		end
 		spans[i] = {x = x, w = w}
 		x = x + w
 	end
@@ -158,6 +181,13 @@ end
 local function isSameItem(a, b)
 	local function join(values)
 		return values and table.concat(values, "\t") or nil
+	end
+	if a.cells then
+		for i = 1, #a.cells do
+			if join(a.cellColors and a.cellColors[i]) ~= join(b.cellColors and b.cellColors[i]) then
+				return false
+			end
+		end
 	end
 	return a.id == b.id and a.text == b.text and a.tip == b.tip and a.header == b.header and a.value == b.value
 		and join(a.cells) == join(b.cells) and join(a.color) == join(b.color)

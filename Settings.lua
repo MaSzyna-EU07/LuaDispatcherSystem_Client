@@ -23,6 +23,8 @@ function Settings:new()
 	---Scale of the interface: `"auto"` for the one of the size of the window (see `GuiRoot.getAutoScale()`), or a number, e.g. `1.25`.
 	---@type "auto"|number
 	self.uiScale = "auto"
+	---Whether only the titles of the timetable and of the train pane are shown, see `UI:setLowerPanesCollapsed()`.
+	self.lowerPanesCollapsed = false
 end
 
 ---Loads data from the settings file. If the file is not found, nothing happens.
@@ -46,7 +48,8 @@ function Settings:serialize()
 		project = self.project,
 		schematic = self.schematic,
 		scale = self.scale,
-		uiScale = self.uiScale
+		uiScale = self.uiScale,
+		lowerPanesCollapsed = self.lowerPanesCollapsed
 	}
 end
 
@@ -59,6 +62,7 @@ function Settings:deserialize(t)
 	self.schematic = t.schematic or t.station
 	self.scale = t.scale or self.scale
 	self.uiScale = tonumber(t.uiScale) or "auto"
+	self.lowerPanesCollapsed = t.lowerPanesCollapsed == true
 end
 
 return Settings

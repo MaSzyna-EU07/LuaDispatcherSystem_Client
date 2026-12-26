@@ -16,20 +16,16 @@ SchematicView.MIN_VISIBLE = 60
 SchematicView.DRAG_DISTANCE = 4
 
 ---The area of the window the views are shown in, in pixels, the same for all of them, see `SchematicView.setArea()`.
----`cornerW` and `cornerH` are the size of its bottom right corner covered by a pane.
----@alias SchematicViewArea {x: number, y: number, w: number, h: number, cornerW: number, cornerH: number}
----@type SchematicViewArea
-SchematicView.area = {x = 0, y = 0, w = 1600, h = 900, cornerW = 0, cornerH = 0}
+---@type {x: number, y: number, w: number, h: number}
+SchematicView.area = {x = 0, y = 0, w = 1600, h = 900}
 
 ---Sets the area of the window the views are shown in, e.g. when the window has been resized.
 ---@param x number
 ---@param y number
 ---@param w number
 ---@param h number
----@param cornerW number? The width of its bottom right corner covered by a pane.
----@param cornerH number? The height of that corner.
-function SchematicView.setArea(x, y, w, h, cornerW, cornerH)
-	SchematicView.area = {x = x, y = y, w = math.max(w, 1), h = math.max(h, 1), cornerW = cornerW or 0, cornerH = cornerH or 0}
+function SchematicView.setArea(x, y, w, h)
+	SchematicView.area = {x = x, y = y, w = math.max(w, 1), h = math.max(h, 1)}
 end
 
 ---Returns whether the given point of the window is in the area.
@@ -68,7 +64,7 @@ function SchematicView:open(scale)
 		return
 	end
 	self.opened = true
-	self.scale = math.min(scale, (self:getFit()))
+	self.scale = math.min(scale, self:getFitScale())
 	self.x, self.y = SchematicView.MARGIN, 0
 end
 
@@ -156,38 +152,20 @@ function SchematicView:zoom(steps, x, y)
 	end
 end
 
----Returns the largest scale at which the whole of what is shown fits into the area without going under the pane in its corner, and the size
----of the part of the area it fits into, from its top left corner: the one above the pane or the one on the left of it.
----If it does not fit at the smallest scale, that one is returned.
----@return number scale
----@return number width
----@return number height
-function SchematicView:getFit()
-	local area = SchematicView.area
-	local scaleAbove = self:getFitScale(area.w, area.h - area.cornerH)
-	local scaleLeft = self:getFitScale(area.w - area.cornerW, area.h)
-	if scaleLeft > scaleAbove then
-		return scaleLeft, area.w - area.cornerW, area.h
-	end
-	return scaleAbove, area.w, area.h - area.cornerH
-end
-
----Returns the largest scale, in whole steps, at which the whole of what is shown fits into the given size, or the smallest one if none does.
----@private
----@param w number The width, in pixels.
----@param h number The height, in pixels.
+---Returns the largest scale, in whole steps, at which the whole of what is shown fits into the area, or the smallest one if it never does.
 ---@return number
-function SchematicView:getFitScale(w, h)
-	local scale = math.min(w / math.max(self.w, 1), h / math.max(self.h, 1))
+function SchematicView:getFitScale()
+	local area = SchematicView.area
+	local scale = math.min(area.w / math.max(self.w, 1), area.h / math.max(self.h, 1))
 	scale = math.floor(scale / SchematicView.SCALE_STEP) * SchematicView.SCALE_STEP
 	return _Utils.clamp(scale, SchematicView.MIN_SCALE, SchematicView.MAX_SCALE)
 end
 
----Shows the whole of what is shown, as large as it fits, in the center of the free part of the area, see `:getFit()`.
+---Shows the whole of what is shown, as large as it fits, in the center of the area.
 function SchematicView:fit()
-	local scale, w, h = self:getFit()
-	self.scale = scale
-	self.x, self.y = (w - self.w * scale) / 2, (h - self.h * scale) / 2
+	local area = SchematicView.area
+	self.scale = self:getFitScale()
+	self.x, self.y = (area.w - self.w * self.scale) / 2, (area.h - self.h * self.scale) / 2
 	self.drag = nil
 	self:keepVisible()
 end
@@ -202,8 +180,7 @@ function SchematicView:show(x, y, w, h)
 	local x1, y1 = self.x + x * self.scale, self.y + y * self.scale
 	local x2, y2 = x1 + w * self.scale, y1 + h * self.scale
 	local inside = x1 >= 0 and y1 >= 0 and x2 <= area.w and y2 <= area.h
-	local covered = x2 > area.w - area.cornerW and y2 > area.h - area.cornerH
-	if inside and not covered then
+	if inside then
 		return
 	end
 	self.x, self.y = area.w / 2 - (x + w / 2) * self.scale, area.h / 2 - (y + h / 2) * self.scale

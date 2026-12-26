@@ -5,9 +5,9 @@ local SchematicView = require("SchematicView")
 local Schematic = require("Schematic")
 local Project = require("Project")
 
----Returns a view of the given size, shown at the given scale in an area of 1000x800 pixels at (0, 60), with a pane of 200x400 in its corner.
+---Returns a view of the given size, shown at the given scale in an area of 1000x800 pixels at (0, 60).
 local function viewOf(w, h, scale)
-	SchematicView.setArea(0, 60, 1000, 800, 200, 400)
+	SchematicView.setArea(0, 60, 1000, 800)
 	local view = SchematicView()
 	view:setSize(w, h)
 	view.scale = scale
@@ -36,15 +36,14 @@ T.test("a point goes to the window and back", function()
 	assert(x == 70 and y == 30)
 end)
 
-T.test("fitting shows the whole in the center, without going under the pane in the corner", function()
-	-- A wide one goes above the pane: 1000x400.
-	local view = viewOf(800, 200, 4)
+T.test("fitting shows the whole in the center", function()
+	-- A wide one and a tall one.
+	local view = viewOf(700, 200, 4)
 	view:fit()
-	assert(view.scale == 1.25 and view.x == 0 and view.y == 75, view.scale .. ": " .. view.x .. "," .. view.y)
-	-- A tall one goes on the left of it: 800x800.
+	assert(view.scale == 1.25 and view.x == 62.5 and view.y == 275, view.scale .. ": " .. view.x .. "," .. view.y)
 	view = viewOf(300, 390, 1)
 	view:fit()
-	assert(view.scale == 2 and view.x == 100 and view.y == 10, view.scale .. ": " .. view.x .. "," .. view.y)
+	assert(view.scale == 2 and view.x == 200 and view.y == 10, view.scale .. ": " .. view.x .. "," .. view.y)
 	-- One too large even for the smallest scale, and a tiny one.
 	view = viewOf(5000, 5000, 1)
 	view:fit()
@@ -89,14 +88,11 @@ T.test("dragging moves the view, a press without a move is a click, and a part a
 	assert(view.x == 60 - 400 and view.y == 800 - 60, view.x .. "," .. view.y)
 end)
 
-T.test("a place out of sight or under the pane is moved to the center, one which can be seen is left", function()
+T.test("a place out of sight is moved to the center, one which can be seen is left", function()
 	local view = viewOf(2000, 1000, 1)
 	view.x, view.y = 0, 0
 	view:show(500, 300, 14, 14)
 	assert(view.x == 0 and view.y == 0)
-	view:show(900, 700, 14, 14)
-	assert(view.x == 500 - 907 and view.y == 400 - 707, "under the pane")
-	view.x, view.y = 0, 0
 	view:show(1500, 300, 14, 14)
 	assert(view.x == 500 - 1507 and view.y == 400 - 307, "out of sight")
 end)

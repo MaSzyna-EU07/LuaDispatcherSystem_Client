@@ -7,26 +7,10 @@ local RailTool = require("PickerModes.RailTool")
 local Pathfinder = require("lua.core.Pathfinder.Pathfinder")
 local PathMode = require("lua.core.Enums.PathMode")
 local BlockadeDirection = require("lua.core.Enums.BlockadeDirection")
-local TimetableStopState = require("lua.core.Enums.TimetableStopState")
 local Protocol = require("lua.core.Protocol")
 local LineQueueView = require("LineQueueView")
 local TrainStatusView = require("TrainStatusView")
 local TrackHoldView = require("TrackHoldView")
-
----Colors of the station timetable rows, depending on the state of the train's stop at that station.
----@type table<TimetableStopState, [number, number, number]>
-local TIMETABLE_STOP_STATE_COLORS = {
-	[TimetableStopState.PENDING] = {1, 1, 1},
-	[TimetableStopState.CURRENT] = {1, 1, 0},
-	[TimetableStopState.SERVED] = {0.6, 0.6, 0.6},
-	[TimetableStopState.SKIPPED] = {1, 0.5, 0}
-}
----Color of a time in the station timetable if the train has arrived or departed according to the plan.
-local TIMETABLE_ON_TIME_COLOR = {0, 1, 0}
----Color of a time in the station timetable if the train has arrived or departed late.
-local TIMETABLE_LATE_COLOR = {1, 0.3, 0.3}
----Color of a time in the station timetable if the train has arrived or departed early.
-local TIMETABLE_EARLY_COLOR = {0, 1, 1}
 
 ---A schematic in the editor, comprised of tiles (see `TileGrid`).
 ---@class Schematic : TileGrid
@@ -726,14 +710,6 @@ function Schematic:getTileTooltip(tile)
 	return #lines > 0 and _Utils.strJoin(lines, "\n") or nil
 end
 
----Returns the stops of the trains at the station named like this schematic, in the order of their times, see `Objects:getStationStops()`.
----@return StationStop[]
-function Schematic:getStationStops()
-	-- TODO: Rework this so that stations and schematics are separate; stations can have different names to schematics
-	-- and there can be multiple stations on a single schematic.
-	return _Obj:getStationStops(self.name)
-end
-
 ---Marks this Schematic as unsynced.
 function Schematic:markUnsaved()
 	self.synced = false
@@ -1195,7 +1171,6 @@ function Schematic:draw()
 	love.graphics.setScissor()
 	self:updateTileTooltips()
 	self:drawTileTabTooltips()
-	self:drawTimetable()
 end
 
 ---Draws the Schematic's background.
@@ -1362,43 +1337,6 @@ function Schematic:drawTileTabTooltips()
 	end
 end
 
----Draws timetable text for the station named like this schematic.
----@private
-function Schematic:drawTimetable()
-	love.graphics.setFont(_Font)
-	love.graphics.setColor(1, 1, 1)
-	love.graphics.print("Rozkład jazdy dla stacji " .. self.name, 200, 520)
-	love.graphics.print("Pociąg", 200, 540)
-	love.graphics.print("Ze stacji", 300, 540)
-	love.graphics.print("Do stacji", 500, 540)
-	love.graphics.print("Przyj.", 700, 540)
-	love.graphics.print("Odj.", 800, 540)
-	love.graphics.print("Tor", 900, 540)
-	love.graphics.print("Peron", 930, 540)
-	local platforms = self:getStationPlatforms(self.name)
-	-- One row for each stop: a train which goes through the station more than once has a row for each time.
-	for i, stop in ipairs(self:getStationStops()) do
-		local timetable = stop.timetable
-		local entry = timetable.stations[stop.index]
-		local y = 560 + (i - 1) * 15
-		-- The row color shows the state of the train's stop at this station.
-		local rowColor = TIMETABLE_STOP_STATE_COLORS[timetable:getStopState(stop.index)]
-		love.graphics.setColor(rowColor)
-		love.graphics.print(timetable.id, 200, y)
-		love.graphics.print(timetable:getFirstStationName(), 300, y)
-		love.graphics.print(timetable:getFinalStationName(), 500, y)
-		local arrivalText, arrivalColor = self:getTimetableTimeDisplay(entry.arrival, entry.arrivalAct, rowColor)
-		love.graphics.setColor(arrivalColor)
-		love.graphics.print(arrivalText, 700, y)
-		local departureText, departureColor = self:getTimetableTimeDisplay(entry.departure, entry.departureAct, rowColor)
-		love.graphics.setColor(departureColor)
-		love.graphics.print(departureText, 800, y)
-		love.graphics.setColor(rowColor)
-		love.graphics.print(entry.track or "", 900, y)
-		love.graphics.print(entry.track and platforms[entry.track] or "", 930, y)
-	end
-end
-
 ---Returns the lines of the tooltip of a track with the consists of the trains the given vehicles are a part of (see `Objects.trainConsists`):
 ---for each train its number, the count of its vehicles and its length, and its vehicles in their order from the front of the train, the ones
 ---on the track marked with `*` and the ones turned the other way with `(odwr.)`, with their driver's cabs towards the front (`<`) and
@@ -1483,45 +1421,6 @@ function Schematic:getCabsText(vehicle, reversed)
 		text = text .. "; obsada: " .. (occupiedFront and "<" or ">")
 	end
 	return text .. "]"
-end
-
----Returns the platform of each track of the given station on this schematic, keyed by the track number: the platform written
----on a tile of that track (`Tile.stationPlatform`), as the server finds it. A track without a platform is left out.
----@param stationName string The name of the station.
----@return table<string, string>
-function Schematic:getStationPlatforms(stationName)
-	local platforms = {}
-	self:forEachTile(function(tile)
-		if tile.stationName == stationName and tile.stationTrack and tile.stationPlatform and not platforms[tile.stationTrack] then
-			platforms[tile.stationTrack] = tile.stationPlatform
-		end
-	end)
-	return platforms
-end
-
----Returns the text and the color of a planned time in the station timetable.
----If the actual time is known, the time is green when it matches the plan, or the difference in minutes is added,
----for example `09:45 (+13)` for 13 minutes of delay or `09:45 (-2)` for being 2 minutes early.
----@private
----@param planned Time? The planned time. If absent, an empty text is returned.
----@param actual Time? The actual time, if the train has already arrived or departed.
----@param defaultColor [number, number, number] The color to be used if the actual time is not known.
----@return string, [number, number, number]
-function Schematic:getTimetableTimeDisplay(planned, actual, defaultColor)
-	if not planned then
-		return "", defaultColor
-	end
-	local text = _Time.timeToStr(planned, true)
-	if not actual then
-		return text, defaultColor
-	end
-	-- Count only full minutes, so that half a minute late is still on time.
-	local difference = (actual - planned):getInt()
-	local minutes = difference >= 0 and math.floor(difference / 60) or -math.floor(-difference / 60)
-	if minutes == 0 then
-		return text, TIMETABLE_ON_TIME_COLOR
-	end
-	return string.format("%s (%s%d)", text, minutes > 0 and "+" or "", minutes), minutes > 0 and TIMETABLE_LATE_COLOR or TIMETABLE_EARLY_COLOR
 end
 
 --####################################################--

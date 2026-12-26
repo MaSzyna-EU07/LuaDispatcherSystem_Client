@@ -85,13 +85,12 @@ T.test("the panes are at the edges of the window, grow with the scale, and the p
 	local right, bottom, train, top = ui.rightPane.pane, ui.bottomPane.pane, ui.trainPane.pane, ui.topPane.pane
 	assert(right.x == 1600 - 280 and right.w == 280 and right.h == 900)
 	assert(bottom.y == 880 and bottom.w == 1320 and top.w == 1320)
-	assert(train.x == 1320 - 200 and train.y == 880 - 360, train.x .. "," .. train.y)
+	assert(train.x == 1320 - 400 and train.y == 880 - 220, train.x .. "," .. train.y)
 	assert(_Picker.y == 25 and _Picker.boxY == 25 - _Picker.margin)
-	-- The schematic is between the picker, the right pane and the bottom pane, with the train pane in its corner.
+	-- The schematic is between the picker, the right pane and the train pane, with the timetable on the left of the latter.
 	local SchematicView = require("SchematicView")
 	local area = SchematicView.area
-	assert(area.x == 0 and area.y == _Picker.boxY + _Picker.boxH + 2 and area.w == right.x and area.y + area.h == bottom.y)
-	assert(area.w - area.cornerW == train.x and area.y + area.h - area.cornerH == train.y)
+	assert(area.x == 0 and area.y == _Picker.boxY + _Picker.boxH + 2 and area.w == right.x and area.y + area.h == train.y)
 	-- The buttons of the modes and of the highlights end 10 pixels before the right pane, in two rows.
 	local last, lastHighlight = _Picker.buttons[#_Picker.buttons], _Picker.highlightButtons[#_Picker.highlightButtons]
 	assert(last.x + 40 == 1320 - 10 and last.y == 25 and lastHighlight.x == last.x and lastHighlight.y == 55, last.x .. "," .. last.y)
@@ -99,9 +98,9 @@ T.test("the panes are at the edges of the window, grow with the scale, and the p
 	ui:resize(2400, 1350)
 	ui.root:updateLayout()
 	assert(ui.root.scale == 1.5 and right.w == 420 and right.x == 2400 - 420 and bottom.y == 1350 - 30 and bottom.w == 2400 - 420)
-	assert(train.x == 2400 - 420 - 300 and _Picker.y == 35, "under the top pane of 30 pixels")
+	assert(train.x == 2400 - 420 - 600 and _Picker.y == 35, "under the top pane of 30 pixels")
 	assert(last.x + 40 == 2400 - 420 - 10 and last.y == 35 and lastHighlight.y == 65, "at the right pane")
-	assert(SchematicView.area.w == right.x and SchematicView.area.y + SchematicView.area.h == bottom.y, "resized with the window")
+	assert(SchematicView.area.w == right.x and SchematicView.area.y + SchematicView.area.h == train.y, "resized with the window")
 	SchematicView.setArea(0, 0, 1600, 900)
 	_Project, _Picker = previous, picker
 end)
@@ -127,7 +126,7 @@ T.test("the bottom pane sends a command and shows the status and the time, and t
 	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return {tile, tile} end}} end}
 	local train = UITrainPane(ui)
 	T.notifications = {}
-	local button = assert(train.pane:find("timetable")) --[[@as GuiButton]]
+	local button = assert(train.pane:find("content/timetable")) --[[@as GuiButton]]
 	button:onClick()
 	assert(T.notifications[1] and #commands == 0, "no timetable given")
 	train.timetableID:setText("ROJ1")
@@ -136,7 +135,7 @@ T.test("the bottom pane sends a command and shows the status and the time, and t
 	-- The shunting of the three tracks selected, with the number of the cars taken, if entered.
 	local tiles = {{trackID = "A"}, {trackID = "B"}, {trackID = "C"}}
 	_Project = {getCurrentSchematic = function() return {selectedTiles = {getItems = function() return tiles end}} end}
-	local shunting = assert(train.pane:find("shunting_freight")) --[[@as GuiButton]]
+	local shunting = assert(train.pane:find("content/shunting_freight")) --[[@as GuiButton]]
 	shunting:onClick()
 	assert(sent[#sent] == "mn A B C t", sent[#sent])
 	train.shuntingCount:setText("3")

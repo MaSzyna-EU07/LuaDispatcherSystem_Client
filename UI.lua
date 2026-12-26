@@ -11,6 +11,7 @@ local UIDialog = require("UIDialog")
 local UITopPane = require("UITopPane")
 local UIRightPane = require("UIRightPane")
 local UITrainPane = require("UITrainPane")
+local UITimetablePane = require("UITimetablePane")
 local UIBottomPane = require("UIBottomPane")
 local SchematicView = require("SchematicView")
 local GuiRoot = require("gui.Root")
@@ -40,19 +41,34 @@ function UI:unfocus()
 end
 
 ---Takes the new size of the window: the tree of the interface is placed again at the scale following from it, and the picker of the tiles
----is moved under the top pane, which grows with the scale, with its buttons at the right pane. The schematic is shown between them.
+---is moved under the top pane, which grows with the scale, with its buttons at the right pane. The schematic is shown between them,
+---see `:placeSchematic()`.
 ---@param width number The width of the window, in pixels.
 ---@param height number The height of the window, in pixels.
 function UI:resize(width, height)
 	self.root:setSize(width, height)
 	if _Picker and _Picker.setPosition then
-		local unit = self.root.unit
-		local right = width - UIRightPane.WIDTH * unit
-		_Picker:setPosition(10, unit + 5, right)
-		-- From under the tiles of the picker to the bottom pane, with the train pane in the corner.
-		local top = _Picker.boxY + _Picker.boxH + 2
-		SchematicView.setArea(0, top, right, height - unit - top, UITrainPane.WIDTH * unit, UITrainPane.HEIGHT * unit)
+		_Picker:setPosition(10, self.root.unit + 5, width - UIRightPane.WIDTH * self.root.unit)
+		self:placeSchematic()
 	end
+end
+
+---Gives the schematic the space from under the tiles of the picker to the timetable and the train pane, on the left of the right pane.
+---@private
+function UI:placeSchematic()
+	local unit = self.root.unit
+	local top = _Picker.boxY + _Picker.boxH + 2
+	local lowerPanes = _Settings.lowerPanesCollapsed and 1 or UITrainPane.HEIGHT
+	SchematicView.setArea(0, top, self.root.w - UIRightPane.WIDTH * unit, self.root.h - (1 + lowerPanes) * unit - top)
+end
+
+---Leaves only the titles of the timetable and of the train pane, which gives their space to the schematic, or shows them whole.
+---@param collapsed boolean
+function UI:setLowerPanesCollapsed(collapsed)
+	_Settings.lowerPanesCollapsed = collapsed
+	self.timetablePane:setCollapsed(collapsed)
+	self.trainPane:setCollapsed(collapsed)
+	self:placeSchematic()
 end
 
 --######################################--
@@ -74,7 +90,9 @@ function UI:setup()
 	self.topPane = UITopPane(self)
 	self.rightPane = UIRightPane(self)
 	self.trainPane = UITrainPane(self)
+	self.timetablePane = UITimetablePane(self)
 	self.bottomPane = UIBottomPane(self)
+	self:setLowerPanesCollapsed(_Settings.lowerPanesCollapsed)
 	self:hideWindows()
 end
 
@@ -190,6 +208,7 @@ function UI:update(dt)
 	self.trains:update(dt)
 	self.shunting:update(dt)
 	self.notifications:update(dt)
+	self.timetablePane:update(dt)
 	TrainStatusView.updateMarks(dt)
 end
 
